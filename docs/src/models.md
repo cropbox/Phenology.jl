@@ -1,0 +1,98 @@
+# Model pool
+
+Every model is readable from one source file. Its `@system` block contains the
+parameters, start rule, temperature response, accumulated state, phase
+transitions, and terminal `match` condition. Only season/start handling,
+common event reporting, and temperature input are shared.
+
+Let ``T_j`` denote the temperature assigned to ``[t_j,t_j+\Delta t)``. A
+response accumulated in that interval is visible at the next clock boundary,
+and equality reaches the threshold. The 18 daily-reference systems use
+``\Delta t=1\,\mathrm d`` in their analytical fixtures. `PhenoFlex` uses its
+published hourly recurrence, ``\Delta t=1\,\mathrm h``. A study may select
+another step for the same model type, but that does not establish numerical
+equivalence or parameter portability.
+
+Parameter names are descriptive, with the historical symbols as aliases. `Tb`
+is a base or midpoint temperature depending on the equation, `Ds` is a whole-day
+start offset, and `Rd`/`Rf`/`Rg` is a terminal requirement. A shared alias does
+not mean parameters are interchangeable between equations; units and constraints
+are declared in the DSL, and docstrings explain interpretation.
+
+## Calendar baseline
+
+| Alias | Model | Structure |
+|---|---|---|
+| — | [`FixedDelay`](@ref) | event at `season_start + De`; no weather input |
+
+## Forcing-only models
+
+| Alias | Equation | Start and event |
+|---|---|---|
+| `GD` | ``g(T)=\max(T-T_b,0)`` | `January 1 + Ds`; ``\sum g\Delta t\ge R_d`` |
+| `GDD` | ``g(T)=\max(\min(T,T_o)-T_b,0)`` | `season_start + Ds`; ``\sum g\Delta t\ge R_g`` |
+| `SF` | ``f(T)=\max(L(T),L(0))/\mathrm d``, ``L(T)=[1+\exp(S_t(T-T_b))]^{-1}`` | `January 1 + Ds`; ``\sum f\Delta t\ge R_d`` |
+| `UF` | ``f(T)=[1+\exp(b(T-c))]^{-1}/\mathrm d`` | `January 1 + Ds`; ``\sum f\Delta t\ge F_r`` |
+| `BF` | normalized cardinal-temperature beta response | `January 1 + Ds`; ``\sum f\Delta t\ge R_g`` |
+| `DTS` | ``f(T)=\exp[E_a(T-T_s)/(RTT_s)]/\mathrm d``, absolute temperatures | `January 1 + Ds`; ``\sum f\Delta t\ge R_d`` |
+| `TP` | ``\sum_{j=d-D_n}^{d-1}\max(T_j-T_b,0)\Delta t`` | first complete window at or above ``R_d`` |
+| `MPTS` | cumulative ``\sum\max(T-T_b,0)\Delta t`` plus elapsed period | `season_start + Ds`; period ``\ge D_n`` **and** heat ``\ge R_d`` |
+
+## Chilling--forcing models
+
+| Alias | Model | Chilling response | Forcing response | Coupling |
+|---|---|---|---|---|
+| — | [`TwoStageChillingForcing`](@ref) | signed linear | signed linear | release gates forcing |
+| `CF` | [`ThreeStageChillingForcing`](@ref) | signed linear | signed linear | three phases |
+| `UC` | [`UniChill`](@ref) | Chuine three-parameter logistic | Chuine two-parameter logistic | release gates forcing |
+| `UN` | [`Unified`](@ref) | Chuine three-parameter logistic | Chuine two-parameter logistic | chilling at fixed `tc` lowers ``F^*`` |
+| `SQ` | [`TriangularSequential`](@ref) | triangular | degree-days | release gates forcing |
+| `PA` | [`TriangularParallel`](@ref) | triangular | degree-days | weight rises from ``C_i`` to 1 |
+| `SM` | [`BetaSequential`](@ref) | beta | logistic | release gates forcing |
+| `PM` | [`BetaParallel`](@ref) | beta | logistic | weight rises from ``K_m`` to 1 |
+| `AM` | [`Alternating`](@ref) | binary chill days | degree-days | chill lowers the heat requirement |
+
+## Integrated dynamic model
+
+| Alias | Model | Chilling response | Forcing response | Coupling |
+|---|---|---|---|---|
+| `PF` | [`PhenoFlex`](@ref) | Dynamic-Model precursor conversion | piecewise GDH | sigmoid chill-to-heat overlap |
+
+`TwoStageChillingForcing`, `CF`, `SM`, `PM`, and `AM` begin on October 1 preceding
+the season's `year`; `AM` additionally starts its forcing accumulator on
+January 1. Those dates are part of the equations, not fitted parameters. `UC`,
+`SQ`, and `PA` instead begin at a calibrated `January 1 + Ds`, so a negative
+offset places the start in the preceding year. A season may begin earlier than a
+model's start rule but not later; a season that begins later accumulates
+nothing and is reported as an unreached model event, not an observed
+biological non-occurrence.
+
+`UN` begins directly at `season_start`. Its `tc` is a whole-day offset from
+that same boundary, matching the row-index contract of the daily reference
+implementations without adding a second model start parameter.
+
+## Reading the differences
+
+- `GD` is uncapped and year-relative; `GDD` is capped and season-relative.
+- `TP` discards old heat outside its window; `MPTS` retains all heat but adds
+  a minimum-duration gate. `TP` follows Fu et al. (2012) and Yun et al. (2017);
+  `MPTS` preserves a different notebook formulation and is not that published TP.
+- `SF` floors its response at the value at 0 °C; `UF` uses the bare logistic.
+- `CF` requires a separate quiescence heat sum for budbreak; the two-stage
+  model proceeds directly to the target forcing requirement.
+- `UC` starts forcing after release; `UN` includes the crossing interval
+  and uses future chill at a fixed cutoff to set its requirement.
+- `SQ`/`PA` use triangular chilling and degree-days; `SM`/`PM` use beta
+  chilling and logistic forcing. Their parameters are not interchangeable.
+- `PF` is a stateful hourly recurrence; its overlap midpoint is not a
+  discrete rest-release threshold.
+
+All current models are temperature-driven or calendar baselines. Photoperiod,
+water status, and explicit dormancy induction are not represented. Most
+Yun-lineage sources operated on hourly temperatures; the daily reference
+implementations require calibration under their own forcing contract.
+
+Model-specific references and deliberate departures from source implementations
+are in the [reference](reference.md). Verification uses generated analytical
+fixtures and independent `chillR` trajectories for `UN` and `PF`; it is
+not empirical validation for a site, species, or event stage.

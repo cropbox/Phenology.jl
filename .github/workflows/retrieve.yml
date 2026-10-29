@@ -1,0 +1,27 @@
+name: Live data adapters
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  retrieve:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: julia-actions/setup-julia@v2
+        with:
+          version: '1'
+      - uses: julia-actions/cache@v2
+      - name: Retrieve and run models without bundled data
+        env:
+          KMA_API_KEY: ${{ secrets.KMA_API_KEY }}
+        run: |
+          julia --project=. --startup-file=no -e '
+            using Pkg
+            Pkg.instantiate()
+            include("test/retrieve.jl")
+          '

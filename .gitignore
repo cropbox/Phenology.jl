@@ -1,0 +1,17 @@
+# Local research inputs, manuscripts, and generated outputs stay off GitHub.
+/research/
+/paper/
+/data/
+/output/
+/tmp/
+/docs/build/
+
+# Package environments resolve from Project.toml; local development paths vary.
+Manifest.toml
+Manifest-v*.toml
+
+.env
+.env.*
+*.cov
+*.mem
+.DS_Store

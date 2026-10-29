@@ -1,0 +1,448 @@
+@testset "model configuration and season contract" begin
+    s = configure(GD, 2021)
+    @test Cropbox.option(s, :PhenologyModel, :year) == 2021
+    @test Cropbox.option(s, :PhenologyModel, :season_start) == Date(2020, 10, 1)
+    @test Cropbox.option(s, :Clock, :step) == 1u"d"
+
+    # The shared default is exactly the former daily season configuration.
+    expected = @config(
+        PhenologyModel => (year=2021, season_start=Date(2020, 10, 1)),
+        Calendar => (
+            init=ZonedDateTime(2020, 10, 1, tz"UTC"),
+            last=ZonedDateTime(2021, 5, 31, tz"UTC"),
+        ),
+        Clock => (step=1u"d",),
+    )
+    for model in (
+        PhenologyModel, FixedDelay, GD, GDD, SF, UF, BF, DTS, TP, MPTS,
+        CF, TwoStageChillingForcing, UC, UN, SQ, PA, SM, PM, AM,
+    )
+        @test configure(model, 2021) == expected
+    end
+    @test configure(PF, 2021; step=1u"d") == expected
+    @test configure(GD, 2021; step=1u"hr") == configure(PF, 2021)
+    @test configure(PF, 2021) == configure(PhenoFlex, 2021)
+    @test Cropbox.option(configure(PF, 2021), :Clock, :step) == 1u"hr"
+
+    # Preserve Cropbox's original normalization and merging methods.
+    @test configure(s) === s
+    @test configure() isa Cropbox.Config
+    @test configure(GD => (Tb=5,), GD => (Rd=10,)) == @config(GD => (Tb=5, Rd=10))
+
+    hourly = configure(PhenologyModel, 2021; start=(1, 1), stop=(1, 2), step=1u"hr")
+    @test Cropbox.option(hourly, :Clock, :step) == 1u"hr"
+
+    # `stop` is always in `year`; `start` rolls back when it comes later.
+    @test Cropbox.option(configure(PhenologyModel, 2021; start=(1, 1), stop=(6, 1)),
+                         :PhenologyModel, :season_start) == Date(2021, 1, 1)
+    # Equal endpoints describe a full year rather than an empty season.
+    @test Cropbox.option(configure(PhenologyModel, 2021; start=(6, 1), stop=(6, 1)),
+                         :PhenologyModel, :season_start) == Date(2020, 6, 1)
+
+    # One long, gapped table serves every season without clipping.
+    long = vcat(
+        weather(Date(2018, 1, 1), Date(2018, 3, 1)),
+        weather(Date(2020, 1, 1), Date(2020, 3, 1)),
+        weather(Date(2021, 1, 1), Date(2021, 3, 1)),
+    )
+    seasons = configure.(PhenologyModel, [2020, 2021]; start=(1, 1), stop=(3, 1))
+    est = estimate(GD, seasons; config=(input(long), (Ds=0, Tb=5, Rd=100)))
+    @test est.year == [2020, 2021]
+    @test all(est.match)
+
+    # Integer years are the short spelling for the default season window.
+    default_weather = weather(Date(2019, 10, 1), Date(2021, 5, 31))
+    by_year = estimate(GD, 2020:2021; config=(
+        input(default_weather), (Ds=0, Tb=5, Rd=100),
+    ))
+    by_season = estimate(GD, configure.(GD, 2020:2021); config=(
+        input(default_weather), (Ds=0, Tb=5, Rd=100),
+    ))
+    @test by_year == by_season
+    @test simulate(GD, 2020; config=(weather=default_weather, Tb=5, Rd=100),
+                   target=[:forcing, :match]) ==
+        simulate(GD, configure(GD, 2020);
+                 config=(weather=default_weather, Tb=5, Rd=100),
+                 target=[:forcing, :match])
+
+    # A supplied configuration takes precedence over base parameters and
+    # is not mutated while the workflow merges it.
+    custom = @config(configure(GD, 2020), GD => (Rd=20,))
+    before = deepcopy(custom)
+    explicit = estimate(GD, custom; config=(weather=default_weather, Tb=5, Rd=10))
+    @test only(explicit.doy) == 5u"d"
+    @test custom == before
+    @test_throws ArgumentError estimate(GD, Int[]; config=input(default_weather))
+    for keyword in (
+        (; index=:date),
+        (; stop=nothing),
+        (; snap=nothing),
+        (; parameters=(Rd=[100, 200],)),
+        (; long=true),
+    )
+        @test_throws ArgumentError estimate(
+            GD, 2020;
+            config=(input(default_weather), (Ds=0, Tb=5, Rd=100)),
+            keyword...,
+        )
+    end
+    @test_throws ArgumentError estimate(GD, 2020; config=(
+        input(default_weather), (year=1999, Ds=0, Tb=5, Rd=100),
+    ))
+    @test_throws ArgumentError simulate(
+        GD, configure(PhenologyModel, 2020);
+        config=(Clock => (step=12u"hr",), input(default_weather)),
+        target=:match,
+    )
+
+    # Resolution belongs to the season and forcing, not to a duplicate model.
+    subdaily_met = hourly_weather(DateTime(2020, 1, 1), DateTime(2020, 1, 2))
+    subdaily = simulate(
+        GD, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 2), step=1u"hr");
+        config=(input(subdaily_met), (Ds=0, Tb=5, Rd=5)),
+        index=:time,
+        target=[:forcing, :match],
+    )
+    @test nrow(subdaily) == 25
+    @test subdaily.time[2] - subdaily.time[1] == Hour(1)
+    @test only(last(subdaily, 1).match)
+
+    # A timestamp column is equivalent to separate Date and Time columns.
+    timestamp_met = DataFrame(
+        date=collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2)),
+        temperature=fill(10.0, 25),
+    )
+    timestamped = simulate(
+        GD, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 2), step=1u"hr");
+        config=(weather=timestamp_met, Ds=0, Tb=5, Rd=5),
+        index=:time,
+        target=:match,
+    )
+    @test timestamped.time == subdaily.time
+
+    # The same timestamp schema is used in the driver and resampling.
+    conflicting = copy(timestamp_met)
+    conflicting.time = fill(Time(0), nrow(conflicting))
+    @test_throws ArgumentError resample(conflicting, Hour(1))
+    @test_throws ArgumentError simulate(
+        GD, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 2), step=1u"hr");
+        config=(weather=conflicting,), target=:T,
+    )
+
+    local_times = range(
+        ZonedDateTime(2020, 1, 1, tz"Asia/Seoul"),
+        ZonedDateTime(2020, 1, 2, tz"Asia/Seoul"); step=Hour(6),
+    )
+    utc_weather = DataFrame(
+        date=astimezone.(local_times, Ref(tz"UTC")), temperature=fill(10.0, 5),
+    )
+    local_run = simulate(
+        GD, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 2), step=6u"hr", timezone=tz"Asia/Seoul");
+        config=(weather=utc_weather, Tb=5, Rd=100), index=:time, target=:T,
+    )
+    @test local_run.time == collect(local_times)
+    @test Cropbox.deunitfy.(local_run.T, u"°C") == fill(10.0, 5)
+
+    @test_throws ArgumentError estimate(GD, ["2020"]; config=(weather=timestamp_met,))
+    @test_throws ArgumentError simulate(GD, 2020; configs=[configure(PhenologyModel, 2020)])
+
+    @test_throws ArgumentError simulate(
+        GD, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 2), step=7u"hr");
+        config=(weather=timestamp_met, Ds=0, Tb=5, Rd=5),
+        target=:match,
+    )
+end
+
+@testset "model defaults follow every workflow" begin
+    daily = weather(Date(2019, 10, 1), Date(2020, 5, 31))
+    hourly = hourly_weather(DateTime(2019, 10, 1), DateTime(2020, 5, 31))
+    parameters = (yc=1, zc=2)
+    targets = [:time, :doy, :match]
+    pf = configure(PF, 2020)
+    original = configure(PhenologyModel, 2020; step=1u"hr")
+    @test pf == original
+
+    by_year = estimate(PF, 2020; config=(weather=hourly, parameters...), target=targets)
+    @test by_year == estimate(PF, pf; config=(weather=hourly, parameters...), target=targets)
+    @test by_year == estimate(PF, original;
+                             config=(weather=hourly, parameters...), target=targets)
+    @test only(by_year.match)
+    trajectory = simulate(PF, 2020; config=(weather=hourly, parameters...),
+                          index=:time, target=[:precursor, :chilling, :forcing, :match])
+    @test trajectory == simulate(PF, pf; config=(weather=hourly, parameters...),
+                                index=:time, target=[:precursor, :chilling, :forcing, :match])
+    @test trajectory.time[2] - trajectory.time[1] == Hour(1)
+
+    # An explicit daily config is valid for PF and must never become hourly.
+    shared = configure(PhenologyModel, 2020)
+    coarse = estimate(PF, shared; config=(weather=daily, parameters...), target=targets)
+    @test isequal(coarse, estimate(PF, configure(PF, 2020; step=1u"d");
+                                  config=(weather=daily, parameters...), target=targets))
+    @test_throws r"temperature forcing is missing" estimate(
+        PF, 2020; config=(weather=daily, parameters...))
+
+    # Mixed native resolutions use each member's configuration and forcing;
+    # the workflow must not reuse the first member's clock or resample input.
+    members = estimate((GD => (weather=daily, Tb=5, Rd=100),
+                        PF => (weather=hourly, parameters...)), 2020; target=targets)
+    @test members.model == [:DegreeDay, :PhenoFlex]
+    @test select(members[2:2, :], Not(:model)) == by_year
+    @test select(members[1:1, :], Not(:model)) ==
+        estimate(GD, 2020; config=(weather=daily, Tb=5, Rd=100), target=targets)
+    shared_members = estimate((GD => (Tb=5, Rd=100), PF => parameters), shared;
+                              config=input(daily), target=targets)
+    @test isequal(select(shared_members[2:2, :], Not(:model)), coarse)
+
+    # Seeded fits demonstrate the same configuration path in calibration.
+    # Narrow bounds exercise the adapter, not optimizer convergence or skill.
+    observations = select(by_year, :year, :doy)
+    fit(seasons) = calibrate(PF, seasons, observations;
+        config=(input(hourly), PF => (yc=1,)), parameters=(zc=(1.9, 2.1),),
+        optim=(MaxSteps=10, TraceMode=:silent))
+    Random.seed!(42)
+    implicit_fit = fit(2020)
+    Random.seed!(42)
+    explicit_fit = fit(pf)
+    @test implicit_fit == explicit_fit
+    @test Set(system for (system, _) in implicit_fit) == Set([:PhenoFlex])
+    @test Set(keys(implicit_fit[:PhenoFlex])) == Set([:zc])
+end
+
+@testset "non-occurrence stays an absence" begin
+    s = configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 10))
+    met = weather(Date(2020, 1, 1), Date(2020, 1, 10))
+
+    reached = estimate(GD, s; config=(input(met), (Ds=0, Tb=5, Rd=10)))
+    @test only(reached.match)
+    @test Cropbox.deunitfy(only(reached.doy), u"d") == 3
+
+    missed = estimate(GD, s; config=(input(met), (Ds=0, Tb=5, Rd=10_000)))
+    @test !only(missed.match)
+    # NaN, never the horizon day of year and never a substituted date.
+    @test isnan(Cropbox.deunitfy(only(missed.doy), u"d"))
+
+    # The terminal date is required as input but its [d, d+1) interval is not
+    # integrated beyond the closed simulation horizon.
+    edge_season = configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 3))
+    edge_weather = weather(Date(2020, 1, 1), Date(2020, 1, 3))
+    @test only(estimate(GD, edge_season; config=(
+        input(edge_weather), (Ds=0, Tb=5, Rd=10),
+    )).match)
+    @test !only(estimate(GD, edge_season; config=(
+        input(edge_weather), (Ds=0, Tb=5, Rd=15),
+    )).match)
+
+    # A metric over a non-reached season is loud rather than quietly smaller.
+    obs = DataFrame(year=[2020], doy=[3.0u"d"])
+    @test evaluate(obs, reached; index=:year, target=:doy, metric=:rmse) == 0u"d"
+    @test isnan(Cropbox.deunitfy(
+        evaluate(obs, missed; index=:year, target=:doy, metric=:rmse), u"d",
+    ))
+
+    # Invalid parameters degrade to non-occurrence, not to a confident date.
+    for config in (
+        (Ds=0, Tb=NaN, Rd=10),
+        (Ds=0, Tb=5, Rd=-1),
+    )
+        @test !only(estimate(GD, s; config=(input(met), config)).match)
+    end
+
+    # Malformed forcing is an input error, distinct from biological non-reach.
+    complete_dates = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 10))
+    invalid_tables = (
+        DataFrame(date=complete_dates, temperature=[10.0, Inf, fill(10.0, 8)...]),
+        DataFrame(date=complete_dates[[1; 3:10]], temperature=fill(10.0, 9)),
+        DataFrame(
+            date=[complete_dates[1:2]; Date(2020, 1, 2); complete_dates[3:end]],
+            temperature=fill(10.0, 11),
+        ),
+    )
+    for invalid in invalid_tables
+        @test_throws ArgumentError simulate(
+            GD, s;
+            config=(weather=invalid, Ds=0, Tb=5, Rd=10),
+            target=:match,
+        )
+    end
+
+    kelvin = DataFrame(date=complete_dates, temperature=fill(283.15u"K", 10))
+    @test only(estimate(GD, s; config=(weather=kelvin, Ds=0, Tb=5, Rd=10)).match)
+
+    # A season starting after the model's own start rule accumulates nothing.
+    inert = simulate(
+        TwoStageChillingForcing;
+        config=(
+            configure(PhenologyModel, 2021; start=(1, 1), stop=(1, 2)),
+            input(weather(Date(2021, 1, 1), Date(2021, 1, 2))),
+            TwoStageChillingForcing => (Tc=5, Rc=0, Rf=0),
+        ),
+        target=[:start_covered, :started, :match],
+        index=:date,
+        stop=:stop,
+        verbose=false,
+    )
+    @test all(.!inert.start_covered)
+    @test all(.!inert.started)
+    @test all(.!inert.match)
+end
+
+@testset "short trajectory API" begin
+    met = weather(Date(2020, 1, 1), Date(2020, 1, 5))
+    trajectory = simulate(
+        GD, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 5));
+        config=(weather=met, Ds=0, Tb=5, Rd=10),
+        target=[:forcing, :match],
+    )
+    @test trajectory.date == collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 3))
+    @test only(trajectory.match[end:end])
+end
+
+@testset "bare parameters are scoped to the model" begin
+    s = configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 10))
+    met = weather(Date(2020, 1, 1), Date(2020, 1, 10))
+    scoped = estimate(GD, s; config=(input(met), GD => (Ds=0, Tb=5, Rd=10)))
+    bare = estimate(GD, s; config=(input(met), (Ds=0, Tb=5, Rd=10)))
+    @test bare.doy == scoped.doy
+    @test_throws ErrorException estimate(
+        GD, s; config=(input(met), (unknown_parameter=1,)),
+    )
+end
+
+@testset "stacked multi-model estimate" begin
+    s = configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 10))
+    met = weather(Date(2020, 1, 1), Date(2020, 1, 10))
+    stacked = estimate(
+        [GD => (Ds=0, Tb=5, Rd=10), FixedDelay => (De=5,)], s;
+        config=input(met),
+    )
+    @test propertynames(stacked)[1] == :model
+    @test stacked.model == [:DegreeDay, :FixedDelay]
+    @test all(stacked.match)
+
+    defaults = estimate((GD, GDD), s; config=(
+        input(met),
+        GD => (Ds=0, Tb=5, Rd=10),
+        GDD => (Ds=0, Tb=5, To=8, Rg=6),
+    ))
+    @test defaults.model == [:DegreeDay, :CappedDegreeDay]
+    @test all(defaults.match)
+
+    @test_throws ArgumentError estimate((), s; config=input(met))
+    @test_throws ArgumentError estimate((GD, :not_a_model), s; config=input(met))
+
+    # A plain mean over doy propagates NaN, keeping ensembles honest.
+    mixed = estimate(
+        [GD => (Ds=0, Tb=5, Rd=10), GD => (Ds=0, Tb=5, Rd=10_000)], s;
+        config=input(met),
+    )
+    doys = Cropbox.deunitfy.(mixed.doy, u"d")
+    @test isnan(sum(doys) / length(doys))
+end
+
+@testset "calibration adapter" begin
+    years = 2020:2021
+    seasons = configure.(PhenologyModel, years; start=(1, 1), stop=(1, 10))
+    observations = DataFrame(year=collect(years), doy=fill(4.0u"d", 2))
+
+    fitted = calibrate(
+        FixedDelay, seasons, observations;
+        parameters=(De=(-5, 8),),
+        optim=(MaxSteps=50, TraceInterval=1000),
+    )
+    # The reported value is the one the model ran, after its `round` modifier,
+    # not the optimizer's continuous coordinate.
+    @test Cropbox.option(fitted, :FixedDelay, :De) == 3u"d"
+    @test estimate(FixedDelay, seasons; config=fitted).doy == fill(4.0u"d", 2)
+
+    # Only training rows are fitted/validated; held-out gaps and duplicate
+    # records cannot change a fit, and the caller's observation table is intact.
+    extended = DataFrame(
+        year=[2020, 2021, 2022, 2022, 2023],
+        doy=[4.0, 4.0, missing, NaN, Inf],
+        note=["train", "train", "held out", "held out", "held out"],
+    )
+    before = deepcopy(extended)
+    selected = Phenology._validate_observations(extended, seasons)
+    @test selected == DataFrame(year=[2020, 2021], doy=[4.0, 4.0])
+    @test isequal(extended, before)
+    fit_with_holdout = calibrate(FixedDelay, seasons, extended;
+        parameters=(De=(-5, 8),), optim=(MaxSteps=50, TraceMode=:silent))
+    @test Cropbox.option(fit_with_holdout, :FixedDelay, :De) == 3u"d"
+    @test isequal(extended, before)
+    for invalid in (missing, NaN, Inf, 0.0, 367.0)
+        @test_throws ArgumentError Phenology._validate_observations(
+            DataFrame(year=[2020, 2021], doy=[invalid, 4.0]), seasons)
+    end
+    @test_throws ArgumentError Phenology._validate_observations(
+        extended, [seasons[1], seasons[1]])
+    @test_throws ArgumentError Phenology._validate_observations(
+        extended, [configure()])
+    for invalid_year in (missing, "2022", 2022.0)
+        @test_throws ArgumentError Phenology._validate_observations(
+            DataFrame(year=Any[2020, 2021, invalid_year], doy=[4.0, 4.0, missing]),
+            seasons)
+    end
+
+    fitted_tuple = calibrate(
+        FixedDelay, Tuple(seasons), observations;
+        parameters=(De=(-5, 8),),
+        optim=(MaxSteps=10, TraceMode=:silent),
+    )
+    @test Cropbox.option(fitted_tuple, :FixedDelay, :De) == 3u"d"
+
+    # A season may reach an event in the preceding leap year while retaining
+    # the prediction season's year as its index.
+    preceding = configure(PhenologyModel, 2021)
+    leap_observation = DataFrame(year=[2021], doy=[366.0])
+    leap_fit = calibrate(
+        FixedDelay, preceding, leap_observation;
+        parameters=(De=(90, 92),),
+        optim=(MaxSteps=10, TraceMode=:silent),
+    )
+    @test leap_fit isa Cropbox.Config
+
+    @test_throws ArgumentError calibrate(
+        FixedDelay, seasons, observations;
+        parameters=(De=(-5, 8),), penalty=0,
+    )
+    @test_throws ArgumentError calibrate(
+        FixedDelay, seasons, observations;
+        parameters=(year=(2019, 2022),),
+    )
+    @test_throws ArgumentError calibrate(
+        FixedDelay,
+        seasons,
+        DataFrame(year=[2020, 2020, 2021], doy=[4.0, 4.0, 4.0]);
+        parameters=(De=(-5, 8),),
+    )
+    @test_throws ArgumentError calibrate(
+        FixedDelay, seasons, observations;
+        parameters=(De=(-5, 8),), metric=(a, b) -> 0,
+    )
+    for keyword in ((pareto=true,), (snatch=:match,), (long=true,))
+        @test_throws ArgumentError calibrate(
+            FixedDelay, seasons, observations;
+            parameters=(De=(-5, 8),), keyword...,
+        )
+    end
+    @test_throws ArgumentError calibrate(
+        FixedDelay,
+        seasons,
+        DataFrame(year=[2020], doy=[4.0]);
+        parameters=(De=(-5, 8),),
+    )
+
+    # A candidate that never reaches must cost the penalty, not crash or win.
+    met = weather(Date(2020, 1, 1), Date(2021, 1, 10))
+    cold = calibrate(
+        GD, seasons, observations;
+        config=input(met),
+        parameters=(Rd=(1, 10_000),),
+        penalty=365u"d",
+        optim=(MaxSteps=50, TraceInterval=1000),
+    )
+    @test cold isa Cropbox.Config
+    @test !haskey(cold, :TemperatureInput)
+    @test ismissing(Cropbox.option(cold, :DegreeDay, :weather))
+    @test nrow(estimate(GD, seasons; config=(input(met), cold))) == 2
+end

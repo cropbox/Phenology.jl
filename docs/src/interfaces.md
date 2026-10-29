@@ -1,0 +1,254 @@
+# Interface guide
+
+The public workflow uses ordinary DataFrames and Cropbox configurations.
+This page describes the functions and data contracts;
+the [reference](reference.md) contains full docstrings and the
+[tutorial](tutorial.md) develops runnable examples.
+
+## Public functions
+
+| Call | Result | Implementation owner |
+|---|---|---|
+| `retrieve(Source; ...)` | Weather or event-observation DataFrame with source provenance | Phenology |
+| `resample(weather, support; ...)` | Transformed weather DataFrame with reconstruction status | Phenology |
+| `configure(Model, year; ...)` | `Cropbox.Config` for one finite season, with the model's default step | Phenology method on `Cropbox.configure` |
+| `estimate(Model, seasons; ...)` | One terminal row per season | Phenology adapter over Cropbox simulation |
+| `estimate((ModelA => fitA, ModelB => fitB), seasons; ...)` | Stacked rows with an additional `model` column | Same `estimate` function; not an ensemble mean |
+| `simulate(Model, one_season; ...)` | State trajectory up to the event or horizon by default | Phenology method on `Cropbox.simulate` |
+| `calibrate(Model, seasons, observations; ...)` | Fitted model parameters as a `Cropbox.Config` | Phenology checks and event loss; Cropbox optimizer |
+| `evaluate(observed, estimated; ...)` | Requested metric | Cropbox re-export |
+| `visualize(table, x, y; ...)` | Figure | Cropbox re-export |
+| `visualize!(figure, table, x, y; ...)` | Existing figure with another series | Cropbox re-export |
+
+`configure`, `simulate`, and `calibrate` extend the corresponding Cropbox
+generic functions. Native `configure(config...)`, `simulate(Model; ...)`,
+and other Cropbox methods remain available with their original conventions.
+
+The other public names are three source tags (`NASAPower`, `KMAASOS`, `JMAPhenology`), two shared
+systems (`PhenologyModel`, `TemperatureInput`), and the 19 models plus 17
+aliases listed in the [model pool](models.md). Source tags are passed as
+types: `retrieve(NASAPower; ...)`, not `retrieve(NASAPower(); ...)`.
+
+## Data retrieval and weather transformation
+
+The package contains source adapters, not observation datasets. Retrieval is
+explicit and returns an in-memory table; importing the package never fetches
+data. Saving or caching downloaded tables is the caller's responsibility,
+outside the package source tree and subject to provider terms. See the
+[data-source guide](data.md) for observation remarks and calendar limitations.
+
+```julia
+retrieve(NASAPower;
+    latitude, longitude, start::Date, stop::Date, time_standard=:lst)
+
+retrieve(KMAASOS;
+    station, start::DateTime, stop::DateTime, key=nothing)
+
+retrieve(JMAPhenology;
+    station, start::Integer, stop::Integer, item=5)
+
+resample(weather, support;
+    update=support, source_step=nothing,
+    interpolate=:none, maxgap=nothing, upsample=:hold)
+```
+
+| Source | Implemented data | Time convention | Authentication |
+|---|---|---|---|
+| `NASAPower` | Daily `T2M` at one latitude/longitude | `:lst` (local solar time) or `:utc` | None |
+| `KMAASOS` | Hourly air temperature at one station | Hour-aligned naive DateTimes interpreted as KST | `key` keyword, otherwise `ENV["KMA_API_KEY"]` |
+| `JMAPhenology` | Annual event month/day for one station and item | Nominal observation year; numeric DOY derived within that year | None |
+
+All bounds are inclusive. Returned temperatures are numeric degrees
+Celsius. Requested but unavailable values remain `missing`; retrieval does
+not interpolate or drop dates. Credentials are not returned in data or
+diagnostics. The three source methods share `retrieve`, not a downloader registry
+or persistence layer. JMA returns one row for every requested year, including
+unavailable years, and retains the original month/day and quality remark.
+
+`support` is the width of each non-overlapping averaging block, anchored at
+the first source timestamp. `update` is the interval between output rows:
+
+```julia
+daily = resample(hourly, 1u"d")
+held = resample(hourly, 6u"hr"; update=1u"hr")
+filled = resample(gappy, 6u"hr";
+    source_step=1u"hr", interpolate=:linear, maxgap=2u"hr")
+subdaily = resample(daily, 1u"d"; update=6u"hr", upsample=:linear)
+```
+
+Gap filling takes place **before aggregation**. `interpolate` accepts
+`:none`, `:linear`, `:nearest`, `:previous`, or `:next`; `maxgap` limits the
+duration of a missing run. Missing values are never skipped in an average.
+Without interpolation, absent timestamps are rejected. Unfilled gaps remain
+missing and cannot be used directly as model forcing.
+
+For a finer output grid, `upsample` accepts `:hold`, `:linear`, or `:nearest`.
+Holding does not consult the next block; linear and nearest reconstruction
+can. Even a held block mean represents its **whole support window**, so it is
+not available at the block's left label in a real-time forecast until that
+window has been observed. Resampling is not a forecasting or disaggregation
+model that recovers unobserved temperatures.
+
+The source must form complete blocks. Support must be a multiple of the
+source interval; update must divide support, and source/update intervals must
+divide one another. Use a finer `update`, not a support shorter than the
+source cadence. Output ends no later than the final source timestamp; it
+does not manufacture a later simulation endpoint. Process one series at a
+time: varying extra metadata columns are rejected rather than averaged.
+
+## Table contracts
+
+| Table | Required columns and units | Identity and missingness |
+|---|---|---|
+| Weather supplied to a model | `date`: `Date`, `DateTime`, or `ZonedDateTime`; optional separate `time::Time` only with `Date`; `temperature`: numeric Celsius or temperature quantities | Exactly one finite, valid temperature per clock boundary throughout the requested season, including its terminal boundary |
+| Retrieved / resampled weather | `date`, optional `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | `missing` remains explicit; constant source metadata is retained |
+| Retrieved JMA observations | `year`, numeric `doy`, original integer `monthday`, `status`, integer `source_status`, `source`, `station`, `item` | One row per requested nominal year; missing and statistically excluded records are retained; select quality and calendar conventions before fitting |
+| Calibration observations | `year`: integers; training `doy`: finite numeric days or day-valued quantities in 1–366 | Exactly one row per requested training year; observations outside that cohort are ignored; missing/non-occurrence training observations are not supported by this loss |
+| Single-model estimates | `year`, day-valued `doy`, Boolean `match` | One row per supplied season; unreached event gives `match=false`, `doy=NaN` day |
+| Multi-model estimates | Above, plus `model::Symbol` | Canonical model name, not alias; fit/configuration identifiers are not added automatically |
+| Trajectory | Default index `date`, plus selected `target` columns | One row per recorded clock boundary until the stopping condition |
+
+For model input, `date_column` and `time_column` can select differently named
+columns. A full timestamp normally lives in the selected **date column**;
+a bare column named `timestamp` is not selected automatically. The weather
+input stored in `TemperatureInput` is a DataFrame.
+
+Weather `status` is `:present` or `:missing`. `source_status` preserves a gap
+reason even after reconstruction. `resample_status` records `:observed`,
+`:aggregated`, `:interpolated`, `:held`, `:nearest`, or `:missing`.
+These columns document preprocessing; the model validates the actual
+temperature values and timestamps and does not automatically filter by status.
+
+Observations and estimates describe **one event per season**. Select a
+site/cultivar/event-stage cohort before calling `calibrate`; group and loop in
+ordinary analysis code for multiple cohorts. Likewise, select one model or
+aggregate stacked predictions before `evaluate(...; index=:year)`.
+All observation `year` identifiers must be integers. Calibration validates
+DOY values and uniqueness only for the requested training years; held-out
+observation values do not affect that fit. Validate the held-out cohort
+separately before scoring it.
+Repeated fits of the same model need caller-supplied member identifiers.
+Calibration accepts numeric observation days, but table-based Cropbox
+evaluation requires matching units. For retrieved numeric DOY, use
+`observations.doy = observations.doy .* u"d"` once before comparing with the
+unitful output of `estimate`.
+
+## Seasons, configuration, and time
+
+```julia
+configure(GD, 2020)  # 2019-10-01 through 2020-05-31, daily, UTC
+configure(GD, 2020; start=(1, 1), stop=(5, 31))
+configure(PF, 2020; timezone=tz"Asia/Seoul")  # hourly by default
+configure(PF, 2020; step=1u"d")             # explicit resolution experiment
+```
+
+The timezone literal requires `using TimeZones`.
+`stop` belongs to the supplied year; `start` belongs to the previous year
+when its month/day is greater than or equal to `stop`. Equal month/day values
+therefore describe a full year, not a zero-length window. Integer years in
+`estimate`, `simulate`, and `calibrate` use `configure(Model, year)`. A vector
+of windows can be constructed with `configure.(GD, years; start=(1, 1))`.
+
+The default step is daily except for PF's hourly reference recurrence. Explicit
+configurations retain their window and step, regardless of the receiving
+model. Use `configure(PhenologyModel, year)` for a common daily configuration
+across models. Mixed-model estimates with integer years select each member's
+default step; supply matching weather for each member. No call resamples
+weather implicitly. Biological start rules and parameters remain model-local.
+
+!!! note "Migrating the unreleased API"
+    `season(year; ...)` has been replaced by `configure(Model, year; ...)`;
+    no compatibility alias is retained. `configure(PhenologyModel, year; ...)`
+    reproduces the former model-independent defaults. PF calls with integer
+    years now select hourly steps; pass an explicit daily configuration when
+    reproducing an earlier daily experiment.
+
+The weather grid must match `step` and cover the closed season. A row at `t`
+acts on `[t, t + step)`; the integrated response appears at the next boundary.
+The terminal row is required, but its next interval is not integrated beyond
+the horizon. `doy` is the civil day of year, **not a fractional day or elapsed
+season duration**. `year` labels the season. For subdaily timing, request
+`target=[:time, :doy, :match]` and check `match` before treating the terminal
+`time` as an event. `simulate` uses `index=:date` by default; select
+`index=:time` to distinguish multiple boundaries within one day.
+
+Naive input timestamps are interpreted in the season timezone; zoned inputs
+are converted to it. Provider metadata does not set that timezone for you.
+In particular, NASA's local solar time is not a civil timezone, and KMA's
+hourly data require a matching KST convention. The model's own start date is
+also distinct from the supplied season window; see [models](models.md).
+
+Keep configuration ownership explicit:
+
+```julia
+input = TemperatureInput => (; weather=met)
+fixed = GD => (Ds=0, Tb=5)
+fitted = calibrate(GD, train, observations;
+    config=(input, fixed), parameters=(Rd=(50, 300),))
+predicted = estimate(GD, valid; config=(input, fixed, fitted))
+```
+
+Bare named tuples in these season-aware methods are scoped to the selected
+model. For native Cropbox methods, use explicitly typed sections. `year`,
+`season_start`, calendar `init`/`last`, and clock `step` belong to the season,
+not model fitting bounds or base configuration. Supply fixed values again
+when using a fit; they are deliberately absent from `fitted`.
+
+## Calibration, outputs, and failure handling
+
+```julia
+estimate(Model, seasons; config=(), target=[:doy, :match], verbose=false)
+simulate(Model, one_season; config=(), index=:date, stop=:stop, verbose=false)
+calibrate(Model, seasons, observations;
+    parameters, config=(), penalty=366u"d", optim=(MaxSteps=100,))
+evaluate(observations, predicted; index=:year, target=:doy, metric=:rmse)
+visualize(predicted, :year, :doy; kind=:scatterline)
+visualize!(figure, observations, :year, :doy; kind=:scatter)
+```
+
+The event adapter owns the year index, DOY target, terminal sampling, and
+calibration loss. `estimate` likewise owns the terminal index/sampling
+contract. These are not freely overrideable Cropbox keywords: use native
+Cropbox calls for a different sampling or objective design. Optimizer options
+are passed to Cropbox through `optim`; model parameter bounds are explicit.
+
+The calibration loss is summed squared error in days, replacing each
+non-reached prediction with `penalty^2`. Choose and record a finite positive
+penalty appropriate to the study. Applied parameter values, including
+whole-day rounding declared by the model, are returned in the fit.
+
+Three states must stay separate:
+
+1. **Malformed forcing**: missing values, duplicates, off-grid timestamps, or
+   invalid temperatures raise an input error.
+2. **Unreached model event**: `match=false`, `doy=NaN` day. This may also reflect
+   an invalid parameter combination or an uncovered model start; the result
+   is not proof that a biological event did not occur.
+3. **Unavailable observation**: not supported by this calibration adapter;
+   curate the observation cohort before fitting rather than assigning a date.
+
+Report `count(predicted.match)` and the requested count alongside metrics.
+An unfiltered metric or ordinary ensemble mean propagates a non-reached
+`NaN`. Reached-only scoring and available-member averaging require explicit
+selection and a coverage report; neither is silently enabled by the package.
+
+The table-based Cropbox `evaluate` method is an inner join on the selected
+keys and removes rows containing Julia `missing` values; it does not enforce
+the calibration adapter's complete-observation contract. Verify the matched
+cohort and finite observations before scoring. Model non-reach is `NaN`, not
+`missing`, and is therefore not removed by that missing-value operation.
+
+## Worked examples
+
+The [tutorial](tutorial.md#4.-Calibrate-and-validate) executes the complete
+training/validation workflow, including generated weather and observations,
+fixed and fitted parameters, and held-out scoring. Its next section fits a
+second model on the same training years and evaluates both members and their
+explicit mean. These demonstrations verify interfaces, not biological skill.
+
+For standalone scripts, the
+[calibration example](https://github.com/tomyun/Phenology.jl/blob/main/examples/calibrate.jl)
+uses the same seasonally varying synthetic temperature; the
+[ensemble example](https://github.com/tomyun/Phenology.jl/blob/main/examples/ensemble.jl)
+shows `estimate((Model => parameters, ...), seasons)` followed by ordinary
+`groupby` / `combine`. Neither requires a separate dataset or experiment object.

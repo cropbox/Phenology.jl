@@ -1,0 +1,61 @@
+digraph architecture {
+  graph [rankdir=TB, bgcolor="white", pad=0.3, nodesep=0.35, ranksep=0.55,
+         fontname="Helvetica", fontsize=20, fontcolor="#172C3C",
+         label="Phenology.jl | package architecture", labelloc=t, labeljust=l,
+         compound=true, newrank=true, splines=polyline];
+  node [shape=box, style="rounded,filled", fillcolor="#F4F6F7", color="#C8D3D9",
+        fontname="Helvetica", fontsize=14, fontcolor="#172C3C", margin="0.20,0.16"];
+  edge [color="#647887", arrowsize=0.7, fontname="Helvetica", fontsize=11,
+        fontcolor="#425D6C"];
+
+  caller [label="USER CODE\nNotebooks, teaching scripts, experiments\nWeather + observations + model choice + explicit parameter bounds", width=9.7];
+
+  subgraph cluster_phenology {
+    label="PHENOLOGY  /  one Julia module, not a hierarchy of submodules";
+    fontsize=15; color="#93B4CE"; style=rounded; margin=22;
+    node [fillcolor="#EEF5FC", color="#ACC6DA"];
+
+    prepare [label="DATA PREPARATION\nretrieve(Source; ...): weather / events\nNASA POWER / KMA ASOS / JMA phenology\nresample(weather, support; ...)\nretrieve.jl / resample.jl"];
+    seasons [label="MODEL CONFIGURATION\nconfigure(Model, year; ...)\nyear + window + step + timezone\nconfigure.jl"];
+    adapters [label="EVENT WORKFLOW\nestimate(...)\nseason-aware simulate / calibrate\nworkflow.jl"];
+    {rank=same; prepare; seasons; adapters;}
+    prepare -> seasons -> adapters [style=invis, weight=20];
+
+    weather [label="INTERNAL WEATHER UTILITIES\nTimestamp and Celsius normalization\nMissing-value provenance\nweather.jl"];
+    shared [label="SHARED SYSTEMS\nPhenologyModel: season / event / stop\nTemperatureInput: strict forcing grid\nsystems.jl"];
+    models [label="SCIENTIFIC MODEL FILES\n19 concrete systems; 17 short aliases\nLocal equations, parameters and phases\nmodels/*.jl"];
+    {rank=same; weather; shared; models;}
+    weather -> shared [dir=back, label="uses"];
+    shared -> models [dir=back, label="composes"];
+
+    prepare -> weather [label="uses"];
+    seasons -> shared [label="configures"];
+    adapters -> models [label="selects / configures"];
+  }
+
+  subgraph cluster_cropbox {
+    label="CROPBOX  /  execution and modeling framework";
+    fontsize=15; color="#8FB7A6"; style=rounded; margin=20; labelloc=b;
+    node [fillcolor="#EEF7F2", color="#A9C9BA"];
+    runtime [label="DSL + RUNTIME\n@system / preserve / track / accumulate / flag\nprovide / drive / Controller / Calendar / Clock\nConfig, units and dependency scheduling"];
+    workflow [label="MODELING WORKFLOW\nsimulate: trajectories and snapshots\ncalibrate: optimization / evaluate: metrics\nvisualize / visualize!: figures"];
+    {rank=same; runtime; workflow;}
+    runtime -> workflow [dir=back, label="uses"];
+  }
+
+  caller -> seasons [lhead=cluster_phenology];
+  shared -> runtime [label="DSL systems", weight=20];
+  models -> runtime [style=dashed, label="DSL equations"];
+  adapters -> workflow [style=dashed, label="delegates execution\nand optimization"];
+
+  substrate [label="SHARED / STANDARD DEPENDENCIES\nDataFrames: tables\nDates + TimeZones: time\nDownloads + JSON: retrieval"];
+  {rank=same; substrate; runtime; workflow;}
+  weather -> substrate [style=invis, weight=40];
+  models -> workflow [style=invis, weight=40];
+  substrate -> runtime [style=invis, weight=20];
+  legend [shape=plain, fillcolor="white", fontsize=11,
+          label="Arrows describe selected dependencies, not an execution trace.\nBlue: Phenology implementation. Green: Cropbox implementation. Dashed: engine delegation / DSL execution."];
+  substrate -> legend [style=invis];
+  runtime -> legend [style=invis];
+  workflow -> legend [style=invis];
+}

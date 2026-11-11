@@ -4,6 +4,12 @@ The main workflow is temperature → event estimate → calibration → held-out
 prediction → model comparison. Phenology keeps the data as ordinary tables
 and uses Cropbox for simulation, fitting, scoring, and plotting.
 
+For a shorter interactive introduction, open
+[`examples/tutorial.ipynb`](https://github.com/tomyun/Phenology.jl/blob/main/examples/tutorial.ipynb).
+The README's Binder badge targets this notebook; public Binder execution becomes
+available after the repository is published. The notebook uses generated data
+and runs offline once its environment is installed.
+
 ## Prepare an environment
 
 Follow the [checkout setup in the README](https://github.com/tomyun/Phenology.jl#install-and-run-from-a-checkout)
@@ -174,7 +180,7 @@ trajectory through the Cropbox `simulate` generic (daily in this example):
 trajectory = simulate(
     GD, s;
     config,
-    target=[:T, :forcing_rate, :forcing, :match],
+    target=[:T, :forcing_rate, :forcing, :forcing_requirement, :match],
 )
 first(trajectory, 5)
 ```
@@ -202,14 +208,16 @@ step for this run, and our `config` overrides `Tb` and `Rd`.
 The trajectory is already suitable for `visualize`:
 
 ```@example tutorial
-visualize(trajectory, :date, :forcing;
-    kind=:line, color="steelblue", xlab="Date", ylab="Accumulated forcing")
+visualize(trajectory, :date, [:forcing, :forcing_requirement];
+    kind=:line, names=["Accumulated", "Required"], xlab="Date", ylab="Forcing")
 ```
 
 The straight line is a consequence of the constant synthetic temperature,
 not an assumption that every model has a linear temperature response.
 The same call produces a notebook/documentation figure or a terminal plot,
-depending on the Cropbox backend. See
+depending on the Cropbox backend. Both curves retain their physical units;
+the requirement is read from the simulation, not duplicated as a plotting constant.
+The [visualization guide](visualization.md) adds model and validation comparisons. See
 [`examples/trajectory.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/trajectory.jl).
 
 ## 4. Calibrate and validate
@@ -354,7 +362,7 @@ ensemble
 ```@example tutorial
 scores = combine(groupby(members, :model)) do member
     (; reached=count(member.match), requested=nrow(member),
-       rmse=evaluate(heldout, DataFrame(member); index=:year, target=:doy, metric=:rmse))
+       rmse=evaluate(heldout, member; index=:year, target=:doy, metric=:rmse))
 end
 push!(scores, (; model=:Mean, reached=count(ensemble.match),
     requested=nrow(ensemble),
@@ -362,8 +370,9 @@ push!(scores, (; model=:Mean, reached=count(ensemble.match),
 scores
 ```
 
-`DataFrame(member)` materializes each grouped view for Cropbox's table-based
-`evaluate`, which accepts DataFrames rather than SubDataFrames.
+Cropbox evaluates each grouped view directly; no copy or separate evaluation
+wrapper is needed. Group with DataFrames before calling `evaluate` rather than
+passing `group=:model` to it: that keyword is not a grouping interface for evaluation.
 
 The arithmetic mean may have a fractional DOY even though member events occur
 on whole days. It is a summary of member dates, not another model's simulated

@@ -10,17 +10,25 @@ permissions:
 
 jobs:
   test:
+    name: Julia ${{ matrix.julia-version }} / Cropbox ${{ matrix.cropbox-version }}
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        julia-version: ['1.10', '1']
+        include:
+          - julia-version: '1.13'
+            cropbox-version: '0.4.2'
+          - julia-version: '1'
+            cropbox-version: '0.4'
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
         with:
           version: ${{ matrix.julia-version }}
       - uses: julia-actions/cache@v2
+      - name: Pin minimum Cropbox
+        if: matrix.cropbox-version == '0.4.2'
+        run: julia --project=. -e 'using Pkg; Pkg.add(PackageSpec(name="Cropbox", version=v"0.4.2")); Pkg.pin("Cropbox")'
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
       - name: Run examples
@@ -35,3 +43,13 @@ jobs:
           julia --project=examples examples/models.jl
           julia --project=examples examples/phenoflex.jl
           julia --project=examples examples/bloom.jl
+      - name: Run notebook cells
+        if: matrix.julia-version == '1'
+        run: |
+          julia --project=. -e '
+            using JSON
+            for cell in JSON.parsefile("examples/tutorial.ipynb")["cells"]
+              cell["cell_type"] == "code" || continue
+              include_string(Main, join(cell["source"]), "tutorial.ipynb")
+            end
+          '

@@ -16,14 +16,16 @@ met = retrieve(NASAPower; latitude=35.69, longitude=139.75,
 input = TemperatureInput => (; weather=met)
 fixed = GD => (Ds=0, Tb=5)
 train = configure.(GD, 2016:2018; start=(1, 1), timezone=tz"Asia/Tokyo")
-valid = configure.(GD, 2019:2020; start=(1, 1), timezone=tz"Asia/Tokyo")
+valid_years = 2019:2020
+valid = configure.(GD, valid_years; start=(1, 1), timezone=tz"Asia/Tokyo")
 
 Random.seed!(42)
 fitted = calibrate(GD, train, observations;
     config=(input, fixed), parameters=(Rd=(50, 600),),
     optim=(MaxSteps=40, TraceMode=:silent))
 estimated = estimate(GD, valid; config=(input, fixed, fitted))
-rmse = evaluate(observations, estimated; index=:year, target=:doy, metric=:rmse)
+heldout = subset(observations, :year => ByRow(in(valid_years)))
+rmse = evaluate(heldout, estimated; index=:year, target=:doy, metric=:rmse)
 
 println("JMA observations: ", nrow(observations), "; fitting years: 2016–2018")
 println("validation 2019–2020: reached $(count(estimated.match))/$(nrow(estimated)), RMSE $rmse")

@@ -37,7 +37,7 @@ Cropbox calling convention.
 
 The runtime declares Cropbox, DataFrames, TimeZones, JSON, Dates, and Downloads.
 Dates and Downloads are Julia standard libraries; the other packages already
-belong to Cropbox's dependency graph. With registered Cropbox 0.3.52, Phenology
+belong to Cropbox's dependency graph. With registered Cropbox 0.4, Phenology
 therefore adds no external packages beyond that graph. The NASA adapter uses
 JSON instead of maintaining a second JSON stack through JSON3 and StructTypes.
 Packages used directly remain explicit dependencies; they are not accessed
@@ -48,6 +48,11 @@ The checked-in diagrams need Graphviz only when regenerated; Cropbox also
 includes Graphviz in its own dependency graph. Reducing Cropbox's plotting,
 interactive UI, or symbolic-solver dependencies requires a separate upstream
 change, not another Phenology workflow implementation.
+
+Cropbox 0.4 requires Julia 1.13 and uses Symbolics and Makie. Phenology has no
+Python/SymPy setup or plotting-backend dependency of its own. The
+[visualization guide](visualization.md) uses ordinary output tables directly;
+new general-purpose plotting features belong upstream in Cropbox.
 
 ## 2. Data to calibration to validation
 

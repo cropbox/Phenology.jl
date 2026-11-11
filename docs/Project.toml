@@ -6,6 +6,5 @@ Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
 Phenology = "61a065f3-16c0-428a-bedc-b7714221d912"
 
 [compat]
-Cropbox = "0.3.52"
 DataFrames = "1"
 Documenter = "1"

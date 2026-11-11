@@ -126,7 +126,10 @@ aggregate stacked predictions before `evaluate(...; index=:year)`.
 All observation `year` identifiers must be integers. Calibration validates
 DOY values and uniqueness only for the requested training years; held-out
 observation values do not affect that fit. Validate the held-out cohort
-separately before scoring it.
+separately before scoring it. Select observations by the intended validation
+years, not by the years left in a prediction table; otherwise missing predictions
+could silently shrink the evaluation cohort. Cropbox warns about partial matches
+but does not enforce unique keys.
 Repeated fits of the same model need caller-supplied member identifiers.
 Calibration accepts numeric observation days, but table-based Cropbox
 evaluation requires matching units. For retrieved numeric DOY, use
@@ -202,9 +205,14 @@ simulate(Model, one_season; config=(), index=:date, stop=:stop, verbose=false)
 calibrate(Model, seasons, observations;
     parameters, config=(), penalty=366u"d", optim=(MaxSteps=100,))
 evaluate(observations, predicted; index=:year, target=:doy, metric=:rmse)
-visualize(predicted, :year, :doy; kind=:scatterline)
+figure = visualize(predicted, :year, :doy; kind=:scatterline)
 visualize!(figure, observations, :year, :doy; kind=:scatter)
 ```
+
+The [visualization guide](visualization.md) gives executable accumulation,
+multi-model, and observation–prediction plots, including non-reach handling
+using the minimum supported Cropbox 0.4.2. Grouped long-table plots and
+observation–prediction comparisons need no plotting-specific data wrapper.
 
 The event adapter owns the year index, DOY target, terminal sampling, and
 calibration loss. `estimate` likewise owns the terminal index/sampling

@@ -20,7 +20,10 @@ ensemble = combine(
     :doy => mean => :doy,
     :match => all => :match,
 )
+figure = visualize(members, :year, :doy; group=:model,
+    kind=:scatterline, names=["GD", "DTS"], ylab="Event DOY")
+visualize!(figure, ensemble, :year, :doy; kind=:scatterline, name="Mean")
 
 println(members)
 println(ensemble)
-(; members, ensemble)
+(; members, ensemble, figure)

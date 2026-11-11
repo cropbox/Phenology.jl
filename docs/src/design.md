@@ -124,7 +124,11 @@ finite non-reach penalty that must exceed the largest within-horizon error.
 A row at `t` acts over the interval beginning there. The integrated response
 appears at the next boundary; the terminal forcing row is still required by
 the closed simulation grid. Subdaily event times require `target=:time`;
-`doy` is intentionally day-oriented.
+`doy` and `event_day` are intentionally day-oriented. Calendar `doy` resets
+on January 1; `event_day` counts continuously relative to January 1 of the
+season year = 1. Calibration uses the latter, as should cross-year validation
+and ensemble means. Neither coordinate substitutes the horizon for an
+unreached event. See [event-date conventions](interfaces.md#Event-dates-and-year-boundaries).
 
 Resolution belongs to the forcing and season, not to a second model type.
 `resample` separates represented support from model update interval, and

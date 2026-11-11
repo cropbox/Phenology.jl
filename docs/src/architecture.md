@@ -120,10 +120,7 @@ Phenology.jl/
 │   ├── systems.jl              Two shared systems
 │   ├── configure.jl            Model-aware season configuration
 │   ├── workflow.jl             Event and workflow adapters
-│   └── models/
-│       ├── fixed_delay.jl      Calendar baseline
-│       ├── forcing_only/      Eight model files
-│       └── chilling_forcing/  Ten model files, including UN and PF
+│   └── models/                 19 self-contained model files in one flat directory
 ├── test/                       API, input, workflow and equation checks
 │   └── fixtures/              Synthetic independent-reference trajectories
 ├── examples/                   Offline workflows + opt-in live retrieve.jl

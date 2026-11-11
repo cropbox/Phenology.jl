@@ -7,7 +7,9 @@ this page records the implementation principles behind them.
 ## Model files are the scientific unit
 
 Each model file contains the response equations, parameter declarations, start
-date, phase transitions, and event condition. Shared systems are limited to:
+date, phase transitions, and event condition. All model files live directly in
+`src/models/`; scientific groupings belong in the [model pool](models.md), not
+the source directory hierarchy. Shared systems are limited to:
 
 - `PhenologyModel`: calendar, season identity, start coverage, and event reporting;
 - `TemperatureInput`: validated, time-indexed temperature forcing.

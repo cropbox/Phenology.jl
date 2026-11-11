@@ -9,13 +9,13 @@ digraph workflow {
         fontcolor="#425D6C"];
 
   weather [label="WEATHER TABLE\nUser data or retrieve(NASAPower / KMAASOS; ...)\ndate, optional time, temperature\nOptional resample(...) preprocessing", fillcolor="#EEF5FC", color="#ACC6DA"];
-  observations [label="OBSERVATION TABLE\nUser data or retrieve(JMAPhenology; ...)\nSelect quality + cohort; check nominal years\nyear, doy (days), source remarks\nOne site / species / stage per fit"];
+  observations [label="OBSERVATION TABLE\nUser data or retrieve(JMAPhenology; ...)\nSelect quality + cohort; check nominal years\nyear + one of date / doy / event_day\nOne site / species / stage per fit"];
   design [label="USER-DEFINED EXPERIMENT\nModel, fixed values, fitting bounds\nTraining and validation seasons\nOptimizer seed, budget, loss penalty"];
   {rank=same; weather; observations; design;}
   weather -> observations -> design [style=invis, weight=20];
 
   config [label="EXPLICIT CONFIGURATION\ninput = TemperatureInput => (; weather=met)\nfixed = Model => (...)\nconfigure(Model, year; ...)", fillcolor="#EEF5FC", color="#ACC6DA"];
-  calibrate [label="calibrate(Model, train, observations; ...)\nChecks observations and owns event loss\nDelegates optimization to Cropbox\nNon-reach contributes penalty squared", fillcolor="#EEF5FC", color="#ACC6DA"];
+  calibrate [label="calibrate(Model, train, observations; ...)\nNormalizes observations to event_day\nDelegates optimization to Cropbox\nNon-reach contributes penalty squared", fillcolor="#EEF5FC", color="#ACC6DA"];
   {rank=same; config; calibrate;}
   weather -> config [label="complete, finite clock grid"];
   observations -> calibrate [label="training rows only"];
@@ -28,23 +28,23 @@ digraph workflow {
   fit -> predictionConfig;
   config -> predictionConfig [style=dashed, label="reuse or replace input"];
 
-  estimate [label="estimate(Model, valid; config)\nOne terminal row per season\nyear | doy | match\nOptional :time / :date / state targets", fillcolor="#EEF5FC", color="#ACC6DA"];
+  estimate [label="estimate(Model, valid; config)\nOne terminal row per season\nDefault: year | doy | match\nOptional :event_day / :time / :date / states", fillcolor="#EEF5FC", color="#ACC6DA"];
   simulate [label="simulate(Model, one_season; config, target)\nTrajectory at the declared clock step\ndate | requested states\nDefault: stop at event or horizon", fillcolor="#EEF5FC", color="#ACC6DA"];
   {rank=same; estimate; simulate;}
   predictionConfig -> estimate [label="held-out seasons"];
   predictionConfig -> simulate [label="inspect one season"];
 
-  evaluation [label="EVALUATE + REPORT COVERAGE\nCropbox evaluate(obs, pred; ...)\nPair by year; select metric and target\nNaN is not silently dropped", fillcolor="#EEF7F2", color="#A9C9BA"];
+  evaluation [label="EVALUATE + REPORT COVERAGE\nCropbox evaluate(obs, pred; ...)\nPair by year; same coordinate + units\nUse event_day across year boundaries", fillcolor="#EEF7F2", color="#A9C9BA"];
   plots [label="VISUALIZE\nCropbox visualize / visualize!\nObserved vs. estimated events\nOr internal-state trajectories", fillcolor="#EEF7F2", color="#A9C9BA"];
   {rank=same; evaluation; plots;}
   estimate -> evaluation [label="prediction + held-out observations"];
   estimate -> plots;
   simulate -> plots;
 
-  ensemble [label="MULTI-MODEL BRANCH  /  ordinary analysis code\nestimate((ModelA => fitA, ModelB => fitB), valid; config=input)\nStacked model | year | doy | match  ->  groupby / combine\nChoose weights and missing-member policy explicitly; no ensemble class", fontsize=13, width=10.1];
+  ensemble [label="MULTI-MODEL BRANCH  /  ordinary analysis code\nestimate((ModelA => fitA, ModelB => fitB), valid; config=input, target=[:event_day, :match])\nStacked model | year | event_day | match  ->  groupby / combine\nChoose weights and missing-member policy explicitly; no ensemble class", fontsize=13, width=10.1];
   evaluation -> ensemble [style=invis];
   plots -> ensemble [style=invis];
   note [shape=plain, fillcolor="white", fontsize=11,
-        label="Non-reached event: match=false, doy=NaN day. Optional terminal time/date is not an event unless match=true.\nUser code owns quality selection, calendar interpretation, cross-validation and ensemble policy. No datasets are bundled."];
+        label="event_day: January 1 of the season year = 1. Non-reach: match=false, doy and event_day = NaN day.\nOptional terminal time/date is not an event unless match=true. No datasets are bundled."];
   ensemble -> note [style=invis];
 }

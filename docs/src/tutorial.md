@@ -295,7 +295,8 @@ rmse = evaluate(
 (reached=count(estimated.match), requested=nrow(estimated), rmse=rmse)
 ```
 
-Observations require one finite, unique `doy` row for every calibration `year`.
+Observations require one finite, unique event row for every calibration `year`.
+This spring example uses same-year `doy`; `date` and `event_day` are also accepted.
 Other years are ignored during fitting; curate the held-out observations
 separately before evaluation.
 An unfiltered metric becomes `NaN` when any event is non-reached; always report
@@ -308,6 +309,60 @@ by the same model on a repeated seasonal forcing curve. It establishes neither
 out-of-domain skill nor a unique parameter estimate. For a new site's weather,
 replace `input` and recompose it with `fixed` and `fitted`; the fit deliberately
 contains neither the old weather nor fixed values.
+
+### Events across New Year
+
+For winter events, `year` still identifies the season. Supply actual dates
+for calibration and use `event_day` for validation: January 1 of that season
+year is 1, the preceding December 31 is 0. Calendar `doy` is retained for
+display, not for subtracting December from January.
+
+This weather-free `FixedDelay` example isolates date handling from temperature
+responses. It fits two seasons and validates a third, including a leap year:
+
+```@example winter
+using Cropbox, DataFrames, Dates, Phenology, Statistics
+
+seasons = configure.(FixedDelay, 2019:2021; start=(12, 29), stop=(1, 5))
+observations = DataFrame(year=2019:2021, date=Date.(2018:2020, 12, 30))
+fitted = calibrate(FixedDelay, seasons[1:2], observations;
+    parameters=(De=(0, 6),), optim=(MaxSteps=50, TraceMode=:silent))
+predicted = estimate(FixedDelay, seasons[3]; config=fitted,
+    target=[:date, :event_day, :match])
+predicted
+```
+
+Native Cropbox table evaluation compares the columns supplied to it. Convert
+the selected held-out observations explicitly; calibration alone performs
+this normalization internally:
+
+```@example winter
+heldout = subset(observations, :year => ByRow(==(2021)))
+scored = transform(heldout,
+    [:date, :year] => ByRow((date, year) ->
+        (Dates.value(date - Date(year, 1, 1)) + 1) * u"d") => :event_day)
+rmse = evaluate(scored, predicted; index=:year, target=:event_day)
+@assert rmse == 0u"d" && only(predicted.event_day) == -1u"d" # hide
+(reached=count(predicted.match), requested=nrow(predicted), rmse=rmse)
+```
+
+Use the same coordinate for an ensemble. Two illustrative parameter sets
+predict December 30 and January 2; their coordinates are `-1` and `2`:
+
+```@example winter
+members = estimate((FixedDelay => (De=1,), FixedDelay => (De=4,)), seasons[3];
+    target=[:event_day, :match])
+ensemble = combine(groupby(members, :year),
+    :event_day => mean => :event_day, :match => all => :match)
+@assert only(ensemble.event_day) == 0.5u"d" && only(ensemble.match) # hide
+ensemble
+```
+
+The mean `0.5` lies between December 31 and January 1. It is a summary, not a
+simulated within-day event; do not silently round it to a date. Unreached
+members still propagate `NaN`. For subdaily event timing, request `:time`
+instead. The [interface guide](interfaces.md#Event-dates-and-year-boundaries)
+specifies the coordinate and observation contracts.
 
 ## 5. Compare models and form an ensemble
 
@@ -374,6 +429,8 @@ Cropbox evaluates each grouped view directly; no copy or separate evaluation
 wrapper is needed. Group with DataFrames before calling `evaluate` rather than
 passing `group=:model` to it: that keyword is not a grouping interface for evaluation.
 
+Here all events occur in the season's calendar year, so `doy == event_day`;
+otherwise use the continuous coordinate as in the winter example above.
 The arithmetic mean may have a fractional DOY even though member events occur
 on whole days. It is a summary of member dates, not another model's simulated
 event boundary or an uncertainty interval. If any member fails to reach the

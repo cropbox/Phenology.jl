@@ -103,8 +103,8 @@ time: varying extra metadata columns are rejected rather than averaged.
 | Weather supplied to a model | `date`: `Date`, `DateTime`, or `ZonedDateTime`; optional separate `time::Time` only with `Date`; `temperature`: numeric Celsius or temperature quantities | Exactly one finite, valid temperature per clock boundary throughout the requested season, including its terminal boundary |
 | Retrieved / resampled weather | `date`, optional `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | `missing` remains explicit; constant source metadata is retained |
 | Retrieved JMA observations | `year`, numeric `doy`, original integer `monthday`, `status`, integer `source_status`, `source`, `station`, `item` | One row per requested nominal year; missing and statistically excluded records are retained; select quality and calendar conventions before fitting |
-| Calibration observations | `year`: integers; training `doy`: finite numeric days or day-valued quantities in 1–366 | Exactly one row per requested training year; observations outside that cohort are ignored; missing/non-occurrence training observations are not supported by this loss |
-| Single-model estimates | `year`, day-valued `doy`, Boolean `match` | One row per supplied season; unreached event gives `match=false`, `doy=NaN` day |
+| Calibration observations | Integer `year` and exactly one of `date::Date`, same-year `doy`, or continuous `event_day`; numeric coordinates accept days or day-valued quantities | Exactly one event per requested training year; other years are ignored; missing/non-occurrence training observations are not supported by this loss |
+| Single-model estimates | Default: `year`, day-valued `doy`, Boolean `match`; opt-in `event_day` is also day-valued | One row per supplied season; unreached event gives `match=false` and `NaN` day in both day coordinates |
 | Multi-model estimates | Above, plus `model::Symbol` | Canonical model name, not alias; fit/configuration identifiers are not added automatically |
 | Trajectory | Default index `date`, plus selected `target` columns | One row per recorded clock boundary until the stopping condition |
 
@@ -124,7 +124,7 @@ site/cultivar/event-stage cohort before calling `calibrate`; group and loop in
 ordinary analysis code for multiple cohorts. Likewise, select one model or
 aggregate stacked predictions before `evaluate(...; index=:year)`.
 All observation `year` identifiers must be integers. Calibration validates
-DOY values and uniqueness only for the requested training years; held-out
+event values and uniqueness only for the requested training years; held-out
 observation values do not affect that fit. Validate the held-out cohort
 separately before scoring it. Select observations by the intended validation
 years, not by the years left in a prediction table; otherwise missing predictions
@@ -135,6 +135,54 @@ Calibration accepts numeric observation days, but table-based Cropbox
 evaluation requires matching units. For retrieved numeric DOY, use
 `observations.doy = observations.doy .* u"d"` once before comparing with the
 unitful output of `estimate`.
+
+## Event dates and year boundaries
+
+`year` identifies the **season**, not necessarily the event's calendar year.
+`doy` retains its ordinary calendar meaning and resets on January 1. Use the
+continuous `event_day` coordinate for cross-year errors and ensemble means:
+
+```julia
+event_day = (Dates.value(date - Date(year, 1, 1)) + 1) * u"d"
+```
+
+| Season `year` | Actual event `date` | `doy` | `event_day` |
+|---|---|---|---|
+| 2020 | 2019-12-30 | 364 | -1 |
+| 2020 | 2019-12-31 | 365 | 0 |
+| 2020 | 2020-01-01 | 1 | 1 |
+| 2020 | 2020-01-02 | 2 | 2 |
+| 2021 | 2020-12-31 | 366 | 0 |
+
+December 30 and January 2 are three days apart, not 362. Their mean coordinate
+is `0.5`, not DOY 183. Date arithmetic accounts for leap years; this is not a
+circular DOY distance. For events within the season's calendar year,
+`event_day == doy`. Both describe civil days, not fractional event times.
+
+Calibration accepts exactly one coordinate column alongside `year`:
+
+- `date`: an actual `Date`, including its calendar year. `DateTime`, strings,
+  and missing dates must be curated explicitly before fitting.
+- `doy`: finite days in 1–365 (1–366 for a leap `year`), interpreted **within
+  that calendar year**. A preceding-year event must use `date` or `event_day`;
+  its year is never guessed from DOY.
+- `event_day`: finite numeric days or day-valued quantities; zero, negative,
+  and fractional values are allowed. Fractions can represent an averaged
+  observation, although simulated day coordinates remain whole civil days.
+
+If a table contains multiple coordinate columns, select the intended one,
+for example `select(observations, :year, :date)`. Calibration normalizes a
+copy to `event_day`; it does not modify the caller's table. If `match` is
+supplied, every fitted row must have `match=true`. A terminal `date` from an
+unreached simulation is **not** an observed event.
+
+`estimate` keeps its default columns unchanged. Request
+`target=[:event_day, :match]`, then use `target=:event_day` with Cropbox
+`evaluate`, `:event_day` with `visualize`, and the same column in DataFrames
+aggregation. Convert validation observations to that coordinate with day
+units too; unlike calibration, native table evaluation does not infer dates
+or transform DOY. See the executable
+[winter example](tutorial.md#Events-across-New-Year).
 
 ## Seasons, configuration, and time
 
@@ -214,22 +262,24 @@ multi-model, and observation–prediction plots, including non-reach handling
 using the minimum supported Cropbox 0.4.2. Grouped long-table plots and
 observation–prediction comparisons need no plotting-specific data wrapper.
 
-The event adapter owns the year index, DOY target, terminal sampling, and
-calibration loss. `estimate` likewise owns the terminal index/sampling
+The calibration adapter owns the year index, continuous `event_day` target,
+terminal sampling, and calibration loss. `estimate` likewise owns the terminal index/sampling
 contract. These are not freely overrideable Cropbox keywords: use native
 Cropbox calls for a different sampling or objective design. Optimizer options
 are passed to Cropbox through `optim`; model parameter bounds are explicit.
 
 The calibration loss is summed squared error in days, replacing each
 non-reached prediction with `penalty^2`. Choose and record a finite positive
-penalty appropriate to the study. Applied parameter values, including
+penalty larger than the largest possible reached-event error relative to the
+observations. The default 366 days is not sufficient for every possible
+multi-year window or out-of-window observation. Applied parameter values, including
 whole-day rounding declared by the model, are returned in the fit.
 
 Three states must stay separate:
 
 1. **Malformed forcing**: missing values, duplicates, off-grid timestamps, or
    invalid temperatures raise an input error.
-2. **Unreached model event**: `match=false`, `doy=NaN` day. This may also reflect
+2. **Unreached model event**: `match=false`, `doy=event_day=NaN` day. This may also reflect
    an invalid parameter combination or an uncovered model start; the result
    is not proof that a biological event did not occur.
 3. **Unavailable observation**: not supported by this calibration adapter;

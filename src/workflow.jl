@@ -50,7 +50,10 @@ A bare parameter tuple is scoped to the model:
 `config=(weather=met, Tb=5, Rd=100)`. Results go directly to Cropbox
 `evaluate` and `visualize`.
 
-Unreached events have `doy=NaN` and `match=false`; report reach coverage
+`doy` is the event's calendar day of year, not a continuous date coordinate.
+For errors or ensemble means across year boundaries, request `:event_day`:
+January 1 of the season's `year` is 1, the preceding December 31 is 0.
+Both day coordinates are `NaN` when `match=false`; report reach coverage
 with any error metric. Add `:time` to `target` for a subdaily boundary, or
 `:date` for its civil date; neither denotes an event when `match=false`.
 
@@ -92,8 +95,9 @@ or `Model => fitted_parameters` pairs; `config` supplies shared inputs.
 estimate((CF => fit_cf, DTS => fit_dts), years; config=input)
 ```
 
-Form ensembles with ordinary table operations. A plain mean of `doy`
-propagates non-reach (`NaN`); excluding members requires an explicit policy.
+Form ensembles with ordinary table operations. Use `target=[:event_day, :match]`
+when events may cross a year boundary. A plain mean propagates non-reach
+(`NaN`); excluding members requires an explicit policy.
 """
 function estimate(models::Union{AbstractVector,Tuple}, seasons; config=(), kwargs...)
     isempty(models) && throw(ArgumentError("at least one model is required"))
@@ -134,9 +138,12 @@ end
 
 function _validate_observations(observations, seasons)
     columns = propertynames(observations)
-    all(in(columns), (:year, :doy)) || throw(ArgumentError(
-        "observations must contain year and doy columns",
+    :year in columns || throw(ArgumentError("observations must contain a year column"))
+    coordinates = filter(in(columns), (:date, :doy, :event_day))
+    length(coordinates) == 1 || throw(ArgumentError(
+        "observations must contain exactly one of date, doy, or event_day; select the intended coordinate",
     ))
+    coordinate = only(coordinates)
 
     all(year -> year isa Integer, observations.year) || throw(ArgumentError(
         "every observation year must be an integer",
@@ -148,8 +155,8 @@ function _validate_observations(observations, seasons)
     length(unique(requested)) == length(requested) || throw(ArgumentError(
         "calibration seasons must have unique years",
     ))
-    # Held-out DOY gaps must not prevent a fit to complete training observations.
-    selected = observations[in.(observations.year, Ref(requested)), [:year, :doy]]
+    # Held-out gaps must not prevent a fit to complete training observations.
+    selected = observations[in.(observations.year, Ref(requested)), :]
     years = selected.year
     length(unique(years)) == length(years) || throw(ArgumentError(
         "observations must contain at most one row per year",
@@ -159,25 +166,40 @@ function _validate_observations(observations, seasons)
         "observations are missing calibration years $(join(missing_years, ", "))",
     ))
 
-    for (year, doy) in zip(years, selected.doy)
-        ismissing(doy) && throw(ArgumentError(
-            "observation doy is missing for year $year",
+    if :match in columns
+        all(value -> value === true, selected.match) || throw(ArgumentError(
+            "calibration observations with a match column must have match=true",
         ))
+    end
+    event_days = map(eachrow(selected)) do row
+        year, day = row.year, row[coordinate]
+        if coordinate == :date
+            day isa Date || throw(ArgumentError(
+                "observation date for year $year must be a Date",
+            ))
+            return Float64(Dates.value(day - Date(year, 1, 1)) + 1) * u"d"
+        end
         value = try
-            Float64(Cropbox.deunitfy(doy, u"d"))
+            Float64(Cropbox.deunitfy(day, u"d"))
         catch error
             throw(ArgumentError(
-                "observation doy for year $year cannot be interpreted in days: " *
+                "observation $coordinate for year $year cannot be interpreted in days: " *
                 sprint(showerror, error),
             ))
         end
-        isfinite(value) && 1 <= value <= 366 ||
+        isfinite(value) || throw(ArgumentError(
+            "observation $coordinate for year $year must be finite",
+        ))
+        if coordinate == :doy && !(1 <= value <= Dates.daysinyear(year))
             throw(ArgumentError(
-                "observation doy for year $year must be finite and between 1 and 366",
+                "observation doy for year $year must be between 1 and $(Dates.daysinyear(year)); " *
+                "use date or event_day for an event outside that calendar year",
             ))
+        end
+        value * u"d"
     end
 
-    selected
+    DataFrame(year=years, event_day=event_days)
 end
 
 function _fittedconfig(S, config, fitted)
@@ -193,9 +215,19 @@ end
     calibrate(Model, seasons_or_years, observations; parameters, config=(),
               penalty=366u"d", kwargs...) -> Cropbox.Config
 
-Fit event-day parameters with Cropbox's optimizer. Observation years must be
-integers; each fitted year needs exactly one finite `doy` value in 1-366 days.
-Rows outside the fitted years are ignored. Fit site/cultivar/stage groups separately.
+Fit event-day parameters with Cropbox's optimizer. Observations need integer
+season `year` identifiers and exactly one of these columns:
+
+- `date`: the actual event `Date`, including its calendar year;
+- `doy`: finite numeric days or day quantities within that same calendar
+  `year` (1-365, or 1-366 in leap years);
+- `event_day`: finite days relative to January 1 of `year` = 1, allowing
+  zero or negative values for events in the preceding year.
+
+All forms are compared on the continuous `event_day` coordinate. Each fitted
+year needs exactly one observation; rows outside those years are ignored.
+If supplied, `match` must be `true` for every fitted row. Fit site/cultivar/stage
+groups separately. Input tables are not modified.
 
 Bounds are explicit, e.g. `parameters=(Rd=(50, 300),)`. Bare tuples are
 scoped to `Model`. The result contains fitted values as actually applied,
@@ -232,7 +264,7 @@ function calibrate(
         training,
         configs;
         index=:year,
-        target=:doy,
+        target=:event_day,
         parameters=_modelconfig(S, parameters; purpose="calibration parameters"),
         metric=_eventloss(penalty),
         stop=:stop,

@@ -104,7 +104,10 @@ the model's start; `started` additionally requires that date to have arrived.
 
 Temperature at time `t` represents the interval starting there; its accumulated
 effect is visible at the next clock boundary. `stop` combines event and
-horizon termination. Unreached events have `match=false` and `doy=NaN`.
+horizon termination. `doy` is the event's calendar day of year; `event_day`
+counts civil days from January 1 of the season's `year`, with January 1 = 1.
+Unlike `doy`, it remains continuous across year boundaries. Both are `NaN`
+when `match=false`; `date` and `time` still identify the terminal boundary.
 Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent.
 """
 @system PhenologyModel begin
@@ -133,6 +136,9 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
     stop(m = match, s = calendar.stop) => (m || s) ~ flag
     doy(match, d = date) => begin
         match ? Float64(Dates.dayofyear(d)) : NaN
+    end ~ track(u"d")
+    event_day(match, date, year) => begin
+        match ? Float64(Dates.value(date - Date(year, 1, 1)) + 1) : NaN
     end ~ track(u"d")
 end
 

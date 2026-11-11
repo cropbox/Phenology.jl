@@ -93,10 +93,7 @@ include("workflow.jl")
 include("models.jl")
 
 @testset "public documentation" begin
-    # Julia introduced this export-wide check in 1.11; model docs are checked below on all versions.
-    @static if VERSION >= v"1.11"
-        @test isempty(Docs.undocumented_names(Phenology; private=false))
-    end
+    @test isempty(Docs.undocumented_names(Phenology; private=false))
     for model in (
         FixedDelay, GDD, GD, SF, UF, BF, DTS, TP, MPTS,
         CF, TwoStageChillingForcing, UC, UN, SQ, PA, SM, PM, AM, PF,

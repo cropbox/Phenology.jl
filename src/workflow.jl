@@ -124,8 +124,7 @@ function _eventloss(penalty)
     p = Float64(Cropbox.deunitfy(penalty, u"d"))
     isfinite(p) && p > 0 ||
         throw(ArgumentError("nonreach penalty must be finite and positive"))
-    # Written order-agnostically: only the estimate can be NaN, and Cropbox's
-    # `evaluate`/`calibrate` do not agree on which argument comes first.
+    # Penalize non-reach without inventing an event date.
     (a, b) -> sum(
         zip(Cropbox.deunitfy(a, u"d"), Cropbox.deunitfy(b, u"d")),
     ) do (x, y)

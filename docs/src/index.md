@@ -58,6 +58,7 @@ uncovered model starts can also prevent an event.
 ## Contents
 
 - [Tutorial](tutorial.md) — estimate, inspect, calibrate, validate, and ensemble
+- [Visualization](visualization.md) — trajectories, model comparisons, and validation plots
 - [Interface guide](interfaces.md) — public calls, input/output tables, and time contracts
 - [Data sources](data.md) — on-demand weather and observations, quality remarks, and terms
 - [Architecture](architecture.md) — package, workflow, and model-composition diagrams

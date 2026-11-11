@@ -34,7 +34,8 @@ fitted = calibrate(
 println("fitted: ", fitted[:ThreeStageChillingForcing])
 
 estimated = estimate(CF, test; config=(input, fitted))
-rmse = evaluate(observations, estimated; index=:year, target=:doy, metric=:rmse)
+heldout = subset(observations, :year => ByRow(in(test)))
+rmse = evaluate(heldout, estimated; index=:year, target=:doy, metric=:rmse)
 println("held out: reached $(count(estimated.match))/$(nrow(estimated)), RMSE $rmse")
 
 # A mean propagates NaN: one unreached member leaves the ensemble unreached.
@@ -48,13 +49,16 @@ fitted_dts = calibrate(
 stacked = estimate((CF => fitted, DTS => fitted_dts), test; config=input)
 ensemble = combine(groupby(stacked, :year), :doy => mean => :doy, :match => all => :match)
 ensemble_rmse = evaluate(
-    observations, ensemble; index=:year, target=:doy, metric=:rmse,
+    heldout, ensemble; index=:year, target=:doy, metric=:rmse,
 )
 println("ensemble: reached $(count(ensemble.match))/$(nrow(ensemble)), RMSE $ensemble_rmse")
 
-heldout = subset(observations, :year => ByRow(in(test)))
-figure = visualize(heldout, :year, :doy; name="Observed", kind=:scatterline)
-visualize!(figure, estimated, :year, :doy; name="Model", kind=:scatterline)
+comparison = innerjoin(
+    select(heldout, :year, :doy => :observed),
+    select(estimated, :year, :doy => :estimated); on=:year, validate=(true, true),
+)
+figure = visualize(comparison, :year, [:observed, :estimated];
+    names=["Observed", "Model"], kind=:scatterline, ylab="Event DOY")
 
 trajectory = simulate(
     CF, 2015;

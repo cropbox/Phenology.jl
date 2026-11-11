@@ -16,6 +16,7 @@ makedocs(
         "Home" => "index.md",
         "Getting started" => "tutorial.md",
         "Interface guide" => "interfaces.md",
+        "Visualization" => "visualization.md",
         "Data sources" => "data.md",
         "Architecture" => "architecture.md",
         "Models" => [

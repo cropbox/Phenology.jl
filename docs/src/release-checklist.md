@@ -6,16 +6,17 @@ publish, tag, or register the package.
 
 ## Current source snapshot
 
-The source review on **2026-10-30** confirms:
+The source review on **2026-11-10** confirms:
 
-- `Project.toml` declares `0.1.0-DEV`, Julia `1.10`, and Cropbox compatibility
-  `0.3.52`.
-- Local manifests resolve Cropbox through the adjacent development checkout,
-  currently `0.3.53-DEV`. Registered-dependency verification is recorded
-  separately below; a local run alone does not establish that compatibility.
-- CI definitions target Julia `1.10` and the current stable release, run the
-  examples, and build documentation. Workflow files alone do not establish
-  that clean remote runs have passed.
+- `Project.toml` retains `0.1.0-DEV` and now requires Julia `1.13` and Cropbox
+  `0.4.2` (at least 0.4.2, below 0.5.0). Cropbox itself requires Julia 1.13.
+- Local development manifests are preserved but are not used to verify the
+  declared compatibility. Isolated environments resolve registered Cropbox,
+  not the adjacent development checkout.
+- CI definitions test the Cropbox `0.4.2` lower bound on Julia `1.13` and
+  the latest compatible Cropbox on current stable Julia, run offline examples,
+  and build documentation. Workflow files alone do not establish that clean
+  remote runs have passed.
 - No top-level license file is present. The intended software license and
   redistribution terms must be selected before public distribution.
 - Tests, examples, and reference-fixture generators are present. Restricted
@@ -50,7 +51,7 @@ prerequisite for distributing the current coherent API.
 | Retrieval and resampling | `test/weather.jl`: source parsers, missingness, metadata, cadence, interpolation and reconstruction |
 | Observation retrieval | `test/observations.jl`: fabricated JMA responses, nominal years, leap days, missing/excluded/substitute remarks, malformed requests and responses |
 | Live data integration | `julia --project=. test/retrieve.jl`: NASA POWER resampling and analytical GD checks; JMA + NASA calibration and held-out prediction; KMA ASOS only with `KMA_API_KEY` |
-| Time and workflows | `test/workflow.jl`: model-dispatched configuration, explicit overrides, mixed resolutions, input validation, non-reach, trajectories and calibration |
+| Time and workflows | `test/workflow.jl`: model-dispatched configuration, explicit overrides, mixed resolutions, input validation, non-reach, trajectories, native Cropbox plotting and calibration |
 | Equations and phase order | `test/models.jl`: analytical responses, transitions, UN and PF reference comparisons |
 | End-user workflows | `examples/` and executable Documenter examples |
 
@@ -69,6 +70,90 @@ sources are not verified sources. No downloaded payload is archived by that
 workflow. The JMA case executes `examples/retrieve.jl` and checks software
 integration on real observations, not convergence, representative sampling,
 or general model skill.
+
+### Cropbox 0.4.2 adoption (2026-11-10)
+
+The registered [Cropbox 0.4.2 release](https://github.com/cropbox/Cropbox.jl/releases/tag/v0.4.2)
+was installed and pinned in a separate temporary environment on Julia **1.13.3**,
+macOS ARM64. Its General registry tree is
+`ef2f1daec6a66813f2c902fd419ccbdfd6d589f2`; no adjacent Cropbox source path was used.
+Dependency caches were reused, with the registry updated only in the temporary depot.
+
+- The root compatibility bound and minimum-version CI job now require **0.4.2**.
+  Binder inherits this constraint; it has no second version pin to update.
+- Grouped result plots replace plotting-only pivots and joins. Native two-table
+  comparison plots supply index matching and the 1:1 reference. Grouped views
+  are evaluated directly, without `DataFrame(member)` copies.
+- Calibration examples select the intended held-out observations before scoring;
+  their previous partial-match warnings are not suppressed. The live example
+  uses the same cohort-selection pattern but was not downloaded or rerun here.
+- Full `Pkg.test("Phenology"; allow_reresolve=false)` passed **542 assertions**,
+  including all **11 Aqua** checks and **24 visualization/evaluation** checks.
+  Both Makie and UnicodePlots cover grouped tables, parity plots, date text,
+  phase flags, and non-reach. Partly unreached event series keep their `NaN` gaps;
+  an entirely unreached series still uses explicit bounds.
+- All **eight offline scripts** and **nine notebook code cells** ran, with no
+  partial-match warnings. The notebook now includes native observation–prediction
+  plotting and remains output-free.
+- Documenter ran all examples, including the two-parameter event-date heatmap
+  and Morris sensitivity analysis. SVG output was rendered and inspected.
+
+The nine public verbs, **26 runtime source files**, model equations, event loss,
+observation validation, and runtime dependency list are unchanged. `analyze`
+is used directly from Cropbox, not wrapped or re-exported by Phenology.
+
+Remaining upstream limitations are documented in the [visualization guide](visualization.md):
+Makie calendar reference lines and zoned annotation coordinates still fail in
+0.4.2. Table evaluation does not implement `group`; use DataFrames grouping.
+Native alignment also does not enforce unique keys, so validation cohorts
+must be checked explicitly. No backend-specific workaround was added here.
+Cropbox now consistently passes estimates before observations to metrics;
+historical normalized/asymmetric scores should be recomputed when comparing
+versions. RMSE and the existing symmetric event loss are unaffected.
+
+The root, documentation, and example development manifests are unchanged.
+These checks do not establish remote CI, a Binder image/public launch, live
+provider availability, or biological validation. No commit, push, package
+release, repository-visibility change, or private-data publication was made.
+
+### Cropbox 0.4 migration (2026-11-08)
+
+Separate temporary environments used registered Cropbox **0.4.0** and **0.4.1**
+with Julia **1.13.3** on macOS ARM64. The lower bound was pinned. Package and
+artifact caches were reused; this was not an empty-cache installation. Local
+development manifests and the adjacent Cropbox checkout were unchanged.
+
+- Full `Pkg.test("Phenology"; allow_reresolve=false)` passed on both versions:
+  **528 assertions**, including all **11 Aqua** checks and **10 plotting**
+  assertions. No quality check was skipped. The old FunctionalCollections
+  persistent-task failure is no longer present in these dependency graphs.
+- All **eight offline scripts** and all **nine notebook code cells**, including
+  their embedded assertions, ran on both versions. The notebook remains
+  output-free. Cell execution does not establish an IJulia/Binder launch.
+- Documenter built with exported-docstring checks and executable examples on
+  both versions. The new accumulation, ensemble, parity, and non-reach figures
+  were rendered and visually inspected. Documenter's standard PNG fallback for
+  large Makie HTML representations is used; no custom display wrapper was added.
+- Cropbox **0.4.1**'s native `writeimage` SVG export was checked separately;
+  it is documented as a 0.4.1+ feature, not a 0.4.0 requirement.
+- CI now covers the minimum Cropbox and latest compatible release, and executes
+  the notebook cells alongside the scripts. The Python/SymPy Binder workaround
+  and the obsolete pre-Julia-1.11 documentation-test branch were removed.
+
+Runtime source files remain **26** and the public interface remains unchanged.
+Model equations needed no compatibility edits. Plotting remains Cropbox-owned;
+the [visualization guide](visualization.md) distinguishes registered interfaces
+from development-only grouped plots and observation–prediction table overloads.
+
+These are local checks, not a new GitHub Actions result. Remote CI, a rebuilt
+Binder image/public launch, and live provider integrations were not rerun in
+this migration. No package release, version tag, or visibility change was made.
+
+### Historical verification
+
+The dated records below describe the dependency versions used at the time,
+not the current minimum-version contract. In particular, the old
+FunctionalCollections/Aqua limitation applies to the Cropbox 0.3 environment.
 
 ### Focused verification (2026-10-10)
 
@@ -257,3 +342,25 @@ Live downloads remain a separate opt-in path; no observations were added.
   were unchanged by this documentation pass. Live downloads, an empty-cache
   network installation, the full test suite, and the minimum-Julia matrix were
   not rerun; the release gates above still apply.
+
+### Binder notebook (2026-10-30)
+
+The generated-data notebook has nine executable cells covering estimation,
+trajectories, a static plot, non-reach, calibration, and held-out evaluation.
+Its saved outputs are empty; no observed dataset or credential is included.
+
+- All nine cells and their assertions passed with registered Cropbox **0.3.52**,
+  Julia **1.13.3**, and IJulia **1.34.4** on macOS and native ARM64 Linux.
+  The Linux run used the Binder image, disabled networking, and a 2 GiB memory
+  limit. Its SVG output was present; the macOS HTML export was visually checked.
+- Both amd64 and ARM64 images built from the dated official Jupyter Julia image.
+  Fabricated private-file sentinels were excluded by `.dockerignore`, and the
+  generated manifest resolved registered Cropbox without a development path.
+- The amd64 image loaded the packages in plain Julia, but IJulia stalled during
+  import under Apple Silicon x86 emulation. Native amd64 notebook execution
+  and the public mybinder.org launch remain unverified; the repository is private.
+- JupyterLab 4 displays a WebIO extension notice. Static plots work; interactive
+  `manipulate` widgets are not supported by this minimal environment.
+
+No image was published and no repository visibility setting was changed.
+These notebook checks do not replace the package's full CI or release gates.

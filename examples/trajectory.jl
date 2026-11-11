@@ -9,9 +9,11 @@ config = (weather=met, Ds=0, Tb=5, Rd=20)
 trajectory = simulate(
     GD, configure(GD, 2020; start=(1, 1), stop=(1, 10));
     config,
-    target=[:T, :forcing_rate, :forcing, :match],
+    target=[:T, :forcing_rate, :forcing, :forcing_requirement, :match],
 )
-figure = visualize(trajectory, :date, :forcing; kind=:line)
+figure = visualize(trajectory, :date, [:forcing, :forcing_requirement];
+    kind=:line, names=["Accumulated", "Required"], xlab="Date", ylab="Forcing")
+visualize!(figure, last(trajectory.date), last(trajectory.forcing), "Event"; align=:right)
 
 println(trajectory)
 (; trajectory, figure)

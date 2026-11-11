@@ -1,5 +1,7 @@
 # Phenology.jl
 
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/tomyun/Phenology.jl/main?urlpath=lab/tree/examples/tutorial.ipynb)
+
 Phenological event models written as
 [Cropbox.jl](https://github.com/cropbox/Cropbox.jl) systems. Each model keeps its
 equations, parameters, units, and provenance in one source file. Cropbox provides
@@ -14,9 +16,42 @@ configuration. Research inputs/results, manuscripts, built documentation, and
 local environment manifests are excluded. Documentation CI builds the site
 but does not publish it to GitHub Pages.
 
+## Try the notebook
+
+The [introductory notebook](examples/tutorial.ipynb) demonstrates estimation,
+simulation, plotting, calibration, and held-out evaluation with generated data.
+It runs offline after dependency installation and is saved without outputs.
+
+The Binder badge targets that notebook with a **Phenology** kernel. **The repository
+is currently private, so mybinder.org cannot launch it yet.** Test the public
+launch after publication; update the owner in the badge if the repository moves
+to `cropbox/Phenology.jl`. For local use, choose an IJulia kernel with the
+environment described below and run all cells.
+
+The short [Binder Dockerfile](.binder/Dockerfile) reuses a dated official
+Jupyter Julia/IJulia image, instantiates the package's root `Project.toml`, and
+registers the kernel. This avoids a Julia 1.13/zstd library mismatch encountered
+in repo2docker's default Ubuntu 24.04 build. No custom base image is published,
+and there is no duplicated Cropbox version constraint, bundled dataset, or
+credential. Keep restricted data and API keys out of public Binder sessions.
+The first image build can take several minutes.
+The root `.dockerignore` also excludes local research folders and development
+manifests from the build context when building from a working checkout.
+
+Cropbox 0.4 uses Makie for notebook figures and Symbolics for symbolic
+calculations. No SymPy/PyCall setup or WebIO extension is needed.
+
+Binder reads Cropbox compatibility from the root `Project.toml`:
+`Cropbox = "0.4.2"` permits versions from 0.4.2 up to, but not including, 0.5.0.
+A fresh build can resolve newer compatible releases without editing Binder files.
+Existing Binder images are cached by repository revision, however: a dependency
+release alone does not rebuild them. Commit an environment or source change when
+a rebuild is needed. Raise the minimum version if a new Cropbox feature or fix is
+required; update compatibility explicitly for a new incompatible series.
+
 ## Install and run from a checkout
 
-Use Julia 1.10 or later and a local checkout of this repository; these
+Use Julia 1.13 or later (required by Cropbox 0.4) and a local checkout; these
 instructions do not assume a registered Phenology release. Start `julia`
 from the checkout's root directory, then run:
 
@@ -86,6 +121,10 @@ See the [interface guide](docs/src/interfaces.md) for time and input contracts.
 `configure`, `simulate`, and `calibrate` extend the existing Cropbox functions;
 their native methods remain available. There is no second configuration,
 optimization, or plotting framework.
+The [visualization guide](docs/src/visualization.md) shows accumulation thresholds,
+grouped model/ensemble comparisons, validation plots, and parameter sweeps.
+Cropbox's `analyze` also supports event-date sensitivity analysis without a
+Phenology-specific wrapper.
 
 Keep weather, fixed parameters, and fitted parameters separate when calibrating
 and validating. The following is an API sketch, not a continuation of the
@@ -192,7 +231,7 @@ numerical trajectories, not observations. These tests establish software
 behavior, not empirical skill for a species, site, or event stage.
 
 The runtime directly declares Cropbox, DataFrames, TimeZones, JSON, Dates, and
-Downloads. With registered Cropbox 0.3.52, these add no external packages beyond
+Downloads. With registered Cropbox 0.4, these add no external packages beyond
 Cropbox's existing dependency graph. Aqua is test-only; Documenter is docs-only.
 
 To test without changing local manifests, use the isolated environment prepared
@@ -211,4 +250,5 @@ Retrieved data are not saved by these checks.
 
 Restricted historical inputs and research results are not package assets.
 See the [release checklist](docs/src/release-checklist.md) for dated test results,
-the outstanding Aqua persistent-task check, license selection, and clean-CI gates.
+license selection, and clean-CI gates. CI checks the Cropbox 0.4.2 lower bound
+and the latest compatible release.

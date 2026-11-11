@@ -1,0 +1,14 @@
+# Allow only package code, documentation, and runnable examples into the image.
+**
+!Project.toml
+!README.md
+!src/
+!src/**
+!examples/
+!examples/*.jl
+!examples/tutorial.ipynb
+!docs/
+!docs/src/
+!docs/src/**
+!.binder/
+!.binder/Dockerfile

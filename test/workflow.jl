@@ -339,6 +339,51 @@ end
     @test isnan(sum(doys) / length(doys))
 end
 
+@testset "Cropbox visualization of phenology tables" begin
+    met = weather(Date(2019, 10, 1), Date(2021, 5, 31))
+    trajectory = simulate(GD, 2020; config=(weather=met, Ds=0, Tb=5, Rd=20),
+        target=[:forcing, :forcing_requirement, :match])
+    members = estimate((GD => (Rd=20,), DTS => (Rd=10,)), 2020:2021;
+        config=input(met))
+    member = first(groupby(members, :model))
+    observations = reverse(select(member, :year, :doy))
+    before = deepcopy((trajectory, members, observations))
+
+    @test evaluate(observations, member; index=:year, target=:doy) == 0u"d"
+    @test_logs (:warn, r"partial observation matching") evaluate(
+        observations, member[1:1, :]; index=:year, target=:doy)
+
+    for backend in (:UnicodePlots, :Makie)
+        @testset "$backend" begin
+            figure = visualize(trajectory, :date, [:forcing, :forcing_requirement];
+                kind=:line, names=["Accumulated", "Required"], backend)
+            @test figure isa Cropbox.Plot
+            @test visualize!(figure, last(trajectory.date), last(trajectory.forcing),
+                "Event"; align=:right) === figure
+            @test visualize(trajectory, :date, :match; kind=:step, backend) isa Cropbox.Plot
+            @test visualize(members, :year, :doy; group=:model,
+                kind=:scatterline, backend) isa Cropbox.Plot
+            @test visualize(observations, members, :doy;
+                index=:year, group=:model, backend) isa Cropbox.Plot
+            @test visualize(member, :year, :doy; backend) isa Cropbox.Plot
+
+            # Automatic bounds must not remove non-reach or connect across it.
+            unreached = DataFrame(year=2020:2022, doy=[20, NaN, 22]u"d")
+            gappy = visualize(unreached, :year, :doy; kind=:line, backend)
+            @test gappy isa Cropbox.Plot
+            @test isequal(only(gappy.opt[:Ys]), [20.0, NaN, 22.0])
+            @test isnan(unreached.doy[2])
+            unreached.doy .= NaN * u"d"
+            @test visualize(unreached, :year, :doy; kind=:line,
+                xlim=extrema(unreached.year), ylim=(1, 366), backend) isa Cropbox.Plot
+            if backend == :Makie
+                @test occursin("<svg", sprint(show, MIME"image/svg+xml"(), figure))
+            end
+        end
+    end
+    @test isequal((trajectory, members, observations), before)
+end
+
 @testset "calibration adapter" begin
     years = 2020:2021
     seasons = configure.(PhenologyModel, years; start=(1, 1), stop=(1, 10))

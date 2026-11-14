@@ -15,18 +15,22 @@ The bare logistic is evaluated below freezing too; the 0 °C response floor of
 parameterization used by `phenor` and `pyPhenology`.
 """
 @system UniForc(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds => 0 ~ preserve::int(parameter, round, u"d")
+    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
     start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
 
-    forcing_slope: b => -0.2 ~ preserve(parameter, u"K^-1")
-    forcing_midpoint: c => 10 ~ preserve(parameter, u"°C")
-    forcing_requirement: Fr => 30 ~ preserve(parameter)
-    parameters_valid(Ds, b, c, Fr) => all(isfinite, (Ds, b, c, Fr)) && Fr >= 0 ~ preserve::bool
+    forcing_slope: b        => -0.2 ~ preserve(parameter, u"K^-1")
+    forcing_midpoint: c     => 10   ~ preserve(parameter, u"°C")
+    forcing_requirement: Fr => 30   ~ preserve(parameter)
+    parameters_valid(Ds, b, c, Fr) => begin
+        all(isfinite, (Ds, b, c, Fr)) && Fr >= 0
+    end ~ preserve::bool
 
     forcing_rate(T, b, c) => 1 / (1 + exp(b * (T - c))) / 1u"d" ~ track(u"d^-1")
-    forcing(forcing_rate) ~ accumulate(when=started)
+    forcing(forcing_rate)                                       ~ accumulate(when = started)
 
-    match(parameters_valid, started, forcing, Fr) => parameters_valid && started && forcing >= Fr ~ flag
+    match(parameters_valid, started, F = forcing, Fr) => begin
+        parameters_valid && started && F >= Fr
+    end ~ flag
 end
 
 const UF = UniForc

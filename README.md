@@ -95,8 +95,10 @@ horizon date. Report reach coverage alongside error metrics; an ordinary mean
 or unfiltered metric propagates `NaN`.
 
 For events that may cross New Year, request `target=[:event_day, :match]`
-for scoring or averaging. `event_day` counts days from January 1 of the season
-year = 1, so the preceding December 31 is 0; `doy` retains its calendar meaning.
+for scoring or averaging. `event_day` retains elapsed time from January 1
+at midnight in the season's timezone = 1 day, including fractions of a day;
+`doy` retains its calendar meaning. Cropbox handles the clock and unit
+conversion at any configured step; see the [timestep example](examples/timestep.jl).
 See [event-date conventions](docs/src/interfaces.md#Event-dates-and-year-boundaries).
 
 Integer years use 1 October of the preceding year through 31 May. For another
@@ -147,9 +149,11 @@ estimated = estimate(GD, valid; config=(input, fixed, fitted))
 ```
 
 Here `train` and `valid` select seasons. Each training year needs one observed
-event, supplied as `date::Date`, same-year `doy`, or continuous `event_day`
+event, supplied as `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year
+`doy`, or continuous `event_day`
 (one coordinate column). Calibration compares continuous event days;
-observations outside `train` are not used in fitting.
+observations outside `train` are not used in fitting. Date-only observations
+mean local midnight; use `time` to specify noon or another reference time.
 A fit contains only optimized parameters, never
 training weather or fixed values. The runnable
 [calibration example](examples/calibrate.jl) supplies all inputs.
@@ -217,6 +221,7 @@ Standalone scripts use generated data unless marked **live**:
 - [Stack models and form an ensemble](examples/ensemble.jl)
 - [Resample and interpolate weather](examples/resample.jl)
 - [Run PhenoFlex hourly](examples/phenoflex.jl)
+- [Compare update intervals with unitful event errors](examples/timestep.jl)
 - [Run the daily model pool](examples/models.jl)
 - [Combined bloom workflow](examples/bloom.jl)
 - [Retrieve JMA + NASA data, fit, and validate](examples/retrieve.jl) — **live**, opt-in

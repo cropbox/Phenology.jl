@@ -43,6 +43,27 @@ clean-environment matrix next, then freeze the public contract and publication
 metadata. Adding new model families or more downloader sources is not a
 prerequisite for distributing the current coherent API.
 
+## Unit-aware event timing verification — 2026-11-14
+
+Registered Cropbox **0.4.2** with Julia **1.13.3**, in an isolated environment:
+
+- **679 assertions passed**, including Aqua and the existing UN/PF reference tests.
+- Event times at 30-minute, hourly, six-hour, and daily steps agree with direct
+  Cropbox simulation. Unit-equivalent clocks and hour/day error units agree.
+- Cross-year, leap-year, timezone, and elapsed-time DST checks passed; these do
+  not relax the existing requirement for a complete, regular forcing grid.
+- Timestamp observations and fractional event coordinates recover the same
+  subdaily event through Cropbox calibration.
+- Nine offline scripts, nine tutorial notebook code cells, and the Documenter
+  build with executable examples completed. The updated workflow diagram was
+  regenerated and visually checked.
+
+`event_day` now retains subdaily timing. Date-only observations mean local
+midnight; use explicit `time` observations for another convention. Earlier
+subdaily fits that truncated predictions to civil dates may therefore differ.
+No new public verb, dependency, model equation, or separate solver was added.
+Frozen research runtimes and saved fits/results were not changed or rerun.
+
 ## Verification map
 
 | Area | Existing checks |

@@ -123,11 +123,13 @@ finite non-reach penalty that must exceed the largest within-horizon error.
 
 A row at `t` acts over the interval beginning there. The integrated response
 appears at the next boundary; the terminal forcing row is still required by
-the closed simulation grid. Subdaily event times require `target=:time`;
-`doy` and `event_day` are intentionally day-oriented. Calendar `doy` resets
-on January 1; `event_day` counts continuously relative to January 1 of the
-season year = 1. Calibration uses the latter, as should cross-year validation
-and ensemble means. Neither coordinate substitutes the horizon for an
+the closed simulation grid. `time` preserves the full `Calendar.time`, while
+`date` and calendar `doy` are civil-date projections. `event_day` is a Cropbox
+`track(u"d")` state derived from `time` relative to January 1 at local midnight
+= 1 day. It retains fractional days and does not reset at New Year.
+The DSL handles unit conversion; there is no second integration loop or
+hard-coded hours-to-days factor. Calibration uses this coordinate, as should
+cross-year or subdaily validation and ensemble means. Neither coordinate substitutes the horizon for an
 unreached event. See [event-date conventions](interfaces.md#Event-dates-and-year-boundaries).
 
 Resolution belongs to the forcing and season, not to a second model type.

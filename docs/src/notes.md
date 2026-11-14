@@ -18,7 +18,8 @@ conventions, threshold equality, non-occurrence, calibration recovery of a
 known parameter, docstring provenance, generated trajectories compiled from
 the official CRAN `chillR` 0.77 `PhenoFlex.cpp`, and daily Unified Model states
 generated with its official `ChuineCF` and `ChuineFstar` functions. Ordinary CI
-is configured to execute eight generated-data examples. A ninth example,
+is configured to execute nine generated-data examples, including the
+unit-aware timestep comparison. A separate example,
 `examples/retrieve.jl`, runs on explicit request or in the manual live-data
 workflow: JMA observations plus NASA POWER forcing through calibration and
 held-out prediction. Neither downloaded inputs nor the external reference

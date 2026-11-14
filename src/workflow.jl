@@ -52,7 +52,9 @@ A bare parameter tuple is scoped to the model:
 
 `doy` is the event's calendar day of year, not a continuous date coordinate.
 For errors or ensemble means across year boundaries, request `:event_day`:
-January 1 of the season's `year` is 1, the preceding December 31 is 0.
+January 1 at midnight in the season's timezone is 1 day. This elapsed-time
+coordinate retains fractions of a day; changing the clock step does not
+change its unit. `doy` alone discards both the year and time of day.
 Both day coordinates are `NaN` when `match=false`; report reach coverage
 with any error metric. Add `:time` to `target` for a subdaily boundary, or
 `:date` for its civil date; neither denotes an event when `match=false`.
@@ -139,9 +141,9 @@ end
 function _validate_observations(observations, seasons)
     columns = propertynames(observations)
     :year in columns || throw(ArgumentError("observations must contain a year column"))
-    coordinates = filter(in(columns), (:date, :doy, :event_day))
+    coordinates = filter(in(columns), (:date, :time, :doy, :event_day))
     length(coordinates) == 1 || throw(ArgumentError(
-        "observations must contain exactly one of date, doy, or event_day; select the intended coordinate",
+        "observations must contain exactly one of date, time, doy, or event_day; select the intended coordinate",
     ))
     coordinate = only(coordinates)
 
@@ -155,6 +157,7 @@ function _validate_observations(observations, seasons)
     length(unique(requested)) == length(requested) || throw(ArgumentError(
         "calibration seasons must have unique years",
     ))
+    byyear = Dict(zip(requested, seasons))
     # Held-out gaps must not prevent a fit to complete training observations.
     selected = observations[in.(observations.year, Ref(requested)), :]
     years = selected.year
@@ -173,11 +176,16 @@ function _validate_observations(observations, seasons)
     end
     event_days = map(eachrow(selected)) do row
         year, day = row.year, row[coordinate]
-        if coordinate == :date
-            day isa Date || throw(ArgumentError(
-                "observation date for year $year must be a Date",
+        if coordinate in (:date, :time)
+            valid = coordinate == :date ? day isa Date : day isa Union{DateTime,ZonedDateTime}
+            valid || throw(ArgumentError(
+                "observation $coordinate for year $year must be " *
+                (coordinate == :date ? "a Date" : "a DateTime or ZonedDateTime"),
             ))
-            return Float64(Dates.value(day - Date(year, 1, 1)) + 1) * u"d"
+            zone = TimeZones.timezone(Cropbox.option(byyear[year], :Calendar, :init))
+            origin = ZonedDateTime(year, 1, 1, zone)
+            time = day isa ZonedDateTime ? day : ZonedDateTime(DateTime(day), zone)
+            return float(Cropbox.unitfy(time - origin + 1u"d", u"d"))
         end
         value = try
             Float64(Cropbox.deunitfy(day, u"d"))
@@ -190,11 +198,17 @@ function _validate_observations(observations, seasons)
         isfinite(value) || throw(ArgumentError(
             "observation $coordinate for year $year must be finite",
         ))
-        if coordinate == :doy && !(1 <= value <= Dates.daysinyear(year))
-            throw(ArgumentError(
+        if coordinate == :doy
+            1 <= value <= Dates.daysinyear(year) || throw(ArgumentError(
                 "observation doy for year $year must be between 1 and $(Dates.daysinyear(year)); " *
                 "use date or event_day for an event outside that calendar year",
             ))
+            zone = TimeZones.timezone(Cropbox.option(byyear[year], :Calendar, :init))
+            origin = ZonedDateTime(year, 1, 1, zone)
+            whole = floor(Int, value)
+            # DOY labels civil dates; elapsed days can differ across a DST transition.
+            time = origin + Day(whole - 1)
+            return Cropbox.unitfy(time - origin + (1 + value - whole) * u"d", u"d")
         end
         value * u"d"
     end
@@ -218,14 +232,18 @@ end
 Fit event-day parameters with Cropbox's optimizer. Observations need integer
 season `year` identifiers and exactly one of these columns:
 
-- `date`: the actual event `Date`, including its calendar year;
+- `date`: the actual event `Date`, interpreted at local midnight;
+- `time`: an event `DateTime` in the season's timezone, or a `ZonedDateTime`
+  representing the instant in any timezone;
 - `doy`: finite numeric days or day quantities within that same calendar
   `year` (1-365, or 1-366 in leap years);
-- `event_day`: finite days relative to January 1 of `year` = 1, allowing
-  zero or negative values for events in the preceding year.
+- `event_day`: finite elapsed days relative to January 1 at local midnight
+  of `year` = 1 day, including fractional, zero, or negative values.
 
-All forms are compared on the continuous `event_day` coordinate. Each fitted
-year needs exactly one observation; rows outside those years are ignored.
+All forms are compared on the continuous `event_day` coordinate without
+rounding predictions to civil dates. Date-only observations do not imply
+noon: use `time` to make that or another observation-time assumption explicit.
+Each fitted year needs exactly one observation; rows outside those years are ignored.
 If supplied, `match` must be `true` for every fitted row. Fit site/cultivar/stage
 groups separately. Input tables are not modified.
 

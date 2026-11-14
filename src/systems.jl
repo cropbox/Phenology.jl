@@ -105,9 +105,10 @@ the model's start; `started` additionally requires that date to have arrived.
 Temperature at time `t` represents the interval starting there; its accumulated
 effect is visible at the next clock boundary. `stop` combines event and
 horizon termination. `doy` is the event's calendar day of year; `event_day`
-counts civil days from January 1 of the season's `year`, with January 1 = 1.
-Unlike `doy`, it remains continuous across year boundaries. Both are `NaN`
-when `match=false`; `date` and `time` still identify the terminal boundary.
+counts elapsed time from January 1 at midnight in the season's timezone,
+with that instant = 1 day. It retains subdaily timing and remains continuous
+across year boundaries. Both are `NaN` when `match=false`; `date` and `time`
+still identify the terminal boundary.
 Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent.
 """
 @system PhenologyModel begin
@@ -127,6 +128,9 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
     end ~ preserve::bool
     time(t = calendar.time, season_valid) => t       ~ track::datetime
     date(t = time)                        => Date(t) ~ track::date
+    year_start(year, t0 = calendar.init) => begin
+        ZonedDateTime(year, 1, 1, TimeZones.timezone(t0))
+    end ~ preserve::datetime
 
     start_date(season_start)                          => season_start               ~ preserve::date
     start_covered(season_start, d0 = start_date)      => (season_start <= d0)       ~ preserve::bool
@@ -137,8 +141,8 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
     doy(match, d = date) => begin
         match ? Float64(Dates.dayofyear(d)) : NaN
     end ~ track(u"d")
-    event_day(match, date, year) => begin
-        match ? Float64(Dates.value(date - Date(year, 1, 1)) + 1) : NaN
+    event_day(match, t = time, t0 = year_start) => begin
+        match ? t - t0 + 1u"d" : NaN * u"d"
     end ~ track(u"d")
 end
 

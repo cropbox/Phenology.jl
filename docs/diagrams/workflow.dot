@@ -9,7 +9,7 @@ digraph workflow {
         fontcolor="#425D6C"];
 
   weather [label="WEATHER TABLE\nUser data or retrieve(NASAPower / KMAASOS; ...)\ndate, optional time, temperature\nOptional resample(...) preprocessing", fillcolor="#EEF5FC", color="#ACC6DA"];
-  observations [label="OBSERVATION TABLE\nUser data or retrieve(JMAPhenology; ...)\nSelect quality + cohort; check nominal years\nyear + one of date / doy / event_day\nOne site / species / stage per fit"];
+  observations [label="OBSERVATION TABLE\nUser data or retrieve(JMAPhenology; ...)\nSelect quality + cohort; check nominal years\nyear + one of date / time / doy / event_day\nOne site / species / stage per fit"];
   design [label="USER-DEFINED EXPERIMENT\nModel, fixed values, fitting bounds\nTraining and validation seasons\nOptimizer seed, budget, loss penalty"];
   {rank=same; weather; observations; design;}
   weather -> observations -> design [style=invis, weight=20];
@@ -34,7 +34,7 @@ digraph workflow {
   predictionConfig -> estimate [label="held-out seasons"];
   predictionConfig -> simulate [label="inspect one season"];
 
-  evaluation [label="EVALUATE + REPORT COVERAGE\nCropbox evaluate(obs, pred; ...)\nPair by year; same coordinate + units\nUse event_day across year boundaries", fillcolor="#EEF7F2", color="#A9C9BA"];
+  evaluation [label="EVALUATE + REPORT COVERAGE\nCropbox evaluate(obs, pred; ...)\nPair by year; same coordinate + units\nUse event_day for cross-year / subdaily errors", fillcolor="#EEF7F2", color="#A9C9BA"];
   plots [label="VISUALIZE\nCropbox visualize / visualize!\nObserved vs. estimated events\nOr internal-state trajectories", fillcolor="#EEF7F2", color="#A9C9BA"];
   {rank=same; evaluation; plots;}
   estimate -> evaluation [label="prediction + held-out observations"];
@@ -45,6 +45,6 @@ digraph workflow {
   evaluation -> ensemble [style=invis];
   plots -> ensemble [style=invis];
   note [shape=plain, fillcolor="white", fontsize=11,
-        label="event_day: January 1 of the season year = 1. Non-reach: match=false, doy and event_day = NaN day.\nOptional terminal time/date is not an event unless match=true. No datasets are bundled."];
+        label="event_day: elapsed time from local January 1 midnight + 1 day, including fractions.\nNon-reach: match=false, doy and event_day = NaN. Terminal time/date is not an event. No datasets are bundled."];
   ensemble -> note [style=invis];
 }

@@ -391,14 +391,73 @@ end
     @test (leap_event.date, leap_event.doy, leap_event.event_day) ==
         (Date(2020, 12, 31), 366u"d", 0u"d")
 
-    # Day coordinates describe civil dates even for an event reached within a day.
+    # DOY remains a civil-date label; event_day retains the clock boundary.
     hourly = configure(GD, 2020; start=(12, 31), stop=(1, 2), step=1u"hr")
     met = hourly_weather(DateTime(2019, 12, 31), DateTime(2020, 1, 2))
     event = only(eachrow(estimate(GD, hourly;
         config=(weather=met, Ds=-1, Tb=5, Rd=6.25), target=[:time, target...])))
     @test event.match && event.date == Date(2020, 1, 1)
     @test Time(event.time) != Time(0)
-    @test event.event_day == event.doy == 1u"d"
+    @test event.doy == 1u"d"
+    @test event.event_day ≈ event.time - ZonedDateTime(2020, 1, 1, tz"UTC") + 1u"d"
+end
+
+@testset "Cropbox clock and unitful event errors" begin
+    first_time, last_time = DateTime(2019, 12, 31), DateTime(2020, 1, 3)
+    observed = DataFrame(year=[2020], time=[DateTime(2020, 1, 1, 6, 15)])
+    target = [:time, :date, :doy, :event_day, :match]
+    for (interval, step, expected_time) in (
+        (Minute(30), 30u"minute", DateTime(2020, 1, 1, 6, 30)),
+        (Hour(1), 1u"hr", DateTime(2020, 1, 1, 7)),
+        (Hour(6), 6u"hr", DateTime(2020, 1, 1, 12)),
+        (Day(1), 1u"d", DateTime(2020, 1, 2)),
+    )
+        times = collect(first_time:interval:last_time)
+        met = DataFrame(date=times, temperature=fill(24.0, length(times)))
+        season = configure(GD, 2020; start=(12, 31), stop=(1, 3), step)
+        config = (weather=met, Ds=-1, Tb=0, Rd=30.25)
+        predicted = estimate(GD, season; config, target)
+        @test only(predicted.match)
+        @test only(predicted.time) == ZonedDateTime(expected_time, tz"UTC")
+        @test only(predicted.doy) == dayofyear(expected_time) * u"d"
+
+        training = Phenology._validate_observations(observed, [season])
+        error = evaluate(training, predicted; index=:year, target=:event_day)
+        @test error ≈ expected_time - only(observed.time)
+        @test Phenology._eventloss(366u"d")(predicted.event_day, training.event_day) ≈
+            abs2(Cropbox.deunitfy(error, u"d"))
+        hours = transform(training, :event_day => ByRow(t -> Cropbox.unitfy(t, u"hr")) => :event_day)
+        @test evaluate(hours, predicted; index=:year, target=:event_day) ≈ error
+
+        # The adapter must not introduce a second simulation or integration path.
+        native = Cropbox.simulate(GD;
+            config=@config(season, GD => config), index=:year, target,
+            stop=:stop, snap=:stop, verbose=false)
+        @test native == predicted
+        trajectory = simulate(GD, season;
+            config=(config..., Rd=1e6), target=[:time, :forcing])
+        @test last(trajectory.forcing) ≈ 24u"K" * (last_time - first_time)
+        @test all(diff(trajectory.time) .== interval)
+    end
+
+    met = hourly_weather(first_time, last_time; temperature=24.0)
+    config = (weather=met, Ds=-1, Tb=0, Rd=30.25)
+    hours = configure(GD, 2020; start=(12, 31), stop=(1, 3), step=1u"hr")
+    minutes = configure(GD, 2020; start=(12, 31), stop=(1, 3), step=60u"minute")
+    @test estimate(GD, hours; config, target) == estimate(GD, minutes; config, target)
+    @test Phenology._eventloss(48u"hr")([NaN]u"d", [1]u"d") == 4
+
+    # An elapsed day stays 24 hours when the civil clock moves forward.
+    dst = configure(FixedDelay, 2020; start=(3, 7), stop=(3, 10),
+        step=1u"hr", timezone=tz"America/New_York")
+    predicted = estimate(FixedDelay, dst; config=(De=2,), target)
+    @test only(predicted.time) == ZonedDateTime(2020, 3, 9, 1, tz"America/New_York")
+    midnight = Phenology._validate_observations(
+        DataFrame(year=[2020], date=[Date(2020, 3, 9)]), [dst])
+    doy = Phenology._validate_observations(DataFrame(year=[2020], doy=[69]), [dst])
+    @test midnight.year == doy.year && midnight.event_day ≈ doy.event_day
+    @test only(midnight.event_day) ≈ 69u"d" - 1u"hr"
+    @test evaluate(midnight, predicted; index=:year, target=:event_day) ≈ 1u"hr"
 end
 
 @testset "observation date coordinates" begin
@@ -431,10 +490,25 @@ end
         @test_throws ArgumentError Phenology._validate_observations(
             DataFrame(year=[2020], date=[invalid]), seasons[1:1])
     end
+    zoned = configure(GD, 2020; timezone=tz"Asia/Seoul")
+    for time in (
+        DateTime(2019, 12, 31, 12),
+        ZonedDateTime(2019, 12, 31, 12, tz"Asia/Seoul"),
+        ZonedDateTime(2019, 12, 31, 3, tz"UTC"),
+    )
+        observations = DataFrame(year=[2020], time=[time])
+        @test only(Phenology._validate_observations(observations, [zoned]).event_day) == 12u"hr"
+        @test only(observations.time) == time
+    end
+    for invalid in (missing, Date(2020, 1, 1), "2020-01-01T12:00", 1)
+        @test_throws ArgumentError Phenology._validate_observations(
+            DataFrame(year=[2020], time=[invalid]), seasons[1:1])
+    end
     for observations in (DataFrame(year=[2020]),
         DataFrame(date=[Date(2020, 1, 1)]),
         DataFrame(year=[2020], date=[Date(2020, 1, 1)], doy=[1]),
-        DataFrame(year=[2020], doy=[1], event_day=[1]))
+        DataFrame(year=[2020], doy=[1], event_day=[1]),
+        DataFrame(year=[2020], date=[Date(2020, 1, 1)], time=[DateTime(2020, 1, 1)]))
         @test_throws ArgumentError Phenology._validate_observations(observations, seasons[1:1])
     end
 
@@ -449,6 +523,26 @@ end
     for invalid in (false, missing, 1)
         @test_throws ArgumentError Phenology._validate_observations(
             DataFrame(year=[2020], date=[Date(2020, 1, 1)], match=[invalid]), seasons[1:1])
+    end
+end
+
+@testset "subdaily calibration uses the same Cropbox event coordinate" begin
+    times = collect(DateTime(2019, 12, 31):Minute(15):DateTime(2020, 1, 2))
+    met = DataFrame(date=times, temperature=fill(24.0, length(times)))
+    season = configure(GD, 2020; start=(12, 31), stop=(1, 2), step=15u"minute")
+    config = (weather=met, Ds=-1, Tb=0)
+    instant = ZonedDateTime(2020, 1, 1, 6, 15, tz"UTC")
+    for observations in (
+        DataFrame(year=[2020], time=[DateTime(instant)]),
+        DataFrame(year=[2020], time=[astimezone(instant, tz"Asia/Seoul")]),
+        DataFrame(year=[2020], event_day=[1u"d" + 6u"hr" + 15u"minute"]),
+    )
+        fitted = calibrate(GD, season, observations; config,
+            parameters=(Rd=(29.5, 30.5),), optim=(MaxSteps=50, TraceMode=:silent))
+        prediction = estimate(GD, season; config=(config, fitted), target=[:time, :event_day, :match])
+        @test only(prediction.match)
+        @test only(prediction.time) == instant
+        @test only(prediction.event_day) ≈ 1u"d" + 6u"hr" + 15u"minute"
     end
 end
 

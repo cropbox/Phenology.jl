@@ -25,32 +25,32 @@ not implement Cesaraccio's daily-extrema single-triangle calculation.
 @system ThreeStageChillingForcing(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     start_date(year) => Date(year - 1, 10, 1) ~ preserve::date
 
-    temperature_threshold: Tc => 4.5 ~ preserve(parameter, u"°C")
-    chilling_requirement: Rc => -200 ~ preserve(parameter, u"K*d")
-    development_requirement: Rd => 100 ~ preserve(parameter, u"K*d")
+    temperature_threshold: Tc   => 4.5  ~ preserve(parameter, u"°C")
+    chilling_requirement: Rc    => -200 ~ preserve(parameter, u"K*d")
+    development_requirement: Rd => 100  ~ preserve(parameter, u"K*d")
     parameters_valid(Tc, Rc, Rd) => begin
         all(isfinite, (Tc, Rc, Rd)) && Rc < 0u"K*d" && Rd >= 0u"K*d"
     end ~ preserve::bool
 
-    adjusted_temperature(T) => max(T, 0u"°C") ~ track(u"°C")
-    thermal_difference(adjusted_temperature, Tc) => adjusted_temperature - Tc ~ track(u"K")
-    chilling_rate(thermal_difference) => min(thermal_difference, 0u"K") ~ track(u"K")
-    forcing_rate(thermal_difference) => max(thermal_difference, 0u"K") ~ track(u"K")
+    adjusted_temperature(T)                           => max(T, 0u"°C") ~ track(u"°C")
+    thermal_difference(Ta = adjusted_temperature, Tc) => Ta - Tc        ~ track(u"K")
+    chilling_rate(ΔT = thermal_difference)            => min(ΔT, 0u"K") ~ track(u"K")
+    forcing_rate(ΔT = thermal_difference)             => max(ΔT, 0u"K") ~ track(u"K")
 
-    resting(started, dormancy_released) => (started && !dormancy_released) ~ flag
-    chilling(chilling_rate) ~ accumulate(when=resting, u"K*d")
-    dormancy_released(started, chilling, Rc) => started && chilling <= Rc ~ flag(once)
+    resting(started, dormancy_released)          => (started && !dormancy_released) ~ flag
+    chilling(chilling_rate)                                                         ~ accumulate(when = resting, u"K*d")
+    dormancy_released(started, C = chilling, Rc) => started && C <= Rc              ~ flag(once)
 
     quiescent(dormancy_released, budbreak) => (dormancy_released && !budbreak) ~ flag
-    quiescence(forcing_rate) ~ accumulate(when=quiescent, u"K*d")
-    budbreak(dormancy_released, quiescence, Rc) => begin
-        dormancy_released && quiescence >= -Rc
+    quiescence(forcing_rate)                                                   ~ accumulate(when = quiescent, u"K*d")
+    budbreak(dormancy_released, Q = quiescence, Rc) => begin
+        dormancy_released && Q >= -Rc
     end ~ flag(once)
 
     developing(budbreak, match) => (budbreak && !match) ~ flag
-    development(forcing_rate) ~ accumulate(when=developing, u"K*d")
-    match(parameters_valid, budbreak, development, Rd) => begin
-        parameters_valid && budbreak && development >= Rd
+    development(forcing_rate)                           ~ accumulate(when = developing, u"K*d")
+    match(parameters_valid, budbreak, D = development, Rd) => begin
+        parameters_valid && budbreak && D >= Rd
     end ~ flag
 end
 

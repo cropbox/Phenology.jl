@@ -15,30 +15,27 @@ This variant follows the `DTS` implementation of
 [Yun et al. (2017)](https://doi.org/10.1016/j.ecolmodel.2017.08.003).
 """
 @system StandardTemperature(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds => 0 ~ preserve::int(parameter, round, u"d")
+    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
     start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
 
-    standard_temperature: Ts => 15 ~ preserve(parameter, u"°C")
-    activation_energy: Ea => 20 ~ preserve(parameter, u"kJ/mol")
-    forcing_requirement: Rd => 200 ~ preserve(parameter)
-    gas_constant: R => u"R" ~ preserve(u"J/K/mol")
-    absolute_temperature(T) => T ~ track(u"K")
-    absolute_standard_temperature(Ts) => Ts ~ track(u"K")
-    parameters_valid(Ds, absolute_standard_temperature, Ea, Rd) => begin
-        all(isfinite, (Ds, absolute_standard_temperature, Ea, Rd)) &&
-            absolute_standard_temperature > 0u"K" && Rd >= 0
+    standard_temperature: Ts          => 15   ~ preserve(parameter, u"°C")
+    activation_energy: Ea             => 20   ~ preserve(parameter, u"kJ/mol")
+    forcing_requirement: Rd           => 200  ~ preserve(parameter)
+    gas_constant: R                   => u"R" ~ preserve(u"J/K/mol")
+    absolute_temperature(T)           => T    ~ track(u"K")
+    absolute_standard_temperature(Ts) => Ts   ~ track(u"K")
+    parameters_valid(Ds, Tsk = absolute_standard_temperature, Ea, Rd) => begin
+        all(isfinite, (Ds, Tsk, Ea, Rd)) && Tsk > 0u"K" && Rd >= 0
     end ~ preserve::bool
 
-    forcing_rate(absolute_temperature, absolute_standard_temperature, Ea, R) => begin
-        exponent = (Ea / R) * (
-            inv(absolute_standard_temperature) - inv(absolute_temperature)
-        )
+    forcing_rate(Tk = absolute_temperature, Tsk = absolute_standard_temperature, Ea, R) => begin
+        exponent = (Ea / R) * (inv(Tsk) - inv(Tk))
         exp(exponent) / 1u"d"
     end ~ track(u"d^-1")
-    forcing(forcing_rate) ~ accumulate(when=started)
+    forcing(forcing_rate) ~ accumulate(when = started)
 
-    match(started, parameters_valid, forcing, Rd) => begin
-        started && parameters_valid && forcing >= Rd
+    match(started, parameters_valid, F = forcing, Rd) => begin
+        started && parameters_valid && F >= Rd
     end ~ flag
 end
 

@@ -16,11 +16,11 @@ General conventions are discussed by
 claimed as the origin of this exact notebook variant.
 """
 @system CappedDegreeDay(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_delay: Ds => 0 ~ preserve::int(parameter, round, u"d")
+    start_delay: Ds              => 0                             ~ preserve::int(parameter, round, u"d")
     start_date(season_start, Ds) => _offsetdate(season_start, Ds) ~ preserve::date
 
-    base_temperature: Tb => 5 ~ preserve(parameter, u"°C")
-    ceiling_temperature: To => 30 ~ preserve(parameter, u"°C")
+    base_temperature: Tb    => 5   ~ preserve(parameter, u"°C")
+    ceiling_temperature: To => 30  ~ preserve(parameter, u"°C")
     forcing_requirement: Rg => 100 ~ preserve(parameter, u"K*d")
     parameters_valid(Ds, Tb, To, Rg) => begin
         all(isfinite, (Ds, Tb, To, Rg)) && Ds >= 0u"d" && Tb < To && Rg >= 0u"K*d"
@@ -28,9 +28,9 @@ claimed as the origin of this exact notebook variant.
 
     forcing_rate(T, Tb, To) => max(min(T, To) - Tb, 0u"K") ~ track(u"K")
 
-    forcing(forcing_rate) ~ accumulate(when=started, u"K*d")
-    match(started, parameters_valid, forcing, Rg) => begin
-        started && parameters_valid && forcing >= Rg
+    forcing(forcing_rate) ~ accumulate(when = started, u"K*d")
+    match(started, parameters_valid, F = forcing, Rg) => begin
+        started && parameters_valid && F >= Rg
     end ~ flag
 end
 

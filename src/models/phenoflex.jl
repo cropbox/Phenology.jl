@@ -30,21 +30,21 @@ are retained for numerical correspondence with the reference.
 trees*, and the authors' `chillR::PhenoFlex` recurrence.
 """
 @system PhenoFlex(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    time_step(calendar.step) ~ preserve(u"hr")
+    time_step(calendar.step)                                          ~ preserve(u"hr")
     absolute_temperature(T) => (Cropbox.deunitfy(T, u"°C") + 273)u"K" ~ track(u"K")
 
-    formation_amplitude: A0 => 6319.5 ~ preserve(parameter, u"hr^-1")
-    destruction_amplitude: A1 => 5.939917e13 ~ preserve(parameter, u"hr^-1")
-    formation_energy: E0 => 3372.8 ~ preserve(parameter, u"K")
-    destruction_energy: E1 => 9900.3 ~ preserve(parameter, u"K")
-    chill_transition_temperature: Tf => 4 ~ preserve(parameter, u"°C")
-    conversion_slope: slope => 1.6 ~ preserve(parameter, u"K^-1")
-    overlap_midpoint: yc => 40 ~ preserve(parameter)
-    overlap_slope: s1 => 0.5 ~ preserve(parameter)
-    optimum_temperature: Tu => 25 ~ preserve(parameter, u"°C")
-    base_temperature: Tb => 4 ~ preserve(parameter, u"°C")
-    critical_temperature: Tc => 36 ~ preserve(parameter, u"°C")
-    forcing_requirement: zc => 190 ~ preserve(parameter, u"hr")
+    formation_amplitude: A0          => 6319.5      ~ preserve(parameter, u"hr^-1")
+    destruction_amplitude: A1        => 5.939917e13 ~ preserve(parameter, u"hr^-1")
+    formation_energy: E0             => 3372.8      ~ preserve(parameter, u"K")
+    destruction_energy: E1           => 9900.3      ~ preserve(parameter, u"K")
+    chill_transition_temperature: Tf => 4           ~ preserve(parameter, u"°C")
+    conversion_slope: slope          => 1.6         ~ preserve(parameter, u"K^-1")
+    overlap_midpoint: yc             => 40          ~ preserve(parameter)
+    overlap_slope: s1                => 0.5         ~ preserve(parameter)
+    optimum_temperature: Tu          => 25          ~ preserve(parameter, u"°C")
+    base_temperature: Tb             => 4           ~ preserve(parameter, u"°C")
+    critical_temperature: Tc         => 36          ~ preserve(parameter, u"°C")
+    forcing_requirement: zc          => 190         ~ preserve(parameter, u"hr")
 
     parameters_valid(A0, A1, E0, E1, Tf, slope, yc, s1, Tu, Tb, Tc, zc) => begin
         all(isfinite, (A0, A1, E0, E1, Tf, slope, yc, s1, Tu, Tb, Tc, zc)) &&
@@ -55,54 +55,64 @@ trees*, and the authors' `chillR::PhenoFlex` recurrence.
             Tb < Tu < Tc
     end ~ preserve::bool
 
-    equilibrium_precursor(absolute_temperature, A0, A1, E0, E1) => begin
-        A0 / A1 * exp(-(E0 - E1) / absolute_temperature)
+    equilibrium_precursor(Tk = absolute_temperature, A0, A1, E0, E1) => begin
+        A0 / A1 * exp(-(E0 - E1) / Tk)
     end ~ track
-    destruction_rate(absolute_temperature, A1, E1) => begin
-        A1 * exp(-E1 / absolute_temperature)
+    destruction_rate(Tk = absolute_temperature, A1, E1) => begin
+        A1 * exp(-E1 / Tk)
     end ~ track(u"hr^-1")
-    precursor_relaxed(precursor, equilibrium_precursor, destruction_rate, time_step) => begin
-        equilibrium_precursor - (equilibrium_precursor - precursor) *
-            exp(-destruction_rate * time_step)
+    precursor_relaxed(
+        x = precursor,
+        xs = equilibrium_precursor,
+        k = destruction_rate,
+        dt = time_step,
+    ) => begin
+        xs - (xs - x) * exp(-k * dt)
     end ~ track
 
-    absolute_transition_temperature(Tf) => (Cropbox.deunitfy(Tf, u"°C") + 273)u"K" ~ track(u"K")
-    conversion_score(absolute_temperature, absolute_transition_temperature, slope) => begin
-        slope * absolute_transition_temperature *
-            (absolute_temperature - absolute_transition_temperature) / absolute_temperature
+    absolute_transition_temperature(Tf) => begin
+        (Cropbox.deunitfy(Tf, u"°C") + 273)u"K"
+    end ~ track(u"K")
+    conversion_score(Tk = absolute_temperature, Tfk = absolute_transition_temperature, slope) => begin
+        slope * Tfk * (Tk - Tfk) / Tk
     end ~ track
-    conversion_probability(conversion_score) => begin
-        if conversion_score >= 17
+    conversion_probability(z = conversion_score) => begin
+        if z >= 17
             1.0
-        elseif conversion_score <= -20
+        elseif z <= -20
             0.0
         else
-            e = exp(conversion_score)
+            e = exp(z)
             e / (1 + e)
         end
     end ~ track
-    precursor_ready(precursor_relaxed) => precursor_relaxed >= 1 ~ flag
-    chill_increment(precursor_ready, conversion_probability, precursor_relaxed) => begin
-        precursor_ready ? conversion_probability * precursor_relaxed : 0.0
+    precursor_ready(x = precursor_relaxed) => x >= 1 ~ flag
+    chill_increment(precursor_ready, p = conversion_probability, x = precursor_relaxed) => begin
+        precursor_ready ? p * x : 0.0
     end ~ track
 
-    chilling_rate(chill_increment, time_step) => chill_increment / time_step ~ track(u"hr^-1")
-    chilling(chilling_rate) ~ accumulate
-    precursor_rate(precursor_relaxed, precursor, chill_increment, time_step) => begin
-        (precursor_relaxed - chill_increment - precursor) / time_step
+    chilling_rate(ΔC = chill_increment, dt = time_step) => ΔC / dt ~ track(u"hr^-1")
+    chilling(chilling_rate)                                        ~ accumulate
+    precursor_rate(
+        xr = precursor_relaxed,
+        x = precursor,
+        ΔC = chill_increment,
+        dt = time_step,
+    ) => begin
+        (xr - ΔC - x) / dt
     end ~ track(u"hr^-1")
     precursor(precursor_rate) ~ accumulate
 
-    overlap_score(chilling, yc, s1) => begin
-        iszero(chilling) ? -Inf : s1 * yc * (chilling - yc) / chilling
+    overlap_score(C = chilling, yc, s1) => begin
+        iszero(C) ? -Inf : s1 * yc * (C - yc) / C
     end ~ track
-    forcing_weight(overlap_score) => begin
-        if overlap_score >= 17
+    forcing_weight(z = overlap_score) => begin
+        if z >= 17
             1.0
-        elseif overlap_score <= -20
+        elseif z <= -20
             0.0
         else
-            e = exp(overlap_score)
+            e = exp(z)
             e / (1 + e)
         end
     end ~ track
@@ -116,11 +126,11 @@ trees*, and the authors' `chillR::PhenoFlex` recurrence.
             0.0
         end
     end ~ track
-    effective_forcing_rate(forcing_rate, forcing_weight) => forcing_rate * forcing_weight ~ track
-    forcing(effective_forcing_rate) ~ accumulate(u"hr")
+    effective_forcing_rate(r = forcing_rate, w = forcing_weight) => r * w ~ track
+    forcing(effective_forcing_rate)                                       ~ accumulate(u"hr")
 
-    match(parameters_valid, forcing, zc) => begin
-        parameters_valid && forcing >= zc
+    match(parameters_valid, F = forcing, zc) => begin
+        parameters_valid && F >= zc
     end ~ flag
 end
 

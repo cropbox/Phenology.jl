@@ -16,22 +16,24 @@ The response and floor follow `SF` in
 [Fu et al. (2012)](https://doi.org/10.1016/j.ecolmodel.2012.01.010).
 """
 @system SigmoidForcing(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds => 0 ~ preserve::int(parameter, round, u"d")
+    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
     start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
 
-    forcing_midpoint: Tb => 15 ~ preserve(parameter, u"°C")
-    forcing_slope: St => -0.1 ~ preserve(parameter, u"K^-1")
-    forcing_requirement: Rd => 100 ~ preserve(parameter)
-    parameters_valid(Ds, Tb, St, Rd) => all(isfinite, (Ds, Tb, St, Rd)) && Rd >= 0 ~ preserve::bool
+    forcing_midpoint: Tb    => 15   ~ preserve(parameter, u"°C")
+    forcing_slope: St       => -0.1 ~ preserve(parameter, u"K^-1")
+    forcing_requirement: Rd => 100  ~ preserve(parameter)
+    parameters_valid(Ds, Tb, St, Rd) => begin
+        all(isfinite, (Ds, Tb, St, Rd)) && Rd >= 0
+    end ~ preserve::bool
 
     forcing_rate(T, Tb, St) => begin
         response(Ta) = 1 / (1 + exp(St * (Ta - Tb)))
         max(response(T), response(0u"°C")) / 1u"d"
     end ~ track(u"d^-1")
-    forcing(forcing_rate) ~ accumulate(when=started)
+    forcing(forcing_rate) ~ accumulate(when = started)
 
-    match(started, parameters_valid, forcing, Rd) => begin
-        started && parameters_valid && forcing >= Rd
+    match(started, parameters_valid, F = forcing, Rd) => begin
+        started && parameters_valid && F >= Rd
     end ~ flag
 end
 

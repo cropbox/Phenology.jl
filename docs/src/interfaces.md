@@ -103,7 +103,7 @@ time: varying extra metadata columns are rejected rather than averaged.
 | Weather supplied to a model | `date`: `Date`, `DateTime`, or `ZonedDateTime`; optional separate `time::Time` only with `Date`; `temperature`: numeric Celsius or temperature quantities | Exactly one finite, valid temperature per clock boundary throughout the requested season, including its terminal boundary |
 | Retrieved / resampled weather | `date`, optional `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | `missing` remains explicit; constant source metadata is retained |
 | Retrieved JMA observations | `year`, numeric `doy`, original integer `monthday`, `status`, integer `source_status`, `source`, `station`, `item` | One row per requested nominal year; missing and statistically excluded records are retained; select quality and calendar conventions before fitting |
-| Calibration observations | Integer `year` and exactly one of `date::Date`, same-year `doy`, or continuous `event_day`; numeric coordinates accept days or day-valued quantities | Exactly one event per requested training year; other years are ignored; missing/non-occurrence training observations are not supported by this loss |
+| Calibration observations | Integer `year` and exactly one of `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year `doy`, or continuous `event_day`; numeric coordinates accept days or time quantities | Exactly one event per requested training year; other years are ignored; missing/non-occurrence training observations are not supported by this loss |
 | Single-model estimates | Default: `year`, day-valued `doy`, Boolean `match`; opt-in `event_day` is also day-valued | One row per supplied season; unreached event gives `match=false` and `NaN` day in both day coordinates |
 | Multi-model estimates | Above, plus `model::Symbol` | Canonical model name, not alias; fit/configuration identifiers are not added automatically |
 | Trajectory | Default index `date`, plus selected `target` columns | One row per recorded clock boundary until the stopping condition |
@@ -140,11 +140,19 @@ unitful output of `estimate`.
 
 `year` identifies the **season**, not necessarily the event's calendar year.
 `doy` retains its ordinary calendar meaning and resets on January 1. Use the
-continuous `event_day` coordinate for cross-year errors and ensemble means:
+continuous `event_day` coordinate for cross-year and subdaily errors and
+ensemble means. It is elapsed time, expressed in days, from January 1 at
+midnight in the season's timezone, plus one day:
 
 ```julia
-event_day = (Dates.value(date - Date(year, 1, 1)) + 1) * u"d"
+origin = ZonedDateTime(year, 1, 1, timezone)
+event_day = Cropbox.unitfy(time - origin + 1u"d", u"d")
 ```
+
+Here `time` is a `ZonedDateTime`, and `timezone` is the season's timezone.
+The model expresses this with Cropbox `preserve` and `track` states; it does
+not count samples or divide by an assumed number of steps per day.
+For midnight boundaries in UTC or another fixed-offset timezone:
 
 | Season `year` | Actual event `date` | `doy` | `event_day` |
 |---|---|---|---|
@@ -156,19 +164,30 @@ event_day = (Dates.value(date - Date(year, 1, 1)) + 1) * u"d"
 
 December 30 and January 2 are three days apart, not 362. Their mean coordinate
 is `0.5`, not DOY 183. Date arithmetic accounts for leap years; this is not a
-circular DOY distance. For events within the season's calendar year,
-`event_day == doy`. Both describe civil days, not fractional event times.
+circular DOY distance. At midnight within the season's calendar year,
+`event_day == doy` in a fixed-offset timezone. At noon it is half a day larger.
+An elapsed day is always 24 hours: across daylight-saving changes the
+coordinate follows actual elapsed time, not the count of civil dates.
 
 Calibration accepts exactly one coordinate column alongside `year`:
 
-- `date`: an actual `Date`, including its calendar year. `DateTime`, strings,
-  and missing dates must be curated explicitly before fitting.
+- `date`: an actual `Date`, including its calendar year, at local midnight.
+- `time`: a `DateTime` interpreted in the season's timezone, or a
+  `ZonedDateTime` representing the instant in any timezone. Use a zoned
+  timestamp to disambiguate a repeated local time at a DST transition.
 - `doy`: finite days in 1–365 (1–366 for a leap `year`), interpreted **within
   that calendar year**. A preceding-year event must use `date` or `event_day`;
-  its year is never guessed from DOY.
-- `event_day`: finite numeric days or day-valued quantities; zero, negative,
-  and fractional values are allowed. Fractions can represent an averaged
-  observation, although simulated day coordinates remain whole civil days.
+  its year is never guessed from DOY. An integer labels local midnight;
+  a fractional part adds that fraction of an elapsed day.
+- `event_day`: finite numeric days or time quantities; zero, negative,
+  and fractional values are allowed. For example, January 1 at 06:00 is
+  `1.25u"d"` or `30u"hr"`.
+
+Predictions retain their full clock boundary during calibration. A date-only
+observation does not imply noon or an interval-censored event; specify
+`time=DateTime(year, month, day, 12)` when noon is the intended convention.
+Subdaily fits therefore need not reproduce earlier fits that discarded the
+predicted time of day. Daily midnight runs in fixed-offset zones are unchanged.
 
 If a table contains multiple coordinate columns, select the intended one,
 for example `select(observations, :year, :date)`. Calibration normalizes a
@@ -182,7 +201,8 @@ unreached simulation is **not** an observed event.
 aggregation. Convert validation observations to that coordinate with day
 units too; unlike calibration, native table evaluation does not infer dates
 or transform DOY. See the executable
-[winter example](tutorial.md#Events-across-New-Year).
+[winter example](tutorial.md#Events-across-New-Year) and
+[timestep comparison](tutorial.md#Subdaily-timing-and-update-intervals).
 
 ## Seasons, configuration, and time
 
@@ -219,7 +239,7 @@ acts on `[t, t + step)`; the integrated response appears at the next boundary.
 The terminal row is required, but its next interval is not integrated beyond
 the horizon. `doy` is the civil day of year, **not a fractional day or elapsed
 season duration**. `year` labels the season. For subdaily timing, request
-`target=[:time, :doy, :match]` and check `match` before treating the terminal
+`target=[:time, :event_day, :match]` and check `match` before treating the terminal
 `time` as an event. `simulate` uses `index=:date` by default; select
 `index=:time` to distinguish multiple boundaries within one day.
 

@@ -296,7 +296,8 @@ rmse = evaluate(
 ```
 
 Observations require one finite, unique event row for every calibration `year`.
-This spring example uses same-year `doy`; `date` and `event_day` are also accepted.
+This daily spring example uses same-year `doy`; `date`, `time`, and
+`event_day` are also accepted.
 Other years are ignored during fitting; curate the held-out observations
 separately before evaluation.
 An unfiltered metric becomes `NaN` when any event is non-reached; always report
@@ -340,7 +341,7 @@ this normalization internally:
 heldout = subset(observations, :year => ByRow(==(2021)))
 scored = transform(heldout,
     [:date, :year] => ByRow((date, year) ->
-        (Dates.value(date - Date(year, 1, 1)) + 1) * u"d") => :event_day)
+        Cropbox.unitfy(date - Date(year, 1, 1) + 1u"d", u"d")) => :event_day)
 rmse = evaluate(scored, predicted; index=:year, target=:event_day)
 @assert rmse == 0u"d" && only(predicted.event_day) == -1u"d" # hide
 (reached=count(predicted.match), requested=nrow(predicted), rmse=rmse)
@@ -359,10 +360,71 @@ ensemble
 ```
 
 The mean `0.5` lies between December 31 and January 1. It is a summary, not a
-simulated within-day event; do not silently round it to a date. Unreached
-members still propagate `NaN`. For subdaily event timing, request `:time`
-instead. The [interface guide](interfaces.md#Event-dates-and-year-boundaries)
+simulated event; do not silently round it to a date. Unreached members still
+propagate `NaN`. `event_day` also preserves subdaily timing; request `:time`
+alongside it for the timestamp. The [interface guide](interfaces.md#Event-dates-and-year-boundaries)
 specifies the coordinate and observation contracts.
+
+### Subdaily timing and update intervals
+
+One model supports different clock steps. This constant-temperature example
+isolates the event-detection grid: the threshold is reached analytically on
+January 1 at 06:15, but each run reports its first qualifying clock boundary.
+No separate hourly model, integration loop, or manual `/24` conversion is used.
+
+```@example timestep
+using Cropbox, DataFrames, Dates, Phenology
+
+start, stop = DateTime(2019, 12, 31), DateTime(2020, 1, 3)
+observed = DataFrame(year=[2020], event_day=[1u"d" + 6u"hr" + 15u"minute"])
+results = map((30u"minute", 1u"hr", 6u"hr", 1u"d")) do step
+    times = collect(start:convert(Second, step):stop)
+    met = DataFrame(date=times, temperature=fill(24.0, length(times)))
+    season = configure(GD, 2020; start=(12, 31), stop=(1, 3), step)
+    prediction = estimate(GD, season;
+        config=(weather=met, Ds=-1, Tb=0, Rd=30.25),
+        target=[:time, :event_day, :match])
+    prediction.step = [step]
+    prediction.rmse = [evaluate(observed, prediction; index=:year, target=:event_day)]
+    prediction
+end
+comparison = vcat(results...)
+@assert all(comparison.match) # hide
+@assert comparison.rmse ≈ [15u"minute", 45u"minute", 5u"hr" + 45u"minute", 17u"hr" + 45u"minute"] # hide
+comparison
+```
+
+Cropbox's table evaluation retains units. The errors are 15 minutes,
+45 minutes, 5 hours 45 minutes, and 17 hours 45 minutes, respectively.
+Display either axis in hours using the existing visualization interface:
+
+```@example timestep
+visualize(comparison, :step, :rmse; kind=:scatter,
+    xunit=u"hr", yunit=u"hr", xlab="Update interval", ylab="Event error")
+```
+
+For calibration, the timestamp can be supplied directly:
+
+```@example timestep
+times = collect(start:Minute(15):stop)
+met = DataFrame(date=times, temperature=fill(24.0, length(times)))
+season = configure(GD, 2020; start=(12, 31), stop=(1, 3), step=15u"minute")
+observations = DataFrame(year=[2020], time=[DateTime(2020, 1, 1, 6, 15)])
+input = (weather=met, Ds=-1, Tb=0)
+fitted = calibrate(GD, season, observations; config=input,
+    parameters=(Rd=(29.5, 30.5),), optim=(MaxSteps=50, TraceMode=:silent))
+prediction = estimate(GD, season; config=(input, fitted),
+    target=[:time, :event_day, :match])
+@assert only(prediction.time) == ZonedDateTime(2020, 1, 1, 6, 15, tz"UTC") # hide
+prediction
+```
+
+Date-only observations mean local midnight, not noon. If a study represents
+daily observations at noon, supply that assumption explicitly with `time`.
+This small example verifies clock and unit handling, not that changing the
+step preserves nonlinear dynamics or calibrated parameters. It does not
+interpolate an event between update boundaries. Use [`resample`](@ref) when
+changing the support or update grid of nonconstant weather.
 
 ## 5. Compare models and form an ensemble
 
@@ -429,7 +491,8 @@ Cropbox evaluates each grouped view directly; no copy or separate evaluation
 wrapper is needed. Group with DataFrames before calling `evaluate` rather than
 passing `group=:model` to it: that keyword is not a grouping interface for evaluation.
 
-Here all events occur in the season's calendar year, so `doy == event_day`;
+Here all events occur at midnight in UTC within the season's calendar year,
+so `doy == event_day`;
 otherwise use the continuous coordinate as in the winter example above.
 The arithmetic mean may have a fractional DOY even though member events occur
 on whole days. It is a summary of member dates, not another model's simulated

@@ -57,7 +57,8 @@ uncertainty interval. It propagates `NaN`
 when any member is unreached. Calibration and learned weights belong to the
 training cohort, never to held-out plotting or scoring.
 
-These events all fall in the season's calendar year, where `doy == event_day`.
+These events all fall at midnight in UTC within the season's calendar year,
+where `doy == event_day`.
 For winter events, request `target=[:event_day, :match]` and replace `:doy`
 with `:event_day` in aggregation and plots; otherwise December and January
 will be separated by a calendar discontinuity. Convert observations to the

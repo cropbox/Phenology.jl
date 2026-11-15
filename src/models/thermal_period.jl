@@ -41,10 +41,10 @@ not represented.
             "ThermalPeriod requires exactly one temperature per civil date",
         ))
         temperature
-    end ~ preserve::Dict{Date,Float64}
+    end ~ preserve::Dict{Date, Float64}
     forcing(start_covered, window_ready, temperatures = temperature_by_date, d = date, Tb, Dn) => begin
         if start_covered && window_ready && Dn > 0u"d"
-            sum(d - Day(_wholedays(Dn)):Day(1):d - Day(1); init = 0u"K*d") do day
+            sum((d - Day(_wholedays(Dn))):Day(1):(d - Day(1)); init = 0u"K*d") do day
                 max(temperatures[day] * u"°C" - Tb, 0u"K") * 1u"d"
             end
         else

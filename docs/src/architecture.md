@@ -61,7 +61,7 @@ new general-purpose plotting features belong upstream in Cropbox.
 The important boundary is the fitted result: it contains **optimized model
 parameters only**, not training weather, fixed parameters, season definitions,
 or experiment metadata. Validation explicitly recomposes
-`config=(input, fixed, fitted)`. A domain-transfer experiment replaces `input`
+`config = (input, fixed, fitted)`. A domain-transfer experiment replaces `input`
 and selects new seasons; the fit itself does not hide that change.
 
 Experiment design remains user code: select sites, cultivars, event stages,

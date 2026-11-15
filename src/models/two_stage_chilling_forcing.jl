@@ -22,24 +22,24 @@ lineage, not claims of equation-level identity with their daily-extrema models.
 @system TwoStageChillingForcing(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     start_date(year) => Date(year - 1, 10, 1) ~ preserve::date
 
-    temperature_threshold: Tc => 5 ~ preserve(parameter, u"°C")
-    chilling_requirement: Rc => -100 ~ preserve(parameter, u"K*d")
-    forcing_requirement: Rf => 100 ~ preserve(parameter, u"K*d")
+    temperature_threshold: Tc => 5    ~ preserve(parameter, u"°C")
+    chilling_requirement: Rc  => -100 ~ preserve(parameter, u"K*d")
+    forcing_requirement: Rf   => 100  ~ preserve(parameter, u"K*d")
     parameters_valid(Tc, Rc, Rf) => begin
         all(isfinite, (Tc, Rc, Rf)) && Rc <= 0u"K*d" && Rf >= 0u"K*d"
     end ~ preserve::bool
 
-    adjusted_temperature(T) => max(T, 0u"°C") ~ track(u"°C")
-    thermal_difference(adjusted_temperature, Tc) => adjusted_temperature - Tc ~ track(u"K")
-    chilling_rate(thermal_difference) => min(thermal_difference, 0u"K") ~ track(u"K")
-    forcing_rate(thermal_difference) => max(thermal_difference, 0u"K") ~ track(u"K")
+    adjusted_temperature(T)                           => max(T, 0u"°C") ~ track(u"°C")
+    thermal_difference(Ta = adjusted_temperature, Tc) => Ta - Tc        ~ track(u"K")
+    chilling_rate(ΔT = thermal_difference)            => min(ΔT, 0u"K") ~ track(u"K")
+    forcing_rate(ΔT = thermal_difference)             => max(ΔT, 0u"K") ~ track(u"K")
 
-    resting(started, dormancy_released) => (started && !dormancy_released) ~ flag
-    chilling(chilling_rate) ~ accumulate(when=resting, u"K*d")
-    dormancy_released(started, chilling, Rc) => started && chilling <= Rc ~ flag(once)
+    resting(started, dormancy_released)          => (started && !dormancy_released) ~ flag
+    chilling(chilling_rate)                                                         ~ accumulate(when = resting, u"K*d")
+    dormancy_released(started, C = chilling, Rc) => started && C <= Rc              ~ flag(once)
 
-    forcing(forcing_rate) ~ accumulate(when=dormancy_released, u"K*d")
-    match(parameters_valid, dormancy_released, forcing, Rf) => begin
-        parameters_valid && dormancy_released && forcing >= Rf
+    forcing(forcing_rate) ~ accumulate(when = dormancy_released, u"K*d")
+    match(parameters_valid, dormancy_released, F = forcing, Rf) => begin
+        parameters_valid && dormancy_released && F >= Rf
     end ~ flag
 end

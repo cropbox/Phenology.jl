@@ -22,15 +22,15 @@ Sequential structures were compared by
 [`BetaSequential`](@ref) uses beta chilling and logistic forcing instead.
 """
 @system TriangularSequential(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds => 0 ~ preserve::int(parameter, round, u"d")
+    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
     start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
 
-    minimum_temperature: Tn => -5 ~ preserve(parameter, u"°C")
-    optimum_temperature: To => 2 ~ preserve(parameter, u"°C")
-    maximum_temperature: Tx => 8 ~ preserve(parameter, u"°C")
-    chilling_requirement: Cr => 50 ~ preserve(parameter)
-    base_temperature: Tb => 5 ~ preserve(parameter, u"°C")
-    forcing_requirement: Fr => 300 ~ preserve(parameter, u"K*d")
+    minimum_temperature: Tn  => -5  ~ preserve(parameter, u"°C")
+    optimum_temperature: To  => 2   ~ preserve(parameter, u"°C")
+    maximum_temperature: Tx  => 8   ~ preserve(parameter, u"°C")
+    chilling_requirement: Cr => 50  ~ preserve(parameter)
+    base_temperature: Tb     => 5   ~ preserve(parameter, u"°C")
+    forcing_requirement: Fr  => 300 ~ preserve(parameter, u"K*d")
     parameters_valid(Ds, Tn, To, Tx, Cr, Tb, Fr) => begin
         all(isfinite, (Ds, Tn, To, Tx, Cr, Tb, Fr)) && Tn < To < Tx && Cr > 0 && Fr >= 0u"K*d"
     end ~ preserve::bool
@@ -40,16 +40,16 @@ Sequential structures were compared by
             Tn < T <= To ? (T - Tn) / (To - Tn) :
             To < T < Tx ? (Tx - T) / (Tx - To) : 0.0
         response / 1u"d"
-    end ~ track(min=0, u"d^-1")
+    end ~ track(min = 0, u"d^-1")
     forcing_rate(T, Tb) => max(T - Tb, 0u"K") ~ track(u"K")
 
-    resting(started, dormancy_released) => (started && !dormancy_released) ~ flag
-    chilling(chilling_rate) ~ accumulate(when=resting)
-    dormancy_released(started, chilling, Cr) => started && chilling >= Cr ~ flag(once)
+    resting(started, dormancy_released)          => (started && !dormancy_released) ~ flag
+    chilling(chilling_rate)                                                         ~ accumulate(when = resting)
+    dormancy_released(started, C = chilling, Cr) => started && C >= Cr              ~ flag(once)
 
-    forcing(forcing_rate) ~ accumulate(when=dormancy_released, u"K*d")
-    match(parameters_valid, dormancy_released, forcing, Fr) => begin
-        parameters_valid && dormancy_released && forcing >= Fr
+    forcing(forcing_rate) ~ accumulate(when = dormancy_released, u"K*d")
+    match(parameters_valid, dormancy_released, F = forcing, Fr) => begin
+        parameters_valid && dormancy_released && F >= Fr
     end ~ flag
 end
 

@@ -20,16 +20,16 @@ Parallel structures trace to
 compared by [Fu et al. (2012)](https://doi.org/10.1016/j.ecolmodel.2012.01.010).
 """
 @system TriangularParallel(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds => 0 ~ preserve::int(parameter, round, u"d")
+    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
     start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
 
-    minimum_temperature: Tn => -5 ~ preserve(parameter, u"°C")
-    optimum_temperature: To => 2 ~ preserve(parameter, u"°C")
-    maximum_temperature: Tx => 8 ~ preserve(parameter, u"°C")
-    chilling_requirement: Cr => 50 ~ preserve(parameter)
+    minimum_temperature: Tn    => -5  ~ preserve(parameter, u"°C")
+    optimum_temperature: To    => 2   ~ preserve(parameter, u"°C")
+    maximum_temperature: Tx    => 8   ~ preserve(parameter, u"°C")
+    chilling_requirement: Cr   => 50  ~ preserve(parameter)
     initial_forcing_weight: Ci => 0.5 ~ preserve(parameter)
-    base_temperature: Tb => 5 ~ preserve(parameter, u"°C")
-    forcing_requirement: Fr => 300 ~ preserve(parameter, u"K*d")
+    base_temperature: Tb       => 5   ~ preserve(parameter, u"°C")
+    forcing_requirement: Fr    => 300 ~ preserve(parameter, u"K*d")
     parameters_valid(Ds, Tn, To, Tx, Cr, Ci, Tb, Fr) => begin
         all(isfinite, (Ds, Tn, To, Tx, Cr, Ci, Tb, Fr)) && Tn < To < Tx &&
             Cr > 0 && Fr >= 0u"K*d" &&
@@ -41,19 +41,21 @@ compared by [Fu et al. (2012)](https://doi.org/10.1016/j.ecolmodel.2012.01.010).
             Tn < T <= To ? (T - Tn) / (To - Tn) :
             To < T < Tx ? (Tx - T) / (Tx - To) : 0.0
         response / 1u"d"
-    end ~ track(min=0, u"d^-1")
+    end ~ track(min = 0, u"d^-1")
     forcing_rate(T, Tb) => max(T - Tb, 0u"K") ~ track(u"K")
 
-    time_step(calendar.step) ~ preserve(u"d")
-    chilling(chilling_rate) ~ accumulate(when=started)
-    chilling_next(chilling, chilling_rate, time_step) => chilling + chilling_rate * time_step ~ track
-    forcing_weight(parameters_valid, chilling_next, Cr, Ci) => begin
-        parameters_valid ? min(Ci + chilling_next * (1 - Ci) / Cr, 1) : 0
+    time_step(calendar.step)                                                     ~ preserve(u"d")
+    chilling(chilling_rate)                                                      ~ accumulate(when = started)
+    chilling_next(C = chilling, r = chilling_rate, dt = time_step) => C + r * dt ~ track
+    forcing_weight(parameters_valid, C = chilling_next, Cr, Ci) => begin
+        parameters_valid ? min(Ci + C * (1 - Ci) / Cr, 1) : 0
     end ~ track
-    effective_forcing_rate(forcing_weight, forcing_rate) => forcing_weight * forcing_rate ~ track(u"K")
-    forcing(effective_forcing_rate) ~ accumulate(when=started, u"K*d")
+    effective_forcing_rate(w = forcing_weight, r = forcing_rate) => w * r ~ track(u"K")
+    forcing(effective_forcing_rate)                                       ~ accumulate(when = started, u"K*d")
 
-    match(parameters_valid, started, forcing, Fr) => parameters_valid && started && forcing >= Fr ~ flag
+    match(parameters_valid, started, F = forcing, Fr) => begin
+        parameters_valid && started && F >= Fr
+    end ~ flag
 end
 
 const PA = TriangularParallel

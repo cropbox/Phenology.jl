@@ -110,26 +110,29 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
 @system PhenologyModel begin
     calendar(context) ~ ::Calendar
 
-    year ~ preserve::int(parameter)
+    year         ~ preserve::int(parameter)
     season_start ~ preserve::date(parameter)
 
     season_valid(
         year,
         season_start,
-        first_time=calendar.init,
-        last_time=calendar.last,
-        step=calendar.step,
-    ) => _validate_season(year, season_start, first_time, last_time, step) ~ preserve::bool
-    time(value=calendar.time, season_valid) => value ~ track::datetime
-    date(time) => Date(time) ~ track::date
-    start_date(season_start) => season_start ~ preserve::date
-    start_covered(season_start, start_date) => (season_start <= start_date) ~ preserve::bool
-    started(start_covered, date, start_date) => (start_covered && date >= start_date) ~ flag
+        t0 = calendar.init,
+        t1 = calendar.last,
+        dt = calendar.step,
+    ) => begin
+        _validate_season(year, season_start, t0, t1, dt)
+    end ~ preserve::bool
+    time(t = calendar.time, season_valid) => t       ~ track::datetime
+    date(t = time)                        => Date(t) ~ track::date
 
-    match => false ~ flag
-    stop(m=match, s=calendar.stop) => (m || s) ~ flag
-    doy(match, date) => begin
-        match ? Float64(Dates.dayofyear(date)) : NaN
+    start_date(season_start)                          => season_start               ~ preserve::date
+    start_covered(season_start, d0 = start_date)      => (season_start <= d0)       ~ preserve::bool
+    started(start_covered, d = date, d0 = start_date) => (start_covered && d >= d0) ~ flag
+
+    match                              => false    ~ flag
+    stop(m = match, s = calendar.stop) => (m || s) ~ flag
+    doy(match, d = date) => begin
+        match ? Float64(Dates.dayofyear(d)) : NaN
     end ~ track(u"d")
 end
 
@@ -151,8 +154,8 @@ error before simulation; gaps outside the requested season are harmless.
 Use [`resample`](@ref) explicitly when reconstruction is justified.
 """
 @system TemperatureInput begin
-    calendar(context) ~ ::Calendar
-    weather ~ preserve::DataFrame(extern, parameter)
+    calendar(context)    ~ ::Calendar
+    weather              ~ preserve::DataFrame(extern, parameter)
     date_column => :date ~ preserve::sym(parameter)
     time_column => :time ~ preserve::sym(parameter)
 
@@ -160,16 +163,16 @@ Use [`resample`](@ref) explicitly when reconstruction is justified.
         weather,
         date_column,
         time_column,
-        first_time=calendar.init,
-        last_time=calendar.last,
-        step=calendar.step,
+        t0 = calendar.init,
+        t1 = calendar.last,
+        dt = calendar.step,
     ) => begin
-        _prepare_temperature(weather, date_column, time_column, first_time, last_time, step)
+        _prepare_temperature(weather, date_column, time_column, t0, t1, dt)
     end ~ preserve::DataFrame
-    temperature_source(temperature_series) => temperature_series ~ provide(
-        index=:timestamp,
-        init=calendar.time,
-        step=calendar.step,
+    temperature_source(series = temperature_series) => series ~ provide(
+        index = :timestamp,
+        init = calendar.time,
+        step = calendar.step,
     )
-    temperature: T ~ drive(from=temperature_source, by=:temperature, u"°C")
+    temperature: T ~ drive(from = temperature_source, by = :temperature, u"°C")
 end

@@ -24,14 +24,14 @@ it is a reconstruction, not a reproduction of those archived predictions.
 @system BetaParallel(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     start_date(year) => Date(year - 1, 10, 1) ~ preserve::date
 
-    optimum_temperature: To => 5 ~ preserve(parameter, u"°C")
-    lower_temperature_span: Tnd => 5 ~ preserve(parameter, u"K")
-    upper_temperature_span: Txd => 5 ~ preserve(parameter, u"K")
-    forcing_midpoint: Tb => 15 ~ preserve(parameter, u"°C")
-    forcing_slope: St => -0.1 ~ preserve(parameter, u"K^-1")
-    chilling_requirement: Rc => 200 ~ preserve(parameter)
-    forcing_requirement: Rf => 200 ~ preserve(parameter)
-    initial_forcing_weight: Km => 0.5 ~ preserve(parameter)
+    optimum_temperature: To          => 5        ~ preserve(parameter, u"°C")
+    lower_temperature_span: Tnd      => 5        ~ preserve(parameter, u"K")
+    upper_temperature_span: Txd      => 5        ~ preserve(parameter, u"K")
+    forcing_midpoint: Tb             => 15       ~ preserve(parameter, u"°C")
+    forcing_slope: St                => -0.1     ~ preserve(parameter, u"K^-1")
+    chilling_requirement: Rc         => 200      ~ preserve(parameter)
+    forcing_requirement: Rf          => 200      ~ preserve(parameter)
+    initial_forcing_weight: Km       => 0.5      ~ preserve(parameter)
     minimum_temperature(To, Tnd): Tn => To - Tnd ~ preserve(u"°C")
     maximum_temperature(To, Txd): Tx => To + Txd ~ preserve(u"°C")
     parameters_valid(To, Tnd, Txd, Tb, St, Rc, Rf, Km, Tn, Tx) => begin
@@ -43,27 +43,29 @@ it is a reconstruction, not a reproduction of those archived predictions.
     chilling_rate(T, Tn, To, Tx) => begin
         if Tn < To < Tx && Tn < T < Tx
             ((Tx - T) / (Tx - To)) *
-            ((T - Tn) / (To - Tn))^((To - Tn) / (Tx - To)) / 1u"d"
+                ((T - Tn) / (To - Tn))^((To - Tn) / (Tx - To)) / 1u"d"
         else
             0u"d^-1"
         end
-    end ~ track(min=0, u"d^-1")
+    end ~ track(min = 0, u"d^-1")
 
     forcing_rate(T, Tb, St) => 1 / (1 + exp(St * (T - Tb))) / 1u"d" ~ track(u"d^-1")
 
-    time_step(calendar.step) ~ preserve(u"d")
-    chilling(chilling_rate) ~ accumulate(when=started)
-    chilling_next(chilling, chilling_rate, time_step) => chilling + chilling_rate * time_step ~ track
-    chilling_progress(parameters_valid, chilling_next, Rc) => begin
-        parameters_valid ? clamp(chilling_next / Rc, 0, 1) : 0
+    time_step(calendar.step)                                                     ~ preserve(u"d")
+    chilling(chilling_rate)                                                      ~ accumulate(when = started)
+    chilling_next(C = chilling, r = chilling_rate, dt = time_step) => C + r * dt ~ track
+    chilling_progress(parameters_valid, C = chilling_next, Rc) => begin
+        parameters_valid ? clamp(C / Rc, 0, 1) : 0
     end ~ track
-    forcing_weight(Km, chilling_progress) => begin
-        Km + (1 - Km) * chilling_progress
+    forcing_weight(Km, p = chilling_progress) => begin
+        Km + (1 - Km) * p
     end ~ track
-    effective_forcing_rate(forcing_weight, forcing_rate) => forcing_weight * forcing_rate ~ track(u"d^-1")
-    forcing(effective_forcing_rate) ~ accumulate(when=started)
+    effective_forcing_rate(w = forcing_weight, r = forcing_rate) => w * r ~ track(u"d^-1")
+    forcing(effective_forcing_rate)                                       ~ accumulate(when = started)
 
-    match(parameters_valid, started, forcing, Rf) => parameters_valid && started && forcing >= Rf ~ flag
+    match(parameters_valid, started, F = forcing, Rf) => begin
+        parameters_valid && started && F >= Rf
+    end ~ flag
 end
 
 const PM = BetaParallel

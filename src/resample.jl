@@ -157,8 +157,8 @@ function resample(
         "update must divide support",
     ))
     commensurate = update_ms >= source_ms ?
-                   iszero(rem(update_ms, source_ms)) :
-                   iszero(rem(source_ms, update_ms))
+        iszero(rem(update_ms, source_ms)) :
+        iszero(rem(source_ms, update_ms))
     commensurate || throw(ArgumentError(
         "update and the source interval must be integer multiples of one another",
     ))

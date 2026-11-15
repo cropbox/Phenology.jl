@@ -8,6 +8,8 @@ using Phenology
 using Random
 using TimeZones
 
+include("style.jl")
+
 weather(start, stop; temperature = 10.0) = DataFrame(
     date = collect(start:Day(1):stop),
     temperature = fill(temperature, Dates.value(stop - start) + 1),

@@ -126,10 +126,17 @@ function estimate(models::Union{AbstractVector,Tuple}, seasons; config=(), kwarg
     vcat(tables...)
 end
 
-function _eventloss(penalty)
+function _eventloss(penalty, seasons=())
     p = Float64(Cropbox.deunitfy(penalty, u"d"))
     isfinite(p) && p > 0 ||
         throw(ArgumentError("nonreach penalty must be finite and positive"))
+    for season in seasons
+        duration = Cropbox.option(season, :Calendar, :last) -
+            Cropbox.option(season, :Calendar, :init)
+        p > Float64(Cropbox.deunitfy(duration, u"d")) || throw(ArgumentError(
+            "nonreach penalty must exceed the elapsed duration of every calibration season",
+        ))
+    end
     # Penalize non-reach without inventing an event date.
     (a, b) -> sum(
         zip(Cropbox.deunitfy(a, u"d"), Cropbox.deunitfy(b, u"d")),
@@ -176,41 +183,66 @@ function _validate_observations(observations, seasons)
     end
     event_days = map(eachrow(selected)) do row
         year, day = row.year, row[coordinate]
+        ismissing(day) && throw(ArgumentError(
+            "observation $coordinate for year $year is missing",
+        ))
+        fraction = 0.0
         if coordinate in (:date, :time)
             valid = coordinate == :date ? day isa Date : day isa Union{DateTime,ZonedDateTime}
             valid || throw(ArgumentError(
                 "observation $coordinate for year $year must be " *
                 (coordinate == :date ? "a Date" : "a DateTime or ZonedDateTime"),
             ))
-            zone = TimeZones.timezone(Cropbox.option(byyear[year], :Calendar, :init))
-            origin = ZonedDateTime(year, 1, 1, zone)
-            time = day isa ZonedDateTime ? day : ZonedDateTime(DateTime(day), zone)
-            return float(Cropbox.unitfy(time - origin + 1u"d", u"d"))
-        end
-        value = try
-            Float64(Cropbox.deunitfy(day, u"d"))
-        catch error
-            throw(ArgumentError(
-                "observation $coordinate for year $year cannot be interpreted in days: " *
-                sprint(showerror, error),
+        else
+            value = try
+                Float64(Cropbox.deunitfy(day, u"d"))
+            catch error
+                throw(ArgumentError(
+                    "observation $coordinate for year $year cannot be interpreted in days: " *
+                    sprint(showerror, error),
+                ))
+            end
+            isfinite(value) || throw(ArgumentError(
+                "observation $coordinate for year $year must be finite",
             ))
+            if coordinate == :doy
+                1 <= value <= Dates.daysinyear(year) || throw(ArgumentError(
+                    "observation doy for year $year must be between 1 and $(Dates.daysinyear(year)); " *
+                    "use date or event_day for an event outside that calendar year",
+                ))
+                whole = floor(Int, value)
+                day = Date(year, 1, 1) + Day(whole - 1)
+                fraction = value - whole
+            end
         end
-        isfinite(value) || throw(ArgumentError(
-            "observation $coordinate for year $year must be finite",
-        ))
-        if coordinate == :doy
-            1 <= value <= Dates.daysinyear(year) || throw(ArgumentError(
-                "observation doy for year $year must be between 1 and $(Dates.daysinyear(year)); " *
-                "use date or event_day for an event outside that calendar year",
-            ))
-            zone = TimeZones.timezone(Cropbox.option(byyear[year], :Calendar, :init))
-            origin = ZonedDateTime(year, 1, 1, zone)
-            whole = floor(Int, value)
+
+        first_time = Cropbox.option(byyear[year], :Calendar, :init)
+        last_time = Cropbox.option(byyear[year], :Calendar, :last)
+        zone = TimeZones.timezone(first_time)
+        origin = ZonedDateTime(year, 1, 1, zone)
+        event_day = if coordinate == :event_day
+            value * u"d"
+        else
+            time = try
+                day isa ZonedDateTime ? day : ZonedDateTime(DateTime(day), zone)
+            catch error
+                error isa Union{TimeZones.AmbiguousTimeError,TimeZones.NonExistentTimeError} || rethrow()
+                throw(ArgumentError(
+                    "observation $coordinate for year $year has an ambiguous or nonexistent local time " *
+                    "in $zone; supply a time column with an explicit ZonedDateTime",
+                ))
+            end
             # DOY labels civil dates; elapsed days can differ across a DST transition.
-            time = origin + Day(whole - 1)
-            return Cropbox.unitfy(time - origin + (1 + value - whole) * u"d", u"d")
+            float(Cropbox.unitfy(time - origin + (1 + fraction) * u"d", u"d"))
         end
-        value * u"d"
+        # Match the floating observation coordinate so DST endpoints remain inclusive.
+        lower = float(Cropbox.unitfy(first_time - origin + 1u"d", u"d"))
+        upper = float(Cropbox.unitfy(last_time - origin + 1u"d", u"d"))
+        lower <= event_day <= upper || throw(ArgumentError(
+            "observation $coordinate for year $year is outside season [$first_time, $last_time]; " *
+            "check the season year and use date, time, or event_day for cross-year events",
+        ))
+        event_day
     end
 
     DataFrame(year=years, event_day=event_days)
@@ -244,6 +276,8 @@ All forms are compared on the continuous `event_day` coordinate without
 rounding predictions to civil dates. Date-only observations do not imply
 noon: use `time` to make that or another observation-time assumption explicit.
 Each fitted year needs exactly one observation; rows outside those years are ignored.
+Every selected event must lie within its season's closed `[init, last]` window;
+out-of-window values are rejected, not wrapped into another calendar year.
 If supplied, `match` must be `true` for every fitted row. Fit site/cultivar/stage
 groups separately. Input tables are not modified.
 
@@ -252,8 +286,9 @@ scoped to `Model`. The result contains fitted values as actually applied,
 including whole-day rounding, but no weather or fixed parameters. Recompose
 them for validation with `config=(input, fixed, fitted)`.
 
-A non-reached season incurs `penalty` days of error. This must exceed the
-worst achievable error within the horizon, or non-reach can win the search.
+A non-reached season incurs `penalty` days of error. The adapter requires a
+finite, positive penalty greater than every fitted season's elapsed duration,
+so non-reach cannot cost less than an in-window event error.
 
 Optimizer options pass through. The adapter owns `configs`, `index`,
 `target`, `metric`, `stop`, `snap`, `snatch`, `long`, and `pareto`;
@@ -284,7 +319,7 @@ function calibrate(
         index=:year,
         target=:event_day,
         parameters=_modelconfig(S, parameters; purpose="calibration parameters"),
-        metric=_eventloss(penalty),
+        metric=_eventloss(penalty, configs),
         stop=:stop,
         snap=:stop,
         kwargs...,

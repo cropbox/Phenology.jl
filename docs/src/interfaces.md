@@ -168,6 +168,8 @@ circular DOY distance. At midnight within the season's calendar year,
 `event_day == doy` in a fixed-offset timezone. At noon it is half a day larger.
 An elapsed day is always 24 hours: across daylight-saving changes the
 coordinate follows actual elapsed time, not the count of civil dates.
+Do not compute this coordinate by subtracting bare `Date` values in a DST
+timezone: attach the season's timezone before subtracting the timestamps.
 
 Calibration accepts exactly one coordinate column alongside `year`:
 
@@ -183,17 +185,41 @@ Calibration accepts exactly one coordinate column alongside `year`:
   and fractional values are allowed. For example, January 1 at 06:00 is
   `1.25u"d"` or `30u"hr"`.
 
+Every selected observation must lie within its season's closed `[init, last]`
+window, including the exact terminal instant. A valid calendar DOY can still
+be outside that window: `doy=365` in season 2020 (2019-10-01 to 2020-05-31) means
+2020-12-30, not an inferred date in December 2019, and is rejected.
+Use the actual `date`, `time`, or continuous `event_day` for a preceding-year
+event, including records whose data provider uses a nominal season year.
+
+Earlier unreleased code accepted DOY 1–366 without checking the calendar year
+or season window. Rejecting DOY 366 in non-leap years and out-of-window events
+is an intentional compatibility change.
+
 Predictions retain their full clock boundary during calibration. A date-only
 observation does not imply noon or an interval-censored event; specify
 `time=DateTime(year, month, day, 12)` when noon is the intended convention.
 Subdaily fits therefore need not reproduce earlier fits that discarded the
 predicted time of day. Daily midnight runs in fixed-offset zones are unchanged.
 
+This is a timestamp convention, not an assumption about when an observer
+visited the plant or an interval-censored loss. In contrast,
+[`chillR` 0.77's `PhenoFlex_GDHwrapper`](https://github.com/cran/chillR/blob/0.77/R/phenologyFitter.R#L39-L44)
+uses `JDay + k/24 - 0.5` for a regular day with 24 hourly samples, centering
+integer DOY at noon. To choose that observation-time convention here, pass
+`time=DateTime(year, month, day, 12)` instead of `date` or integer `doy`.
+This aligns the time convention only, not all indexing, integration, or
+calibration details of the two implementations. Ambiguous or nonexistent
+local times raise an `ArgumentError`; supply an explicit `ZonedDateTime`
+in a `time` column rather than silently choosing a DST occurrence.
+
 If a table contains multiple coordinate columns, select the intended one,
 for example `select(observations, :year, :date)`. Calibration normalizes a
 copy to `event_day`; it does not modify the caller's table. If `match` is
 supplied, every fitted row must have `match=true`. A terminal `date` from an
 unreached simulation is **not** an observed event.
+Even consistent-looking `date`/`doy` pairs must select a coordinate explicitly;
+the adapter does not infer precedence or discard a timestamp's time of day.
 
 `estimate` keeps its default columns unchanged. Request
 `target=[:event_day, :match]`, then use `target=:event_day` with Cropbox
@@ -203,6 +229,8 @@ units too; unlike calibration, native table evaluation does not infer dates
 or transform DOY. See the executable
 [winter example](tutorial.md#Events-across-New-Year) and
 [timestep comparison](tutorial.md#Subdaily-timing-and-update-intervals).
+For round-tripping simulated events into calibration, retain `time` or
+`event_day`: default `doy` loses the event's calendar year and time of day.
 
 ## Seasons, configuration, and time
 
@@ -290,9 +318,12 @@ are passed to Cropbox through `optim`; model parameter bounds are explicit.
 
 The calibration loss is summed squared error in days, replacing each
 non-reached prediction with `penalty^2`. Choose and record a finite positive
-penalty larger than the largest possible reached-event error relative to the
-observations. The default 366 days is not sufficient for every possible
-multi-year window or out-of-window observation. Applied parameter values, including
+penalty **strictly greater** than every fitted season's elapsed duration;
+the adapter checks this before optimization. Together with the observation
+window check, this makes non-reach more costly than any in-window event error.
+The default 366 days must be increased for a 366-day or longer window.
+Durations are physical elapsed time, including DST, not a count of civil dates.
+Applied parameter values, including
 whole-day rounding declared by the model, are returned in the fit.
 
 Three states must stay separate:

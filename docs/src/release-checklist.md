@@ -43,27 +43,6 @@ clean-environment matrix next, then freeze the public contract and publication
 metadata. Adding new model families or more downloader sources is not a
 prerequisite for distributing the current coherent API.
 
-## Unit-aware event timing verification — 2026-11-14
-
-Registered Cropbox **0.4.2** with Julia **1.13.3**, in an isolated environment:
-
-- **679 assertions passed**, including Aqua and the existing UN/PF reference tests.
-- Event times at 30-minute, hourly, six-hour, and daily steps agree with direct
-  Cropbox simulation. Unit-equivalent clocks and hour/day error units agree.
-- Cross-year, leap-year, timezone, and elapsed-time DST checks passed; these do
-  not relax the existing requirement for a complete, regular forcing grid.
-- Timestamp observations and fractional event coordinates recover the same
-  subdaily event through Cropbox calibration.
-- Nine offline scripts, nine tutorial notebook code cells, and the Documenter
-  build with executable examples completed. The updated workflow diagram was
-  regenerated and visually checked.
-
-`event_day` now retains subdaily timing. Date-only observations mean local
-midnight; use explicit `time` observations for another convention. Earlier
-subdaily fits that truncated predictions to civil dates may therefore differ.
-No new public verb, dependency, model equation, or separate solver was added.
-Frozen research runtimes and saved fits/results were not changed or rerun.
-
 ## Verification map
 
 | Area | Existing checks |
@@ -72,7 +51,7 @@ Frozen research runtimes and saved fits/results were not changed or rerun.
 | Retrieval and resampling | `test/weather.jl`: source parsers, missingness, metadata, cadence, interpolation and reconstruction |
 | Observation retrieval | `test/observations.jl`: fabricated JMA responses, nominal years, leap days, missing/excluded/substitute remarks, malformed requests and responses |
 | Live data integration | `julia --project=. test/retrieve.jl`: NASA POWER resampling and analytical GD checks; JMA + NASA calibration and held-out prediction; KMA ASOS only with `KMA_API_KEY` |
-| Time and workflows | `test/workflow.jl`: model-dispatched configuration, explicit overrides, mixed resolutions, input validation, non-reach, trajectories, native Cropbox plotting and calibration |
+| Time and workflows | `test/workflow.jl`: model-dispatched configuration, mixed resolutions, cross-year/subdaily coordinates, observation windows, DST/penalty checks, non-reach, native Cropbox plotting and calibration |
 | Equations and phase order | `test/models.jl`: analytical responses, transitions, UN and PF reference comparisons |
 | End-user workflows | `examples/` and executable Documenter examples |
 

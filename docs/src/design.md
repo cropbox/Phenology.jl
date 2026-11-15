@@ -117,7 +117,9 @@ weather or domain explicit.
 Malformed forcing raises an input error. Invalid parameter combinations or
 unreached events produce `match=false`, `doy=NaN`; they never become a
 fabricated horizon date. Report coverage with metrics. Calibration uses a
-finite non-reach penalty that must exceed the largest within-horizon error.
+finite non-reach penalty strictly greater than every fitted season's elapsed
+duration. Observations must lie within those closed windows. Both checks run
+before optimization; out-of-window events are not folded into another year.
 
 ## Time and phase boundaries
 

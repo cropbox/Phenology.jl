@@ -36,23 +36,23 @@ model.
 using Cropbox, DataFrames, Dates, Phenology
 
 dates = collect(Date(2019, 10, 1):Day(1):Date(2021, 5, 31))
-met = DataFrame(date=dates, temperature=fill(10.0, length(dates)))
-config = (weather=met, Ds=0, Tb=5, Rd=100)
+met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
+config = (weather = met, Ds = 0, Tb = 5, Rd = 100)
 
 event = estimate(GD, 2020; config)
 @assert only(event.doy) == 21u"d" && only(event.match) # hide
 event
 ```
 
-Here `GD` is the degree-day model. `Ds=0` starts accumulation on 1 January;
-`Tb=5` is the base temperature in °C; `Rd=100` is the required heat in K·day
+Here `GD` is the degree-day model. `Ds = 0` starts accumulation on 1 January;
+`Tb = 5` is the base temperature in °C; `Rd = 100` is the required heat in K·day
 (equivalently °C·day for temperature differences). At a constant 10 °C, each
 day supplies `max(10 - 5, 0) = 5` degree-days. Twenty intervals reach 100,
 so the event is recorded at the **21 January boundary**, not 20 January.
 
 The output has `year` (season identity), `doy` (day of year with day units),
 and `match` (whether the event was reached). It is not a table of all daily
-states. An unreached event has `match=false` and `doy=NaN` day; it is never
+states. An unreached event has `match = false` and `doy = NaN` day; it is never
 replaced by the last day of the simulation.
 
 Pass a range for one terminal row per year:
@@ -65,7 +65,7 @@ The default season is 1 October of the preceding year through 31 May. Use an
 explicit configuration when the scientific window differs:
 
 ```@example tutorial
-s = configure(GD, 2020; start=(1, 1), stop=(5, 31))
+s = configure(GD, 2020; start = (1, 1), stop = (5, 31))
 estimate(GD, s; config)
 ```
 
@@ -77,7 +77,7 @@ occurs earlier. See [`examples/estimate.jl`](https://github.com/tomyun/Phenology
 For contrast, a requirement of 10,000 K·day cannot be reached in this window:
 
 ```@example tutorial
-unreached = estimate(GD, s; config=(weather=met, Ds=0, Tb=5, Rd=10_000))
+unreached = estimate(GD, s; config = (weather = met, Ds = 0, Tb = 5, Rd = 10_000))
 @assert !only(unreached.match) && isnan(only(unreached.doy)) # hide
 unreached
 ```
@@ -93,8 +93,8 @@ table, the default returns one mean per six-hour block:
 ```@example tutorial
 hours = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 1, 23))
 raw_hourly = DataFrame(
-    date=hours,
-    temperature=Float64.(hour.(hours)),
+    date = hours,
+    temperature = Float64.(hour.(hours)),
 )
 
 six_hourly = resample(raw_hourly, 6u"hr")
@@ -109,7 +109,7 @@ To reproduce the block-mean-repeat operator used in temporal-support
 experiments, retain the hourly update explicitly:
 
 ```@example tutorial
-six_hour_support = resample(raw_hourly, 6u"hr"; update=1u"hr")
+six_hour_support = resample(raw_hourly, 6u"hr"; update = 1u"hr")
 first(six_hour_support, 2)
 ```
 
@@ -127,8 +127,8 @@ before the six-hour means are formed:
 gappy_hourly = raw_hourly[[1:5; 7:24], :]
 filled = resample(
     gappy_hourly, 6u"hr";
-    update=1u"hr", source_step=1u"hr",
-    interpolate=:linear, maxgap=2u"hr",
+    update = 1u"hr", source_step = 1u"hr",
+    interpolate = :linear, maxgap = 2u"hr",
 )
 first(filled, 2)
 ```
@@ -149,11 +149,11 @@ interpolation:
 
 ```@example tutorial
 daily_points = DataFrame(
-    date=collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 3)),
-    temperature=[0.0, 24.0, 0.0],
+    date = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 3)),
+    temperature = [0.0, 24.0, 0.0],
 )
 six_hour_linear = resample(
-    daily_points, Day(1); update=Hour(6), upsample=:linear,
+    daily_points, Day(1); update = Hour(6), upsample = :linear,
 )
 six_hour_linear[:, [:date, :time, :temperature, :resample_status]]
 ```
@@ -180,13 +180,13 @@ trajectory through the Cropbox `simulate` generic (daily in this example):
 trajectory = simulate(
     GD, s;
     config,
-    target=[:T, :forcing_rate, :forcing, :forcing_requirement, :match],
+    target = [:T, :forcing_rate, :forcing, :forcing_requirement, :match],
 )
 first(trajectory, 5)
 ```
 
 The first row has zero accumulated forcing. Each subsequent day adds 5 K·day;
-the final row reaches 100 and sets `match=true`. Simulation stops at that
+the final row reaches 100 and sets `match = true`. Simulation stops at that
 event by default, so its trajectory need not extend to the configured horizon.
 
 ```@example tutorial
@@ -198,7 +198,7 @@ Choose any state listed in the model source or inspect its parameters with
 Cropbox:
 
 ```@example tutorial
-parameters(GD; alias=true, recursive=true)
+parameters(GD; alias = true, recursive = true)
 ```
 
 This lists **type defaults**, not the values used in `trajectory`. For example,
@@ -209,7 +209,7 @@ The trajectory is already suitable for `visualize`:
 
 ```@example tutorial
 visualize(trajectory, :date, [:forcing, :forcing_requirement];
-    kind=:line, names=["Accumulated", "Required"], xlab="Date", ylab="Forcing")
+    kind = :line, names = ["Accumulated", "Required"], xlab = "Date", ylab = "Forcing")
 ```
 
 The straight line is a consequence of the constant synthetic temperature,
@@ -239,11 +239,11 @@ using Random
 
 climatology(date) = 12 - 11cospi(2 * (Dates.dayofyear(date) - 15) / 365)
 dates = collect(Date(2009, 10, 1):Day(1):Date(2021, 5, 31))
-met = DataFrame(date=dates, temperature=climatology.(dates))
-input = TemperatureInput => (; weather=met)
-fixed = GD => (Ds=0, Tb=5)
+met = DataFrame(date = dates, temperature = climatology.(dates))
+input = TemperatureInput => (; weather = met)
+fixed = GD => (Ds = 0, Tb = 5)
 
-recorded = estimate(GD, 2010:2021; config=(input, fixed, GD => (Rd=120,)))
+recorded = estimate(GD, 2010:2021; config = (input, fixed, GD => (Rd = 120,)))
 observations = select(recorded, :year, :doy)
 @assert all(recorded.match) # hide
 
@@ -263,9 +263,9 @@ day-valued observations for table-based `evaluate` so their units match
 Random.seed!(42)
 fitted = calibrate(
     GD, train, observations;
-    config=(input, fixed),
-    parameters=(Rd=(60, 180),),
-    optim=(MaxSteps=100, TraceMode=:silent),
+    config = (input, fixed),
+    parameters = (Rd = (60, 180),),
+    optim = (MaxSteps = 100, TraceMode = :silent),
 )
 fitted[:DegreeDay]
 ```
@@ -274,14 +274,14 @@ Only `Rd` is fitted; `Ds` and `Tb` remain fixed. The bounds are a deliberate
 choice for this toy problem, not recommended species parameters. The seed and
 small optimizer budget make this a reproducible demonstration, not a convergence
 study. Event dates are discrete: different requirements can produce the same
-day, so a good fit need not recover exactly `Rd=120`.
+day, so a good fit need not recover exactly `Rd = 120`.
 
 ### Predict and score held-out years
 
 ```@example tutorial
 estimated = estimate(
     GD, valid;
-    config=(input, fixed, fitted),
+    config = (input, fixed, fitted),
 )
 estimated
 ```
@@ -290,9 +290,9 @@ estimated
 @assert estimated.year == heldout.year && all(estimated.match) # hide
 rmse = evaluate(
     heldout, estimated;
-    index=:year, target=:doy, metric=:rmse,
+    index = :year, target = :doy, metric = :rmse,
 )
-(reached=count(estimated.match), requested=nrow(estimated), rmse=rmse)
+(reached = count(estimated.match), requested = nrow(estimated), rmse = rmse)
 ```
 
 Observations require one finite, unique event row for every calibration `year`.
@@ -328,12 +328,12 @@ responses. It fits two seasons and validates a third, including a leap year:
 using Cropbox, DataFrames, Dates, Phenology, Statistics, TimeZones
 
 zone = tz"UTC"
-seasons = configure.(FixedDelay, 2019:2021; start=(12, 29), stop=(1, 5), timezone=zone)
-observations = DataFrame(year=2019:2021, date=Date.(2018:2020, 12, 30))
+seasons = configure.(FixedDelay, 2019:2021; start = (12, 29), stop = (1, 5), timezone = zone)
+observations = DataFrame(year = 2019:2021, date = Date.(2018:2020, 12, 30))
 fitted = calibrate(FixedDelay, seasons[1:2], observations;
-    parameters=(De=(0, 6),), optim=(MaxSteps=50, TraceMode=:silent))
-predicted = estimate(FixedDelay, seasons[3]; config=fitted,
-    target=[:date, :event_day, :match])
+    parameters = (De = (0, 6),), optim = (MaxSteps = 50, TraceMode = :silent))
+predicted = estimate(FixedDelay, seasons[3]; config = fitted,
+    target = [:date, :event_day, :match])
 predicted
 ```
 
@@ -344,12 +344,13 @@ this normalization internally:
 ```@example winter
 heldout = subset(observations, :year => ByRow(==(2021)))
 scored = transform(heldout,
-    [:date, :year] => ByRow((date, year) ->
-        Cropbox.unitfy(ZonedDateTime(DateTime(date), zone) -
-            ZonedDateTime(year, 1, 1, zone) + 1u"d", u"d")) => :event_day)
-rmse = evaluate(scored, predicted; index=:year, target=:event_day)
+    [:date, :year] =>
+        ByRow((date, year) ->
+            Cropbox.unitfy(ZonedDateTime(DateTime(date), zone) -
+                ZonedDateTime(year, 1, 1, zone) + 1u"d", u"d")) => :event_day)
+rmse = evaluate(scored, predicted; index = :year, target = :event_day)
 @assert rmse == 0u"d" && only(predicted.event_day) == -1u"d" # hide
-(reached=count(predicted.match), requested=nrow(predicted), rmse=rmse)
+(reached = count(predicted.match), requested = nrow(predicted), rmse = rmse)
 ```
 
 Use the same `zone` passed to `configure` for each validation cohort and check
@@ -372,8 +373,8 @@ Use the same coordinate for an ensemble. Two illustrative parameter sets
 predict December 30 and January 2; their coordinates are `-1` and `2`:
 
 ```@example winter
-members = estimate((FixedDelay => (De=1,), FixedDelay => (De=4,)), seasons[3];
-    target=[:event_day, :match])
+members = estimate((FixedDelay => (De = 1,), FixedDelay => (De = 4,)), seasons[3];
+    target = [:event_day, :match])
 ensemble = combine(groupby(members, :year),
     :event_day => mean => :event_day, :match => all => :match)
 @assert only(ensemble.event_day) == 0.5u"d" && only(ensemble.match) # hide
@@ -397,16 +398,16 @@ No separate hourly model, integration loop, or manual `/24` conversion is used.
 using Cropbox, DataFrames, Dates, Phenology
 
 start, stop = DateTime(2019, 12, 31), DateTime(2020, 1, 3)
-observed = DataFrame(year=[2020], event_day=[1u"d" + 6u"hr" + 15u"minute"])
+observed = DataFrame(year = [2020], event_day = [1u"d" + 6u"hr" + 15u"minute"])
 results = map((30u"minute", 1u"hr", 6u"hr", 1u"d")) do step
     times = collect(start:convert(Second, step):stop)
-    met = DataFrame(date=times, temperature=fill(24.0, length(times)))
-    season = configure(GD, 2020; start=(12, 31), stop=(1, 3), step)
+    met = DataFrame(date = times, temperature = fill(24.0, length(times)))
+    season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step)
     prediction = estimate(GD, season;
-        config=(weather=met, Ds=-1, Tb=0, Rd=30.25),
-        target=[:time, :event_day, :match])
+        config = (weather = met, Ds = -1, Tb = 0, Rd = 30.25),
+        target = [:time, :event_day, :match])
     prediction.step = [step]
-    prediction.rmse = [evaluate(observed, prediction; index=:year, target=:event_day)]
+    prediction.rmse = [evaluate(observed, prediction; index = :year, target = :event_day)]
     prediction
 end
 comparison = vcat(results...)
@@ -420,29 +421,29 @@ Cropbox's table evaluation retains units. The errors are 15 minutes,
 Display either axis in hours using the existing visualization interface:
 
 ```@example timestep
-visualize(comparison, :step, :rmse; kind=:scatter,
-    xunit=u"hr", yunit=u"hr", xlab="Update interval", ylab="Event error")
+visualize(comparison, :step, :rmse; kind = :scatter,
+    xunit = u"hr", yunit = u"hr", xlab = "Update interval", ylab = "Event error")
 ```
 
 For calibration, the timestamp can be supplied directly:
 
 ```@example timestep
 times = collect(start:Minute(15):stop)
-met = DataFrame(date=times, temperature=fill(24.0, length(times)))
-season = configure(GD, 2020; start=(12, 31), stop=(1, 3), step=15u"minute")
-observations = DataFrame(year=[2020], time=[DateTime(2020, 1, 1, 6, 15)])
-input = (weather=met, Ds=-1, Tb=0)
-fitted = calibrate(GD, season, observations; config=input,
-    parameters=(Rd=(29.5, 30.5),), optim=(MaxSteps=50, TraceMode=:silent))
-prediction = estimate(GD, season; config=(input, fitted),
-    target=[:time, :event_day, :match])
+met = DataFrame(date = times, temperature = fill(24.0, length(times)))
+season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step = 15u"minute")
+observations = DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 6, 15)])
+input = (weather = met, Ds = -1, Tb = 0)
+fitted = calibrate(GD, season, observations; config = input,
+    parameters = (Rd = (29.5, 30.5),), optim = (MaxSteps = 50, TraceMode = :silent))
+prediction = estimate(GD, season; config = (input, fitted),
+    target = [:time, :event_day, :match])
 @assert only(prediction.time) == ZonedDateTime(2020, 1, 1, 6, 15, tz"UTC") # hide
 prediction
 ```
 
 Date-only observations mean local midnight, not noon. If a study represents
 daily observations at noon, supply that assumption explicitly with `time`.
-For example, `DataFrame(year=[2020], time=[DateTime(2020, 1, 1, 12)])`
+For example, `DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 12)])`
 encodes noon on January 1. This is also the observation-time convention
 corresponding to chillR's regular-hourly PF wrapper, which centers integer DOY
 at noon; see [the convention and source](interfaces.md#Event-dates-and-year-boundaries).
@@ -461,12 +462,12 @@ same held-out years. Here DTS is the standard-temperature model: fix its start,
 reference temperature, and temperature sensitivity, and fit only its requirement.
 
 ```@example tutorial
-fixed_dts = DTS => (Ds=0, Ts=10, Ea=20)
+fixed_dts = DTS => (Ds = 0, Ts = 10, Ea = 20)
 Random.seed!(43)
 fitted_dts = calibrate(
     DTS, train, observations;
-    config=(input, fixed_dts), parameters=(Rd=(10, 150),),
-    optim=(MaxSteps=100, TraceMode=:silent),
+    config = (input, fixed_dts), parameters = (Rd = (10, 150),),
+    optim = (MaxSteps = 100, TraceMode = :silent),
 )
 fitted_dts[:StandardTemperature]
 ```
@@ -478,7 +479,7 @@ shared. `estimate` stacks member results; it does not average them:
 members = estimate(
     (GD => (fixed, fitted), DTS => (fixed_dts, fitted_dts)),
     valid;
-    config=input,
+    config = input,
 )
 @assert nrow(members) == 2 * length(valid) # hide
 members
@@ -506,18 +507,21 @@ ensemble
 
 ```@example tutorial
 scores = combine(groupby(members, :model)) do member
-    (; reached=count(member.match), requested=nrow(member),
-       rmse=evaluate(heldout, member; index=:year, target=:doy, metric=:rmse))
+    (; reached = count(member.match), requested = nrow(member),
+        rmse = evaluate(heldout, member; index = :year, target = :doy, metric = :rmse))
 end
-push!(scores, (; model=:Mean, reached=count(ensemble.match),
-    requested=nrow(ensemble),
-    rmse=evaluate(heldout, ensemble; index=:year, target=:doy, metric=:rmse)))
+push!(
+    scores,
+    (; model = :Mean, reached = count(ensemble.match),
+        requested = nrow(ensemble),
+        rmse = evaluate(heldout, ensemble; index = :year, target = :doy, metric = :rmse))
+)
 scores
 ```
 
 Cropbox evaluates each grouped view directly; no copy or separate evaluation
 wrapper is needed. Group with DataFrames before calling `evaluate` rather than
-passing `group=:model` to it: that keyword is not a grouping interface for evaluation.
+passing `group = :model` to it: that keyword is not a grouping interface for evaluation.
 
 Here all events occur at midnight in UTC within the season's calendar year,
 so `doy == event_day`;
@@ -549,15 +553,15 @@ uses hourly temperatures:
 ```@example tutorial
 hours = collect(DateTime(2019, 10, 1):Hour(1):DateTime(2020, 5, 31))
 hourly = DataFrame(
-    date=hours,
-    temperature=ifelse.(hours .< DateTime(2020, 3, 1), 5.0, 20.0),
+    date = hours,
+    temperature = ifelse.(hours .< DateTime(2020, 3, 1), 5.0, 20.0),
 )
 
 hourly_season = configure(PF, 2020)
 estimate(
     PF, hourly_season;
-    config=(weather=hourly,),
-    target=[:time, :doy, :match],
+    config = (weather = hourly,),
+    target = [:time, :doy, :match],
 )
 ```
 
@@ -576,8 +580,8 @@ For a subdaily trajectory, retain the full timestamp in the index:
 ```@example tutorial
 hourly_trajectory = simulate(
     PF, hourly_season;
-    config=(weather=hourly,), index=:time,
-    target=[:precursor, :chilling, :forcing, :match],
+    config = (weather = hourly,), index = :time,
+    target = [:precursor, :chilling, :forcing, :match],
 )
 last(hourly_trajectory, 3)
 ```
@@ -614,7 +618,7 @@ convergence or general predictive skill.
 
 For your own location, the [data-source guide](data.md) explains the returned
 columns, quality selection, and KMA's hourly-to-daily workflow. KMA accepts
-`key="..."` or `ENV["KMA_API_KEY"]`; do not put credentials in example files.
+`key = "..."` or `ENV["KMA_API_KEY"]`; do not put credentials in example files.
 Downloaded inputs remain in memory unless the caller saves them, and provider
 terms still govern their use and redistribution.
 
@@ -633,7 +637,7 @@ terms still govern their use and redistribution.
 - `maxgap` is a hard interpolation limit: longer gaps remain `missing`.
   `source_step` should be supplied whenever the intended source cadence is not
   identifiable from the observed timestamps alone.
-- A valid season may still produce `match=false`. This is an unreached model
+- A valid season may still produce `match = false`. This is an unreached model
   event, not evidence of biological non-occurrence; an invalid parameter
   combination or a model start outside the season can also cause it.
 - `PhenoFlex` is reference-tested hourly. The other current systems have daily

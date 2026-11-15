@@ -39,17 +39,17 @@ outside the package source tree and subject to provider terms. See the
 
 ```julia
 retrieve(NASAPower;
-    latitude, longitude, start::Date, stop::Date, time_standard=:lst)
+    latitude, longitude, start::Date, stop::Date, time_standard = :lst)
 
 retrieve(KMAASOS;
-    station, start::DateTime, stop::DateTime, key=nothing)
+    station, start::DateTime, stop::DateTime, key = nothing)
 
 retrieve(JMAPhenology;
-    station, start::Integer, stop::Integer, item=5)
+    station, start::Integer, stop::Integer, item = 5)
 
 resample(weather, support;
-    update=support, source_step=nothing,
-    interpolate=:none, maxgap=nothing, upsample=:hold)
+    update = support, source_step = nothing,
+    interpolate = :none, maxgap = nothing, upsample = :hold)
 ```
 
 | Source | Implemented data | Time convention | Authentication |
@@ -70,10 +70,10 @@ the first source timestamp. `update` is the interval between output rows:
 
 ```julia
 daily = resample(hourly, 1u"d")
-held = resample(hourly, 6u"hr"; update=1u"hr")
+held = resample(hourly, 6u"hr"; update = 1u"hr")
 filled = resample(gappy, 6u"hr";
-    source_step=1u"hr", interpolate=:linear, maxgap=2u"hr")
-subdaily = resample(daily, 1u"d"; update=6u"hr", upsample=:linear)
+    source_step = 1u"hr", interpolate = :linear, maxgap = 2u"hr")
+subdaily = resample(daily, 1u"d"; update = 6u"hr", upsample = :linear)
 ```
 
 Gap filling takes place **before aggregation**. `interpolate` accepts
@@ -104,7 +104,7 @@ time: varying extra metadata columns are rejected rather than averaged.
 | Retrieved / resampled weather | `date`, optional `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | `missing` remains explicit; constant source metadata is retained |
 | Retrieved JMA observations | `year`, numeric `doy`, original integer `monthday`, `status`, integer `source_status`, `source`, `station`, `item` | One row per requested nominal year; missing and statistically excluded records are retained; select quality and calendar conventions before fitting |
 | Calibration observations | Integer `year` and exactly one of `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year `doy`, or continuous `event_day`; numeric coordinates accept days or time quantities | Exactly one event per requested training year; other years are ignored; missing/non-occurrence training observations are not supported by this loss |
-| Single-model estimates | Default: `year`, day-valued `doy`, Boolean `match`; opt-in `event_day` is also day-valued | One row per supplied season; unreached event gives `match=false` and `NaN` day in both day coordinates |
+| Single-model estimates | Default: `year`, day-valued `doy`, Boolean `match`; opt-in `event_day` is also day-valued | One row per supplied season; unreached event gives `match = false` and `NaN` day in both day coordinates |
 | Multi-model estimates | Above, plus `model::Symbol` | Canonical model name, not alias; fit/configuration identifiers are not added automatically |
 | Trajectory | Default index `date`, plus selected `target` columns | One row per recorded clock boundary until the stopping condition |
 
@@ -122,7 +122,7 @@ temperature values and timestamps and does not automatically filter by status.
 Observations and estimates describe **one event per season**. Select a
 site/cultivar/event-stage cohort before calling `calibrate`; group and loop in
 ordinary analysis code for multiple cohorts. Likewise, select one model or
-aggregate stacked predictions before `evaluate(...; index=:year)`.
+aggregate stacked predictions before `evaluate(...; index = :year)`.
 All observation `year` identifiers must be integers. Calibration validates
 event values and uniqueness only for the requested training years; held-out
 observation values do not affect that fit. Validate the held-out cohort
@@ -187,7 +187,7 @@ Calibration accepts exactly one coordinate column alongside `year`:
 
 Every selected observation must lie within its season's closed `[init, last]`
 window, including the exact terminal instant. A valid calendar DOY can still
-be outside that window: `doy=365` in season 2020 (2019-10-01 to 2020-05-31) means
+be outside that window: `doy = 365` in season 2020 (2019-10-01 to 2020-05-31) means
 2020-12-30, not an inferred date in December 2019, and is rejected.
 Use the actual `date`, `time`, or continuous `event_day` for a preceding-year
 event, including records whose data provider uses a nominal season year.
@@ -198,7 +198,7 @@ is an intentional compatibility change.
 
 Predictions retain their full clock boundary during calibration. A date-only
 observation does not imply noon or an interval-censored event; specify
-`time=DateTime(year, month, day, 12)` when noon is the intended convention.
+`time = DateTime(year, month, day, 12)` when noon is the intended convention.
 Subdaily fits therefore need not reproduce earlier fits that discarded the
 predicted time of day. Daily midnight runs in fixed-offset zones are unchanged.
 
@@ -207,7 +207,7 @@ visited the plant or an interval-censored loss. In contrast,
 [`chillR` 0.77's `PhenoFlex_GDHwrapper`](https://github.com/cran/chillR/blob/0.77/R/phenologyFitter.R#L39-L44)
 uses `JDay + k/24 - 0.5` for a regular day with 24 hourly samples, centering
 integer DOY at noon. To choose that observation-time convention here, pass
-`time=DateTime(year, month, day, 12)` instead of `date` or integer `doy`.
+`time = DateTime(year, month, day, 12)` instead of `date` or integer `doy`.
 This aligns the time convention only, not all indexing, integration, or
 calibration details of the two implementations. Ambiguous or nonexistent
 local times raise an `ArgumentError`; supply an explicit `ZonedDateTime`
@@ -216,13 +216,13 @@ in a `time` column rather than silently choosing a DST occurrence.
 If a table contains multiple coordinate columns, select the intended one,
 for example `select(observations, :year, :date)`. Calibration normalizes a
 copy to `event_day`; it does not modify the caller's table. If `match` is
-supplied, every fitted row must have `match=true`. A terminal `date` from an
+supplied, every fitted row must have `match = true`. A terminal `date` from an
 unreached simulation is **not** an observed event.
 Even consistent-looking `date`/`doy` pairs must select a coordinate explicitly;
 the adapter does not infer precedence or discard a timestamp's time of day.
 
 `estimate` keeps its default columns unchanged. Request
-`target=[:event_day, :match]`, then use `target=:event_day` with Cropbox
+`target = [:event_day, :match]`, then use `target = :event_day` with Cropbox
 `evaluate`, `:event_day` with `visualize`, and the same column in DataFrames
 aggregation. Convert validation observations to that coordinate with day
 units too; unlike calibration, native table evaluation does not infer dates
@@ -236,9 +236,9 @@ For round-tripping simulated events into calibration, retain `time` or
 
 ```julia
 configure(GD, 2020)  # 2019-10-01 through 2020-05-31, daily, UTC
-configure(GD, 2020; start=(1, 1), stop=(5, 31))
-configure(PF, 2020; timezone=tz"Asia/Seoul")  # hourly by default
-configure(PF, 2020; step=1u"d")             # explicit resolution experiment
+configure(GD, 2020; start = (1, 1), stop = (5, 31))
+configure(PF, 2020; timezone = tz"Asia/Seoul")  # hourly by default
+configure(PF, 2020; step = 1u"d")             # explicit resolution experiment
 ```
 
 The timezone literal requires `using TimeZones`.
@@ -246,7 +246,7 @@ The timezone literal requires `using TimeZones`.
 when its month/day is greater than or equal to `stop`. Equal month/day values
 therefore describe a full year, not a zero-length window. Integer years in
 `estimate`, `simulate`, and `calibrate` use `configure(Model, year)`. A vector
-of windows can be constructed with `configure.(GD, years; start=(1, 1))`.
+of windows can be constructed with `configure.(GD, years; start = (1, 1))`.
 
 The default step is daily except for PF's hourly reference recurrence. Explicit
 configurations retain their window and step, regardless of the receiving
@@ -267,9 +267,9 @@ acts on `[t, t + step)`; the integrated response appears at the next boundary.
 The terminal row is required, but its next interval is not integrated beyond
 the horizon. `doy` is the civil day of year, **not a fractional day or elapsed
 season duration**. `year` labels the season. For subdaily timing, request
-`target=[:time, :event_day, :match]` and check `match` before treating the terminal
-`time` as an event. `simulate` uses `index=:date` by default; select
-`index=:time` to distinguish multiple boundaries within one day.
+`target = [:time, :event_day, :match]` and check `match` before treating the terminal
+`time` as an event. `simulate` uses `index = :date` by default; select
+`index = :time` to distinguish multiple boundaries within one day.
 
 Naive input timestamps are interpreted in the season timezone; zoned inputs
 are converted to it. Provider metadata does not set that timezone for you.
@@ -280,11 +280,11 @@ also distinct from the supplied season window; see [models](models.md).
 Keep configuration ownership explicit:
 
 ```julia
-input = TemperatureInput => (; weather=met)
-fixed = GD => (Ds=0, Tb=5)
+input = TemperatureInput => (; weather = met)
+fixed = GD => (Ds = 0, Tb = 5)
 fitted = calibrate(GD, train, observations;
-    config=(input, fixed), parameters=(Rd=(50, 300),))
-predicted = estimate(GD, valid; config=(input, fixed, fitted))
+    config = (input, fixed), parameters = (Rd = (50, 300),))
+predicted = estimate(GD, valid; config = (input, fixed, fitted))
 ```
 
 Bare named tuples in these season-aware methods are scoped to the selected
@@ -296,13 +296,13 @@ when using a fit; they are deliberately absent from `fitted`.
 ## Calibration, outputs, and failure handling
 
 ```julia
-estimate(Model, seasons; config=(), target=[:doy, :match], verbose=false)
-simulate(Model, one_season; config=(), index=:date, stop=:stop, verbose=false)
+estimate(Model, seasons; config = (), target = [:doy, :match], verbose = false)
+simulate(Model, one_season; config = (), index = :date, stop = :stop, verbose = false)
 calibrate(Model, seasons, observations;
-    parameters, config=(), penalty=nothing, optim=(MaxSteps=100,))
-evaluate(observations, predicted; index=:year, target=:doy, metric=:rmse)
-figure = visualize(predicted, :year, :doy; kind=:scatterline)
-visualize!(figure, observations, :year, :doy; kind=:scatter)
+    parameters, config = (), penalty = nothing, optim = (MaxSteps = 100,))
+evaluate(observations, predicted; index = :year, target = :doy, metric = :rmse)
+figure = visualize(predicted, :year, :doy; kind = :scatterline)
+visualize!(figure, observations, :year, :doy; kind = :scatter)
 ```
 
 The [visualization guide](visualization.md) gives executable accumulation,
@@ -317,7 +317,7 @@ Cropbox calls for a different sampling or objective design. Optimizer options
 are passed to Cropbox through `optim`; model parameter bounds are explicit.
 
 The calibration loss is summed squared error in days, replacing each
-non-reached prediction with `penalty^2`. By default, `penalty=nothing` selects
+non-reached prediction with `penalty^2`. By default, `penalty = nothing` selects
 the longest fitted season's elapsed duration plus one day. This also works for
 full-year windows containing a leap day. An explicit penalty must be finite,
 positive, and **strictly greater** than every fitted season's elapsed duration;
@@ -333,7 +333,7 @@ Three states must stay separate:
 
 1. **Malformed forcing**: missing values, duplicates, off-grid timestamps, or
    invalid temperatures raise an input error.
-2. **Unreached model event**: `match=false`, `doy=event_day=NaN` day. This may also reflect
+2. **Unreached model event**: `match = false`, `doy = event_day = NaN` day. This may also reflect
    an invalid parameter combination or an uncovered model start; the result
    is not proof that a biological event did not occur.
 3. **Unavailable observation**: not supported by this calibration adapter;

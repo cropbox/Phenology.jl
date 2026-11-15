@@ -55,12 +55,12 @@ function _resample_fill!(temperature, filled, method, source_ms, maxgap_ms)
 end
 
 """
-    resample(weather, support; update=support, source_step=nothing,
-             interpolate=:none, maxgap=nothing, upsample=:hold) -> DataFrame
+    resample(weather, support; update = support, source_step = nothing,
+             interpolate = :none, maxgap = nothing, upsample = :hold) -> DataFrame
 
 Compute left-labelled block means over `support`, emitted every `update`.
 Intervals accept Dates periods or Unitful quantities. For example,
-`resample(hourly, 6u"hr"; update=1u"hr")` holds six-hour means on an hourly grid.
+`resample(hourly, 6u"hr"; update = 1u"hr")` holds six-hour means on an hourly grid.
 
 Missing values are never skipped in a mean. `interpolate` reconstructs source
 gaps before aggregation: `:none`, `:linear`, `:nearest`, `:previous`, or
@@ -96,11 +96,11 @@ and reconstruction policies with a fit; they do not imply parameter portability.
 function resample(
     weather,
     support;
-    update=support,
-    source_step=nothing,
-    interpolate=:none,
-    maxgap=nothing,
-    upsample=:hold,
+    update = support,
+    source_step = nothing,
+    interpolate = :none,
+    maxgap = nothing,
+    upsample = :hold,
 )
     interpolate in (:none, :linear, :nearest, :previous, :next) ||
         throw(ArgumentError(
@@ -131,8 +131,8 @@ function resample(
         "temperature timestamps must be unique",
     ))
     source_ms = isnothing(source_step) ?
-        minimum(differences) :
-        _milliseconds(source_step, "source_step")
+                minimum(differences) :
+                _milliseconds(source_step, "source_step")
     all(difference -> iszero(rem(difference, source_ms)), differences) ||
         throw(ArgumentError(
             "temperature timestamp intervals must be integer multiples of source_step",
@@ -146,7 +146,7 @@ function resample(
     support_ms = _milliseconds(support, "support")
     update_ms = _milliseconds(update, "update")
     maxgap_ms = isnothing(maxgap) ? nothing :
-        _milliseconds(maxgap, "maxgap")
+                _milliseconds(maxgap, "maxgap")
     support_ms >= source_ms || throw(ArgumentError(
         "support cannot be shorter than the source interval",
     ))
@@ -157,15 +157,15 @@ function resample(
         "update must divide support",
     ))
     commensurate = update_ms >= source_ms ?
-        iszero(rem(update_ms, source_ms)) :
-        iszero(rem(source_ms, update_ms))
+                   iszero(rem(update_ms, source_ms)) :
+                   iszero(rem(source_ms, update_ms))
     commensurate || throw(ArgumentError(
         "update and the source interval must be integer multiples of one another",
     ))
 
     regular_time = collect(first(timestamps):Millisecond(source_ms):last(timestamps))
-    source_temperature = Vector{Union{Missing,Float64}}(missing, length(regular_time))
-    source_reason = Vector{Union{Missing,Symbol}}(fill(:absent, length(regular_time)))
+    source_temperature = Vector{Union{Missing, Float64}}(missing, length(regular_time))
+    source_reason = Vector{Union{Missing, Symbol}}(fill(:absent, length(regular_time)))
     source_operation = fill(:observed, length(regular_time))
     filled = falses(length(regular_time))
     for (row, timestamp) in enumerate(timestamps)
@@ -186,7 +186,7 @@ function resample(
         "temperature data must contain complete support blocks from its first timestamp",
     ))
     blocks = map(1:rows_per_block:length(regular_time)) do first_index
-        indices = first_index:first_index + rows_per_block - 1
+        indices = first_index:(first_index + rows_per_block - 1)
         value = sum(@view source_temperature[indices]) / rows_per_block
         reason = _resample_reason(@view source_reason[indices])
         operation = ismissing(value) ? :missing :
@@ -225,7 +225,7 @@ function resample(
     dates = style == :date && !split ? Date.(output_time) : output_time
     output = _weather_table(
         dates, first.(values), getindex.(values, 2);
-        split, resample_status=getindex.(values, 3),
+        split, resample_status = getindex.(values, 3),
     )
 
     metadata = setdiff(propertynames(table), (

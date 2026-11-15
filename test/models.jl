@@ -1,20 +1,20 @@
 @testset "forcing models keep their equations local" begin
-    s = configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 10))
+    s = configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 10))
     met = weather(Date(2020, 1, 1), Date(2020, 1, 10))
     fixtures = (
-        GD => (Ds=0, Tb=5, Rd=10),
-        GDD => (Ds=0, Tb=5, To=8, Rg=6),
-        SF => (Ds=0, Tb=10, St=0, Rd=1),
-        BF => (Ds=0, To=10, Tx=20, Rg=2),
-        DTS => (Ds=0, Ts=10, Ea=0, Rd=2),
-        TP => (Ds=0, Tb=5, Dn=2, Rd=10),
-        MPTS => (Ds=0, Tb=5, Dn=2, Rd=10),
+        GD => (Ds = 0, Tb = 5, Rd = 10),
+        GDD => (Ds = 0, Tb = 5, To = 8, Rg = 6),
+        SF => (Ds = 0, Tb = 10, St = 0, Rd = 1),
+        BF => (Ds = 0, To = 10, Tx = 20, Rg = 2),
+        DTS => (Ds = 0, Ts = 10, Ea = 0, Rd = 2),
+        TP => (Ds = 0, Tb = 5, Dn = 2, Rd = 10),
+        MPTS => (Ds = 0, Tb = 5, Dn = 2, Rd = 10),
     )
     for (model, parameters) in fixtures
         est = estimate(
             model, s;
-            config=(input(met), parameters),
-            target=[:date, :doy, :match],
+            config = (input(met), parameters),
+            target = [:date, :doy, :match],
         )
         @test only(est.date) == Date(2020, 1, 3)
         @test only(est.match)
@@ -22,76 +22,76 @@
 
     trajectory = simulate(
         GD;
-        config=(s, input(met), GD => (Ds=0, Tb=5, Rd=10)),
-        target=[:T, :forcing_rate, :forcing, :match],
-        index=:date,
-        stop=:stop,
-        verbose=false,
+        config = (s, input(met), GD => (Ds = 0, Tb = 5, Rd = 10)),
+        target = [:T, :forcing_rate, :forcing, :match],
+        index = :date,
+        stop = :stop,
+        verbose = false,
     )
     @test :forcing_rate in propertynames(trajectory)
     @test maximum(trajectory.forcing_rate) == 5u"K"
 
     # Jointly invalid cardinal temperatures cannot produce an event.
     for parameters in (
-        BF => (Ds=0, To=20, Tx=20, Rg=2),
-        GDD => (Ds=0, Tb=8, To=8, Rg=6),
-        MPTS => (Ds=0, Tb=5, Dn=-1, Rd=10),
+        BF => (Ds = 0, To = 20, Tx = 20, Rg = 2),
+        GDD => (Ds = 0, Tb = 8, To = 8, Rg = 6),
+        MPTS => (Ds = 0, Tb = 5, Dn = -1, Rd = 10),
     )
         @test !only(estimate(first(parameters), s;
-                             config=(input(met), parameters)).match)
+            config = (input(met), parameters)).match)
     end
 end
 
 @testset "thermal period daily window contract" begin
     dates = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 6))
-    met = DataFrame(date=dates, temperature=[50.0, 10.0, 10.0, 0.0, 0.0, 0.0])
-    season = configure(TP, 2020; start=(1, 1), stop=(1, 6))
+    met = DataFrame(date = dates, temperature = [50.0, 10.0, 10.0, 0.0, 0.0, 0.0])
+    season = configure(TP, 2020; start = (1, 1), stop = (1, 6))
     trajectory = simulate(TP, season;
-        config=(weather=reverse(met), Ds=1, Tb=5, Dn=2, Rd=1e6),
-        target=[:forcing, :window_ready])
+        config = (weather = reverse(met), Ds = 1, Tb = 5, Dn = 2, Rd = 1e6),
+        target = [:forcing, :window_ready])
 
     # The first full window begins at the model start, not the season start.
     @test Cropbox.deunitfy.(trajectory.forcing, u"K*d") == [0, 0, 0, 10, 5, 0]
     @test trajectory.window_ready == [false, false, false, true, true, true]
     @test !only(estimate(TP, season;
-        config=(weather=met, Ds=-1, Tb=5, Dn=2, Rd=1)).match)
+        config = (weather = met, Ds = -1, Tb = 5, Dn = 2, Rd = 1)).match)
 
     # A matching forcing grid is not enough: TP's published window is daily.
     for (interval, step) in ((Hour(6), 6u"hr"), (Day(2), 2u"d"))
         times = collect(DateTime(2020, 1, 1):interval:DateTime(2020, 1, 5))
-        input = DataFrame(date=times, temperature=fill(10.0, length(times)))
-        season = configure(TP, 2020; start=(1, 1), stop=(1, 5), step)
+        input = DataFrame(date = times, temperature = fill(10.0, length(times)))
+        season = configure(TP, 2020; start = (1, 1), stop = (1, 5), step)
         @test_throws r"ThermalPeriod requires daily forcing" estimate(TP, season;
-            config=(weather=input, Dn=1, Rd=5))
+            config = (weather = input, Dn = 1, Rd = 5))
     end
 end
 
 @testset "forcing response formula signatures" begin
     dates = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 5))
-    met = DataFrame(date=dates, temperature=[0.0, 10.0, 20.0, 40.0, 0.0])
-    s = configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 5))
+    met = DataFrame(date = dates, temperature = [0.0, 10.0, 20.0, 40.0, 0.0])
+    s = configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 5))
 
-    function forcingvalues(model, parameters; target=:forcing_rate)
+    function forcingvalues(model, parameters; target = :forcing_rate)
         trajectory = simulate(
             model;
-            config=(s, input(met), parameters),
+            config = (s, input(met), parameters),
             target,
-            index=:date,
-            stop=:stop,
-            verbose=false,
+            index = :date,
+            stop = :stop,
+            verbose = false,
         )
         Dict(row.date => row[target] for row in eachrow(trajectory))
     end
 
-    gd = forcingvalues(GD, GD => (Ds=0, Tb=5, Rd=1e6))
+    gd = forcingvalues(GD, GD => (Ds = 0, Tb = 5, Rd = 1e6))
     @test Cropbox.deunitfy.(getindex.(Ref(gd), dates[1:4]), u"K") ==
         [0.0, 5.0, 15.0, 35.0]
 
-    gdd = forcingvalues(GDD, GDD => (Ds=0, Tb=5, To=12, Rg=1e6))
+    gdd = forcingvalues(GDD, GDD => (Ds = 0, Tb = 5, To = 12, Rg = 1e6))
     @test Cropbox.deunitfy.(getindex.(Ref(gdd), dates[1:4]), u"K") ==
         [0.0, 5.0, 7.0, 7.0]
 
-    sf = forcingvalues(SF, SF => (Ds=0, Tb=10, St=-0.2, Rd=1e6))
+    sf = forcingvalues(SF, SF => (Ds = 0, Tb = 10, St = -0.2, Rd = 1e6))
     sf_values = Cropbox.deunitfy.(getindex.(Ref(sf), dates[1:3]), u"d^-1")
     @test sf_values ≈ [
         1 / (1 + exp(2)),
@@ -99,11 +99,11 @@ end
         1 / (1 + exp(-2)),
     ]
 
-    bf = forcingvalues(BF, BF => (Ds=0, To=20, Tx=40, Rg=1e6))
+    bf = forcingvalues(BF, BF => (Ds = 0, To = 20, Tx = 40, Rg = 1e6))
     bf_values = Cropbox.deunitfy.(getindex.(Ref(bf), dates[1:4]), u"d^-1")
     @test bf_values ≈ [0.0, 0.75, 1.0, 0.0]
 
-    dts = forcingvalues(DTS, DTS => (Ds=0, Ts=10, Ea=50, Rd=1e6))
+    dts = forcingvalues(DTS, DTS => (Ds = 0, Ts = 10, Ea = 50, Rd = 1e6))
     dts_values = Cropbox.deunitfy.(getindex.(Ref(dts), dates[2:3]), u"d^-1")
     absolute_standard = 283.15u"K"
     absolute_warm = 293.15u"K"
@@ -118,37 +118,37 @@ end
     # equivalent direct product overflows to NaN.
     extreme = simulate(
         DTS;
-        config=(
-            configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 2)),
+        config = (
+            configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 2)),
             input(DataFrame(
-                date=[Date(2020, 1, 1), Date(2020, 1, 2)],
-                temperature=[1e308, 1e308],
+                date = [Date(2020, 1, 1), Date(2020, 1, 2)],
+                temperature = [1e308, 1e308],
             )),
-            DTS => (Ds=0, Ts=10, Ea=200, Rd=1e300),
+            DTS => (Ds = 0, Ts = 10, Ea = 200, Rd = 1e300),
         ),
-        target=:forcing_rate,
-        index=:date,
-        stop=:stop,
-        verbose=false,
+        target = :forcing_rate,
+        index = :date,
+        stop = :stop,
+        verbose = false,
     )
     @test all(isfinite, extreme.forcing_rate)
 
     pulse_dates = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 5))
     pulse = DataFrame(
-        date=pulse_dates,
-        temperature=[10.0, 0.0, 0.0, 0.0, 0.0],
+        date = pulse_dates,
+        temperature = [10.0, 0.0, 0.0, 0.0, 0.0],
     )
     window = simulate(
         TP;
-        config=(
+        config = (
             s,
             input(pulse),
-            TP => (Ds=0, Tb=5, Dn=2, Rd=1e6),
+            TP => (Ds = 0, Tb = 5, Dn = 2, Rd = 1e6),
         ),
-        target=:forcing,
-        index=:date,
-        stop=:stop,
-        verbose=false,
+        target = :forcing,
+        index = :date,
+        stop = :stop,
+        verbose = false,
     )
     window_sum = Dict(row.date => row.forcing for row in eachrow(window))
     @test Cropbox.deunitfy(window_sum[Date(2020, 1, 3)], u"K*d") == 5
@@ -156,19 +156,19 @@ end
 
     reversed_window = simulate(
         TP, s;
-        config=(weather=reverse(pulse), Ds=0, Tb=5, Dn=2, Rd=1e6),
-        target=:forcing,
+        config = (weather = reverse(pulse), Ds = 0, Tb = 5, Dn = 2, Rd = 1e6),
+        target = :forcing,
     )
     @test reversed_window.forcing == window.forcing
 
-    warm = configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 10))
+    warm = configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 10))
     met_warm = weather(Date(2020, 1, 1), Date(2020, 1, 10))
     for parameters in (
-        MPTS => (Ds=0, Tb=5, Dn=3, Rd=5),
-        MPTS => (Ds=0, Tb=5, Dn=1, Rd=15),
+        MPTS => (Ds = 0, Tb = 5, Dn = 3, Rd = 5),
+        MPTS => (Ds = 0, Tb = 5, Dn = 1, Rd = 15),
     )
-        est = estimate(MPTS, warm; config=(input(met_warm), parameters),
-                       target=[:date, :match])
+        est = estimate(MPTS, warm; config = (input(met_warm), parameters),
+            target = [:date, :match])
         @test only(est.date) == Date(2020, 1, 4)
     end
 end
@@ -180,27 +180,27 @@ end
         date < Date(2021, 1, 1) && return 5.0
         10.0
     end
-    met = DataFrame(; date=dates, temperature)
-    s = configure(PhenologyModel, 2021; start=(10, 1), stop=(1, 10))
+    met = DataFrame(; date = dates, temperature)
+    s = configure(PhenologyModel, 2021; start = (10, 1), stop = (1, 10))
 
     fixtures = (
-        (CF, CF => (Tc=5, Rc=-10, Rd=10), Date(2021, 1, 5)),
+        (CF, CF => (Tc = 5, Rc = -10, Rd = 10), Date(2021, 1, 5)),
         (
             TwoStageChillingForcing,
-            TwoStageChillingForcing => (Tc=5, Rc=-10, Rf=10),
+            TwoStageChillingForcing => (Tc = 5, Rc = -10, Rf = 10),
             Date(2021, 1, 3),
         ),
-        (SM, SM => (To=5, Tnd=5, Txd=5, Tb=5, St=0, Rc=2, Rf=1), Date(2020, 10, 7)),
+        (SM, SM => (To = 5, Tnd = 5, Txd = 5, Tb = 5, St = 0, Rc = 2, Rf = 1), Date(2020, 10, 7)),
         (
             PM,
-            PM => (To=5, Tnd=5, Txd=5, Tb=5, St=0, Rc=2, Rf=1, Km=0.5),
+            PM => (To = 5, Tnd = 5, Txd = 5, Tb = 5, St = 0, Rc = 2, Rf = 1, Km = 0.5),
             Date(2020, 10, 5),
         ),
-        (AM, AM => (Tb=5, Tc=5, Fa=0, Fb=10, Fr=0), Date(2021, 1, 3)),
+        (AM, AM => (Tb = 5, Tc = 5, Fa = 0, Fb = 10, Fr = 0), Date(2021, 1, 3)),
     )
     for (model, parameters, expected) in fixtures
-        est = estimate(model, s; config=(input(met), parameters),
-                       target=[:date, :match])
+        est = estimate(model, s; config = (input(met), parameters),
+            target = [:date, :match])
         @test only(est.date) == expected
         @test only(est.match)
     end
@@ -208,50 +208,50 @@ end
     # A Symbol-keyed section still works; an unknown parameter still errors.
     symbol_keyed = estimate(
         SM, s;
-        config=(input(met), :BetaSequential => (
-            To=5, Tnd=5, Txd=5, Tb=5, St=0, Rc=2, Rf=1,
+        config = (input(met), :BetaSequential => (
+            To = 5, Tnd = 5, Txd = 5, Tb = 5, St = 0, Rc = 2, Rf = 1,
         )),
-        target=[:date, :match],
+        target = [:date, :match],
     )
     @test only(symbol_keyed.date) == Date(2020, 10, 7)
     # A Symbol-keyed section silently accepts a name that does not exist, which
     # is why bare parameters are scoped to the model type instead.
     @test !only(estimate(
         SM, s;
-        config=(input(met), :BetaSequential => (unknown_parameter=1,)),
+        config = (input(met), :BetaSequential => (unknown_parameter = 1,)),
     ).match)
     @test_throws ErrorException estimate(
-        SM, s; config=(input(met), (unknown_parameter=1,)),
+        SM, s; config = (input(met), (unknown_parameter = 1,)),
     )
 
     for parameters in (
-        SM => (To=5, Tnd=0, Txd=5, Tb=5, St=0, Rc=2, Rf=1),
-        PM => (To=5, Tnd=5, Txd=5, Tb=5, St=0, Rc=2, Rf=1, Km=2),
-        SM => (To=1e308, Tnd=1, Txd=1),
-        CF => (Tc=NaN, Rc=-10, Rd=10),
-        AM => (Tb=5, Tc=5, Fa=0, Fb=NaN, Fr=0),
+        SM => (To = 5, Tnd = 0, Txd = 5, Tb = 5, St = 0, Rc = 2, Rf = 1),
+        PM => (To = 5, Tnd = 5, Txd = 5, Tb = 5, St = 0, Rc = 2, Rf = 1, Km = 2),
+        SM => (To = 1e308, Tnd = 1, Txd = 1),
+        CF => (Tc = NaN, Rc = -10, Rd = 10),
+        AM => (Tb = 5, Tc = 5, Fa = 0, Fb = NaN, Fr = 0),
     )
         @test !only(estimate(first(parameters), s;
-                             config=(input(met), parameters)).match)
+            config = (input(met), parameters)).match)
     end
 
     stable_am = simulate(
         AM;
-        config=(s, input(met), AM => (Tb=100, Tc=5, Fa=1e300, Fb=0, Fr=1e308)),
-        target=:forcing_requirement,
-        index=:date,
-        stop=:stop,
-        verbose=false,
+        config = (s, input(met), AM => (Tb = 100, Tc = 5, Fa = 1e300, Fb = 0, Fr = 1e308)),
+        target = :forcing_requirement,
+        index = :date,
+        stop = :stop,
+        verbose = false,
     )
     @test all(isfinite, stable_am.forcing_requirement)
 
     cf_states = simulate(
         CF;
-        config=(s, input(met), CF => (Tc=5, Rc=-10, Rd=10)),
-        target=[:dormancy_released, :budbreak, :match],
-        index=:date,
-        stop=:stop,
-        verbose=false,
+        config = (s, input(met), CF => (Tc = 5, Rc = -10, Rd = 10)),
+        target = [:dormancy_released, :budbreak, :match],
+        index = :date,
+        stop = :stop,
+        verbose = false,
     )
     @test cf_states.date[findfirst(cf_states.dormancy_released)] == Date(2020, 10, 3)
     @test cf_states.date[findfirst(cf_states.budbreak)] == Date(2021, 1, 3)
@@ -259,11 +259,11 @@ end
 
     two_stage_states = simulate(
         TwoStageChillingForcing;
-        config=(s, input(met), TwoStageChillingForcing => (Tc=5, Rc=-10, Rf=10)),
-        target=[:dormancy_released, :match],
-        index=:date,
-        stop=:stop,
-        verbose=false,
+        config = (s, input(met), TwoStageChillingForcing => (Tc = 5, Rc = -10, Rf = 10)),
+        target = [:dormancy_released, :match],
+        index = :date,
+        stop = :stop,
+        verbose = false,
     )
     @test two_stage_states.date[findfirst(two_stage_states.dormancy_released)] ==
         Date(2020, 10, 3)
@@ -271,13 +271,13 @@ end
 
     sm_states = simulate(
         SM;
-        config=(s, input(met), SM => (
-            To=5, Tnd=5, Txd=5, Tb=5, St=-0.2, Rc=1e6, Rf=1e6,
+        config = (s, input(met), SM => (
+            To = 5, Tnd = 5, Txd = 5, Tb = 5, St = -0.2, Rc = 1e6, Rf = 1e6,
         )),
-        target=[:chilling_rate, :forcing_rate],
-        index=:date,
-        stop=:stop,
-        verbose=false,
+        target = [:chilling_rate, :forcing_rate],
+        index = :date,
+        stop = :stop,
+        verbose = false,
     )
     signature_dates = [Date(2020, 10, 1), Date(2020, 10, 3), Date(2021, 1, 1)]
     sm_lookup = Dict(row.date => row for row in eachrow(sm_states))
@@ -291,17 +291,17 @@ end
     # A uniformly mild season: every day chills, so the weighting and the
     # decaying requirement can be read off the first rows.
     partial = (s, input(weather(
-        Date(2020, 10, 1), Date(2021, 1, 10); temperature=5.0,
+        Date(2020, 10, 1), Date(2021, 1, 10); temperature = 5.0,
     )))
     pm_states = simulate(
         PM;
-        config=(partial..., PM => (
-            To=5, Tnd=5, Txd=5, Tb=0, St=-0.2, Rc=4, Rf=1e6, Km=0.25,
+        config = (partial..., PM => (
+            To = 5, Tnd = 5, Txd = 5, Tb = 0, St = -0.2, Rc = 4, Rf = 1e6, Km = 0.25,
         )),
-        target=[:forcing_rate, :chilling_progress, :forcing_weight, :effective_forcing_rate],
-        index=:date,
-        stop=:stop,
-        verbose=false,
+        target = [:forcing_rate, :chilling_progress, :forcing_weight, :effective_forcing_rate],
+        index = :date,
+        stop = :stop,
+        verbose = false,
     )
     expected_forcing = 1 / (1 + exp(-1))
     @test Cropbox.deunitfy(first(pm_states.forcing_rate), u"d^-1") ≈ expected_forcing
@@ -312,11 +312,11 @@ end
 
     am_states = simulate(
         AM;
-        config=(partial..., AM => (Tb=100, Tc=5, Fa=0, Fb=100, Fr=-0.1)),
-        target=[:forcing_requirement],
-        index=:date,
-        stop=:stop,
-        verbose=false,
+        config = (partial..., AM => (Tb = 100, Tc = 5, Fa = 0, Fb = 100, Fr = -0.1)),
+        target = [:forcing_requirement],
+        index = :date,
+        stop = :stop,
+        verbose = false,
     )
     requirements = Cropbox.deunitfy.(am_states.forcing_requirement, u"K*d")
     @test requirements[2] ≈ 100exp(-0.1)
@@ -325,20 +325,20 @@ end
 
 @testset "canonical Chuine and triangular responses" begin
     dates = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 5))
-    met = DataFrame(date=dates, temperature=[-10.0, 0.0, 2.0, 8.0, 20.0])
-    s = configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 5))
+    met = DataFrame(date = dates, temperature = [-10.0, 0.0, 2.0, 8.0, 20.0])
+    s = configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 5))
 
     responses(model, parameters, target) = Dict(
         row.date => row[target]
         for row in eachrow(simulate(
-            model;
-            config=(s, input(met), parameters),
-            target, index=:date, stop=:stop, verbose=false,
-        ))
+        model;
+        config = (s, input(met), parameters),
+        target, index = :date, stop = :stop, verbose = false,
+    ))
     )
 
     # Two-parameter logistic: 1 / (1 + exp(b(T - c)))
-    uf = responses(UF, UF => (Ds=0, b=-0.2, c=10, Fr=1e6), :forcing_rate)
+    uf = responses(UF, UF => (Ds = 0, b = -0.2, c = 10, Fr = 1e6), :forcing_rate)
     @test Cropbox.deunitfy.(getindex.(Ref(uf), dates[[1, 3, 5]]), u"d^-1") ≈ [
         1 / (1 + exp(-0.2 * (-10 - 10))),
         1 / (1 + exp(-0.2 * (2 - 10))),
@@ -346,36 +346,36 @@ end
     ]
 
     # Three-parameter logistic: 1 / (1 + exp(a(T - c)^2 + b(T - c)))
-    uc = responses(UC, UC => (Ds=0, ac=0.1, bc=-1, cc=5, Cr=1e6), :chilling_rate)
+    uc = responses(UC, UC => (Ds = 0, ac = 0.1, bc = -1, cc = 5, Cr = 1e6), :chilling_rate)
     @test Cropbox.deunitfy.(getindex.(Ref(uc), dates[[2, 4]]), u"d^-1") ≈ [
         1 / (1 + exp(0.1 * (0 - 5)^2 - 1 * (0 - 5))),
         1 / (1 + exp(0.1 * (8 - 5)^2 - 1 * (8 - 5))),
     ]
 
     # Triangular response: 0 at and outside Tn/Tx, 1 at To, linear between.
-    sq = responses(SQ, SQ => (Ds=0, Tn=-5, To=2, Tx=8, Cr=1e6), :chilling_rate)
+    sq = responses(SQ, SQ => (Ds = 0, Tn = -5, To = 2, Tx = 8, Cr = 1e6), :chilling_rate)
     @test Cropbox.deunitfy.(getindex.(Ref(sq), dates), u"d^-1") ≈
         [0.0, 5 / 7, 1.0, 0.0, 0.0]
 
     # Parallel weight rises from Ci to 1 as chilling accumulates.
-    warm = DataFrame(date=dates, temperature=fill(2.0, 5))
+    warm = DataFrame(date = dates, temperature = fill(2.0, 5))
     pa = simulate(
         PA;
-        config=(s, input(warm), PA => (Ds=0, Tn=-5, To=2, Tx=8, Cr=4, Ci=0.25, Tb=0, Fr=1e6)),
-        target=[:forcing_weight, :effective_forcing_rate],
-        index=:date, stop=:stop, verbose=false,
+        config = (s, input(warm), PA => (Ds = 0, Tn = -5, To = 2, Tx = 8, Cr = 4, Ci = 0.25, Tb = 0, Fr = 1e6)),
+        target = [:forcing_weight, :effective_forcing_rate],
+        index = :date, stop = :stop, verbose = false,
     )
     @test pa.forcing_weight[1] ≈ 0.25 + 1 * 0.75 / 4
     @test pa.forcing_weight[4] ≈ 1.0
     @test Cropbox.deunitfy(pa.effective_forcing_rate[1], u"K") ≈ (0.25 + 0.75 / 4) * 2
 
     # Sequential gates forcing on the chilling requirement being met first.
-    cold = DataFrame(date=dates, temperature=[2.0, 2.0, 20.0, 20.0, 20.0])
+    cold = DataFrame(date = dates, temperature = [2.0, 2.0, 20.0, 20.0, 20.0])
     gated = simulate(
         SQ;
-        config=(s, input(cold), SQ => (Ds=0, Tn=-5, To=2, Tx=8, Cr=2, Tb=5, Fr=1e6)),
-        target=[:dormancy_released, :forcing],
-        index=:date, stop=:stop, verbose=false,
+        config = (s, input(cold), SQ => (Ds = 0, Tn = -5, To = 2, Tx = 8, Cr = 2, Tb = 5, Fr = 1e6)),
+        target = [:dormancy_released, :forcing],
+        index = :date, stop = :stop, verbose = false,
     )
     @test gated.date[findfirst(gated.dormancy_released)] == Date(2020, 1, 3)
     @test Cropbox.deunitfy(gated.forcing[3], u"K*d") == 0
@@ -388,30 +388,30 @@ function unified_golden(scenario)
     rows = split.(lines[2:end], ',')
     selected = filter(row -> row[1] == scenario, rows)
     DataFrame(
-        boundary=parse.(Int, getindex.(selected, 2)),
-        temperature=parse.(Float64, getindex.(selected, 3)),
-        chilling_rate=parse.(Float64, getindex.(selected, 4)),
-        forcing_rate=parse.(Float64, getindex.(selected, 5)),
-        chilling=parse.(Float64, getindex.(selected, 6)),
-        forcing=parse.(Float64, getindex.(selected, 7)),
-        chilling_at_cutoff=parse.(Float64, getindex.(selected, 8)),
-        forcing_requirement=parse.(Float64, getindex.(selected, 9)),
-        dormancy_released=getindex.(selected, 10) .== "true",
-        match=getindex.(selected, 11) .== "true",
-        release_interval=parse.(Int, getindex.(selected, 12)),
-        event_interval=parse.(Int, getindex.(selected, 13)),
-        w=parse.(Float64, getindex.(selected, 14)),
+        boundary = parse.(Int, getindex.(selected, 2)),
+        temperature = parse.(Float64, getindex.(selected, 3)),
+        chilling_rate = parse.(Float64, getindex.(selected, 4)),
+        forcing_rate = parse.(Float64, getindex.(selected, 5)),
+        chilling = parse.(Float64, getindex.(selected, 6)),
+        forcing = parse.(Float64, getindex.(selected, 7)),
+        chilling_at_cutoff = parse.(Float64, getindex.(selected, 8)),
+        forcing_requirement = parse.(Float64, getindex.(selected, 9)),
+        dormancy_released = getindex.(selected, 10) .== "true",
+        match = getindex.(selected, 11) .== "true",
+        release_interval = parse.(Int, getindex.(selected, 12)),
+        event_interval = parse.(Int, getindex.(selected, 13)),
+        w = parse.(Float64, getindex.(selected, 14)),
     )
 end
 
 @testset "Unified Model reference and phase contract" begin
     dates = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 30))
     temperature = [collect(2.0:10.0); fill(15.0, 21)]
-    met = DataFrame(date=dates, temperature=temperature)
-    s = configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 30))
+    met = DataFrame(date = dates, temperature = temperature)
+    s = configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 30))
     fixed = (
-        tc=10, ac=0.05, bc=0.2, cc=5,
-        bf=-0.25, cf=12, k=-0.08, Cr=3,
+        tc = 10, ac = 0.05, bc = 0.2, cc = 5,
+        bf = -0.25, cf = 12, k = -0.08, Cr = 3,
     )
 
     for scenario in ("event_after_cutoff", "event_before_cutoff")
@@ -419,9 +419,9 @@ end
         w = only(unique(reference.w))
         trajectory = simulate(
             UN, s;
-            config=(weather=met, fixed..., w=w),
-            index=:date,
-            target=[
+            config = (weather = met, fixed..., w = w),
+            index = :date,
+            target = [
                 :chilling_rate, :forcing_rate, :chilling,
                 :forcing, :chilling_at_cutoff,
                 :forcing_requirement, :dormancy_released, :match,
@@ -430,17 +430,17 @@ end
 
         @test trajectory.date == Date(2020, 1, 1) .+ Day.(reference.boundary)
         @test Cropbox.deunitfy.(trajectory.chilling_rate, u"d^-1") ≈
-            reference.chilling_rate atol=1e-14
+            reference.chilling_rate atol = 1e-14
         @test Cropbox.deunitfy.(trajectory.forcing_rate, u"d^-1") ≈
-            reference.forcing_rate atol=1e-14
+            reference.forcing_rate atol = 1e-14
         @test trajectory.chilling ≈
-            reference.chilling atol=1e-14
+            reference.chilling atol = 1e-14
         @test trajectory.forcing ≈
-            reference.forcing atol=1e-14
+            reference.forcing atol = 1e-14
         @test trajectory.chilling_at_cutoff ≈
-            reference.chilling_at_cutoff atol=1e-14
+            reference.chilling_at_cutoff atol = 1e-14
         @test trajectory.forcing_requirement ≈
-            reference.forcing_requirement atol=1e-14
+            reference.forcing_requirement atol = 1e-14
         @test trajectory.dormancy_released == reference.dormancy_released
         @test trajectory.match == reference.match
 
@@ -450,7 +450,7 @@ end
             Date(2020, 1, 1) + Day(release)
         @test trajectory.date[end] == Date(2020, 1, 1) + Day(event)
 
-        estimated = estimate(UN, s; config=(weather=met, fixed..., w=w))
+        estimated = estimate(UN, s; config = (weather = met, fixed..., w = w))
         @test only(estimated.match)
         @test Cropbox.deunitfy(only(estimated.doy), u"d") == 1 + event
     end
@@ -458,14 +458,14 @@ end
     # Exact equality reaches both requirements. The second daily interval
     # raises C from 0.5 to 1.0 and is also the first 0.5 forcing interval.
     equality = simulate(
-        UN, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 3));
-        config=(
-            weather=weather(Date(2020, 1, 1), Date(2020, 1, 3)),
-            tc=2, ac=0, bc=0, cc=0, bf=0, cf=0,
-            w=0.5exp(1), k=-1, Cr=1,
+        UN, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 3));
+        config = (
+            weather = weather(Date(2020, 1, 1), Date(2020, 1, 3)),
+            tc = 2, ac = 0, bc = 0, cc = 0, bf = 0, cf = 0,
+            w = 0.5exp(1), k = -1, Cr = 1,
         ),
-        index=:date,
-        target=[
+        index = :date,
+        target = [
             :chilling_at_cutoff, :forcing_requirement,
             :forcing, :dormancy_released, :match,
         ],
@@ -481,36 +481,36 @@ end
     # even though the latent dormancy-release state can later turn true.
     late_release = simulate(
         UN, s;
-        config=(weather=met, fixed..., w=0.5, Cr=3.445),
-        index=:date,
-        target=[:release_by_cutoff, :dormancy_released, :match],
+        config = (weather = met, fixed..., w = 0.5, Cr = 3.445),
+        index = :date,
+        target = [:release_by_cutoff, :dormancy_released, :match],
     )
     @test all(.!late_release.release_by_cutoff)
     @test any(late_release.dormancy_released)
     @test all(.!late_release.match)
 
     for parameters in (
-        (fixed..., w=0),
-        (fixed..., w=5, k=0),
-        (fixed..., w=5, Cr=0),
-        (fixed..., w=5, tc=0),
-        (fixed..., w=5, tc=31),
+        (fixed..., w = 0),
+        (fixed..., w = 5, k = 0),
+        (fixed..., w = 5, Cr = 0),
+        (fixed..., w = 5, tc = 0),
+        (fixed..., w = 5, tc = 31),
     )
-        @test !only(estimate(UN, s; config=(weather=met, parameters...)).match)
+        @test !only(estimate(UN, s; config = (weather = met, parameters...)).match)
     end
 
     # Smoke the package's terminal-row calibration adapter on the same public
     # synthetic season; the fitted config remains separate from its weather.
-    observed = DataFrame(year=[2020], doy=[15.0u"d"])
+    observed = DataFrame(year = [2020], doy = [15.0u"d"])
     fitted = calibrate(
         UN, s, observed;
-        config=(input(met), fixed),
-        parameters=(w=(4.7, 5.3),),
-        optim=(MaxSteps=20, TraceMode=:silent),
+        config = (input(met), fixed),
+        parameters = (w = (4.7, 5.3),),
+        optim = (MaxSteps = 20, TraceMode = :silent),
     )
     @test fitted isa Cropbox.Config
     @test !haskey(fitted, :TemperatureInput)
-    calibrated = estimate(UN, s; config=(input(met), fixed, fitted))
+    calibrated = estimate(UN, s; config = (input(met), fixed, fitted))
     @test only(calibrated.match)
     @test Cropbox.deunitfy(only(calibrated.doy), u"d") == 15
 end
@@ -521,13 +521,13 @@ function phenoflex_golden(scenario)
     rows = split.(lines[2:end], ',')
     selected = filter(row -> row[1] == scenario, rows)
     DataFrame(
-        step=parse.(Int, getindex.(selected, 2)),
-        elapsed_hour=parse.(Float64, getindex.(selected, 3)),
-        temperature=parse.(Float64, getindex.(selected, 4)),
-        precursor=parse.(Float64, getindex.(selected, 5)),
-        chilling=parse.(Float64, getindex.(selected, 6)),
-        forcing=parse.(Float64, getindex.(selected, 7)),
-        bloomindex=parse.(Int, getindex.(selected, 8)),
+        step = parse.(Int, getindex.(selected, 2)),
+        elapsed_hour = parse.(Float64, getindex.(selected, 3)),
+        temperature = parse.(Float64, getindex.(selected, 4)),
+        precursor = parse.(Float64, getindex.(selected, 5)),
+        chilling = parse.(Float64, getindex.(selected, 6)),
+        forcing = parse.(Float64, getindex.(selected, 7)),
+        bloomindex = parse.(Int, getindex.(selected, 8)),
     )
 end
 
@@ -535,67 +535,67 @@ end
     timestamps = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 5))
     temperature = [fill(5.0, 49); fill(20.0, length(timestamps) - 49)]
     met = DataFrame(
-        date=Date.(timestamps),
-        time=Time.(timestamps),
-        temperature=temperature,
+        date = Date.(timestamps),
+        time = Time.(timestamps),
+        temperature = temperature,
     )
-    s = configure(PF, 2020; start=(1, 1), stop=(1, 5))
+    s = configure(PF, 2020; start = (1, 1), stop = (1, 5))
     trajectory = simulate(
         PF, s;
-        config=(weather=met, yc=1, zc=2),
-        index=:time,
-        target=[:precursor, :chilling, :forcing, :match],
+        config = (weather = met, yc = 1, zc = 2),
+        index = :time,
+        target = [:precursor, :chilling, :forcing, :match],
     )
     reference = phenoflex_golden("hourly_transition")
     n = nrow(trajectory)
 
-    @test trajectory.precursor ≈ reference.precursor[1:n] atol=1e-12
-    @test trajectory.chilling ≈ reference.chilling[1:n] atol=1e-12
+    @test trajectory.precursor ≈ reference.precursor[1:n] atol = 1e-12
+    @test trajectory.chilling ≈ reference.chilling[1:n] atol = 1e-12
     @test Cropbox.deunitfy.(trajectory.forcing, u"hr") ≈
-        reference.forcing[1:n] atol=1e-12
+        reference.forcing[1:n] atol = 1e-12
     @test only(unique(reference.bloomindex)) == 55
     @test trajectory.time[end] == ZonedDateTime(2020, 1, 3, 6, tz"UTC")
     @test trajectory.match[end]
 
-    estimated = estimate(PF, s; config=(weather=met, yc=1, zc=2))
+    estimated = estimate(PF, s; config = (weather = met, yc = 1, zc = 2))
     @test only(estimated.match)
     @test Cropbox.deunitfy(only(estimated.doy), u"d") == 3
-    @test estimate(PF, s; config=(
-        weather=met, overlap_midpoint=1, forcing_requirement=2,
+    @test estimate(PF, s; config = (
+        weather = met, overlap_midpoint = 1, forcing_requirement = 2,
     )) == estimated
 
     # All three GDH pieces are evaluated at the original hourly resolution.
     response_times = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2))
     response_met = DataFrame(
-        date=Date.(response_times),
-        time=Time.(response_times),
-        temperature=[3.0, 4.0, 25.0, 36.0, fill(37.0, 21)...],
+        date = Date.(response_times),
+        time = Time.(response_times),
+        temperature = [3.0, 4.0, 25.0, 36.0, fill(37.0, 21)...],
     )
     response = simulate(
-        PF, configure(PF, 2020; start=(1, 1), stop=(1, 2));
-        config=(weather=response_met, zc=1e6),
-        index=:time,
-        target=:forcing_rate,
+        PF, configure(PF, 2020; start = (1, 1), stop = (1, 2));
+        config = (weather = response_met, zc = 1e6),
+        index = :time,
+        target = :forcing_rate,
     )
-    @test response.forcing_rate[1:5] ≈ [0, 0, 1, 0, 0] atol=1e-14
+    @test response.forcing_rate[1:5] ≈ [0, 0, 1, 0, 0] atol = 1e-14
 
     # The same system can be run at another resolution by an explicit choice;
     # this checks the declared step without claiming hourly equivalence.
     daily = simulate(
-        PF, configure(PF, 2020; start=(1, 1), stop=(1, 5), step=1u"d");
-        config=(weather=weather(Date(2020, 1, 1), Date(2020, 1, 5)), zc=1e6),
-        target=[:precursor, :chilling, :forcing],
+        PF, configure(PF, 2020; start = (1, 1), stop = (1, 5), step = 1u"d");
+        config = (weather = weather(Date(2020, 1, 1), Date(2020, 1, 5)), zc = 1e6),
+        target = [:precursor, :chilling, :forcing],
     )
     daily_reference = phenoflex_golden("daily_constant")
-    @test daily.precursor ≈ daily_reference.precursor atol=1e-12
-    @test daily.chilling ≈ daily_reference.chilling atol=1e-12
+    @test daily.precursor ≈ daily_reference.precursor atol = 1e-12
+    @test daily.chilling ≈ daily_reference.chilling atol = 1e-12
     @test Cropbox.deunitfy.(daily.forcing, u"hr") ≈
-        daily_reference.forcing atol=1e-12
+        daily_reference.forcing atol = 1e-12
 
     incomplete = met[[1:2; 4:nrow(met)], :]
     @test_throws ArgumentError simulate(
         PF, s;
-        config=(weather=incomplete,),
-        target=:match,
+        config = (weather = incomplete,),
+        target = :match,
     )
 end

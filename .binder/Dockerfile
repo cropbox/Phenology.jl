@@ -5,4 +5,4 @@ ENV JULIA_NUM_PRECOMPILE_TASKS=2 JULIA_NUM_THREADS="1,0" JULIA_CPU_TARGET=generi
 WORKDIR ${HOME}
 COPY --chown=${NB_UID}:${NB_GID} . ${HOME}
 RUN julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate(); Pkg.precompile()' && \
-    JULIA_PROJECT="" julia --startup-file=no -e 'using IJulia; installkernel("Phenology", "--project=$(pwd())"; specname="phenology")'
+    JULIA_PROJECT="" julia --startup-file=no -e 'using IJulia; installkernel("Phenology", "--project=$(pwd())"; specname = "phenology")'

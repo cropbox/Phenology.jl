@@ -2,17 +2,17 @@ using Documenter
 using Phenology
 
 makedocs(
-    sitename="Phenology.jl",
-    modules=[Phenology],
-    doctest=true,
-    checkdocs=:exports,
-    remotes=nothing,
-    format=Documenter.HTML(
-        prettyurls=get(ENV, "CI", "false") == "true",
-        edit_link="main",
-        repolink="https://github.com/tomyun/Phenology.jl",
+    sitename = "Phenology.jl",
+    modules = [Phenology],
+    doctest = true,
+    checkdocs = :exports,
+    remotes = nothing,
+    format = Documenter.HTML(
+        prettyurls = get(ENV, "CI", "false") == "true",
+        edit_link = "main",
+        repolink = "https://github.com/tomyun/Phenology.jl",
     ),
-    pages=[
+    pages = [
         "Home" => "index.md",
         "Getting started" => "tutorial.md",
         "Interface guide" => "interfaces.md",

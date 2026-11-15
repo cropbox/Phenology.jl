@@ -25,7 +25,7 @@ Only the selector keywords differ; there is no second observation-retrieval verb
 using DataFrames, Phenology
 
 recorded = retrieve(JMAPhenology;
-    station=662, item=5, start=2016, stop=2020)
+    station = 662, item = 5, start = 2016, stop = 2020)
 observations = filter(row -> row.status == :present && row.source_status in (8, 9), recorded)
 ```
 
@@ -63,7 +63,7 @@ the provider; unavailable station rows are errors.
 
 | JMA remark | Meaning | Adapter treatment |
 |---|---|---|
-| 0 with value 0 | Missing, outside observation scope, or otherwise unavailable | `doy=missing`, `status=:missing`; **not** confirmed non-occurrence |
+| 0 with value 0 | Missing, outside observation scope, or otherwise unavailable | `doy = missing`, `status = :missing`; **not** confirmed non-occurrence |
 | 3 / 4 | Records excluded from JMA statistics, on grounds / nearby | Keep numeric day, mark `:excluded` |
 | 6 / 7 | Substitute species/item, on grounds / nearby | Keep numeric day, mark `:present` |
 | 8 / 9 | Standard species/item, on grounds / nearby | Keep numeric day, mark `:present` |
@@ -124,7 +124,7 @@ Dropping missing weather rows does not repair the model's required grid.
 
 Both weather adapters return numeric Celsius `temperature`, `date`, `status`,
 and `source_status`. KMA also returns a separate `time::Time` column. A
-`status=:present` row has a usable numeric value, not a certification of
+`status = :present` row has a usable numeric value, not a certification of
 measurement quality. A missing `source_status` means no gap reason was
 recorded; it does **not** mean the temperature is missing.
 
@@ -138,8 +138,8 @@ useful when the credential comes from a caller; omitting it reads
 using Dates, Phenology
 
 hourly = retrieve(KMAASOS;
-    station=108, start=DateTime(2020, 1, 1),
-    stop=DateTime(2020, 1, 31, 23), key=ENV["KMA_API_KEY"])
+    station = 108, start = DateTime(2020, 1, 1),
+    stop = DateTime(2020, 1, 31, 23), key = ENV["KMA_API_KEY"])
 daily = resample(hourly, Day(1))
 ```
 
@@ -150,14 +150,14 @@ replace the last call with:
 
 ```julia
 daily = resample(hourly, Day(1);
-    source_step=Hour(1), interpolate=:linear, maxgap=Hour(2))
+    source_step = Hour(1), interpolate = :linear, maxgap = Hour(2))
 ```
 
 This permits at most two consecutive missing hours and requires observed
 values on both sides. Longer gaps and unsupported edges remain missing.
 Inspect `status` for the resulting availability, `source_status` for the
 original gap reason, and `resample_status` for the transformation. A filled
-temperature can therefore have `status=:present` and a nonmissing
+temperature can therefore have `status = :present` and a nonmissing
 `source_status`; these columns answer different questions.
 
 The example covers a January window, not the default October–May season.
@@ -168,8 +168,8 @@ at 31 January 00:00 would leave an incomplete block. Neither retrieval nor
 resampling extends the data to a later model endpoint.
 
 KMA's naive timestamps are KST; configure the season with a matching timezone
-(for example `timezone=tz"Asia/Seoul"` after `using TimeZones`). NASA POWER's
-default `time_standard=:lst` is local solar time, not a civil timezone;
+(for example `timezone = tz"Asia/Seoul"` after `using TimeZones`). NASA POWER's
+default `time_standard = :lst` is local solar time, not a civil timezone;
 `:utc` is the other implemented option. Source metadata does not configure
 or realign the model clock. See the [interface guide](interfaces.md) for the
 full weather, support, and update contracts, and the [tutorial](tutorial.md)
@@ -177,7 +177,7 @@ for offline interpolation and upsampling examples.
 
 !!! note "Unavailable data and an unreached event are different"
     Retrieved weather or observations use Julia `missing` for unavailable
-    values. A model run with valid weather can instead return `match=false`
+    values. A model run with valid weather can instead return `match = false`
     and a `NaN` day of year. Do not convert either into a substituted event
     date. Review observation coverage before evaluation: Cropbox's table
     metric joins matching years and removes `missing` values, whereas an
@@ -185,7 +185,7 @@ for offline interpolation and upsampling examples.
 
 ### Credentials
 
-KMA accepts `key="..."`; an explicit key takes precedence over the environment.
+KMA accepts `key = "..."`; an explicit key takes precedence over the environment.
 Keys are not returned, cached, or exposed in adapter diagnostics. Do not put
 them into committed scripts or fitted configurations. NASA POWER and JMA
 need no key. The live snippets on this page are not run by Documenter; see

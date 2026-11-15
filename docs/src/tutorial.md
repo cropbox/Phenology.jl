@@ -327,7 +327,8 @@ responses. It fits two seasons and validates a third, including a leap year:
 ```@example winter
 using Cropbox, DataFrames, Dates, Phenology, Statistics, TimeZones
 
-seasons = configure.(FixedDelay, 2019:2021; start=(12, 29), stop=(1, 5))
+zone = tz"UTC"
+seasons = configure.(FixedDelay, 2019:2021; start=(12, 29), stop=(1, 5), timezone=zone)
 observations = DataFrame(year=2019:2021, date=Date.(2018:2020, 12, 30))
 fitted = calibrate(FixedDelay, seasons[1:2], observations;
     parameters=(De=(0, 6),), optim=(MaxSteps=50, TraceMode=:silent))
@@ -342,7 +343,6 @@ this normalization internally:
 
 ```@example winter
 heldout = subset(observations, :year => ByRow(==(2021)))
-zone = TimeZones.timezone(Cropbox.option(seasons[3], :Calendar, :init))
 scored = transform(heldout,
     [:date, :year] => ByRow((date, year) ->
         Cropbox.unitfy(ZonedDateTime(DateTime(date), zone) -
@@ -352,7 +352,7 @@ rmse = evaluate(scored, predicted; index=:year, target=:event_day)
 (reached=count(predicted.match), requested=nrow(predicted), rmse=rmse)
 ```
 
-Use the corresponding season's timezone for each validation cohort and check
+Use the same `zone` passed to `configure` for each validation cohort and check
 that every observation is inside its window before calling `evaluate`.
 Bare `Date` subtraction would count civil days, not elapsed time. For example,
 New York's midnight after the spring DST transition is one elapsed hour earlier

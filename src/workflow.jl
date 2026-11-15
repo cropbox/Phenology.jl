@@ -127,16 +127,17 @@ function estimate(models::Union{AbstractVector,Tuple}, seasons; config=(), kwarg
 end
 
 function _eventloss(penalty, seasons=())
-    p = Float64(Cropbox.deunitfy(penalty, u"d"))
-    isfinite(p) && p > 0 ||
-        throw(ArgumentError("nonreach penalty must be finite and positive"))
-    for season in seasons
+    longest = maximum(seasons; init = 0.0) do season
         duration = Cropbox.option(season, :Calendar, :last) -
             Cropbox.option(season, :Calendar, :init)
-        p > Float64(Cropbox.deunitfy(duration, u"d")) || throw(ArgumentError(
-            "nonreach penalty must exceed the elapsed duration of every calibration season",
-        ))
+        Float64(Cropbox.deunitfy(duration, u"d"))
     end
+    p = isnothing(penalty) ? longest + 1 : Float64(Cropbox.deunitfy(penalty, u"d"))
+    isfinite(p) && p > 0 ||
+        throw(ArgumentError("nonreach penalty must be finite and positive"))
+    p > longest || throw(ArgumentError(
+        "nonreach penalty must exceed the elapsed duration of every calibration season",
+    ))
     # Penalize non-reach without inventing an event date.
     (a, b) -> sum(
         zip(Cropbox.deunitfy(a, u"d"), Cropbox.deunitfy(b, u"d")),
@@ -259,7 +260,7 @@ end
 
 """
     calibrate(Model, seasons_or_years, observations; parameters, config=(),
-              penalty=366u"d", kwargs...) -> Cropbox.Config
+              penalty=nothing, kwargs...) -> Cropbox.Config
 
 Fit event-day parameters with Cropbox's optimizer. Observations need integer
 season `year` identifiers and exactly one of these columns:
@@ -286,9 +287,12 @@ scoped to `Model`. The result contains fitted values as actually applied,
 including whole-day rounding, but no weather or fixed parameters. Recompose
 them for validation with `config=(input, fixed, fitted)`.
 
-A non-reached season incurs `penalty` days of error. The adapter requires a
-finite, positive penalty greater than every fitted season's elapsed duration,
-so non-reach cannot cost less than an in-window event error.
+A non-reached season incurs `penalty` days of error. The default `nothing`
+uses the longest fitted season's elapsed duration plus one day, including
+leap days and DST. An explicit penalty must be finite, positive, and greater
+than every fitted season's elapsed duration, so non-reach cannot cost less
+than an in-window event error. Set one explicit penalty when comparing losses
+across training cohorts with different season lengths.
 
 Optimizer options pass through. The adapter owns `configs`, `index`,
 `target`, `metric`, `stop`, `snap`, `snatch`, `long`, and `pareto`;
@@ -302,7 +306,7 @@ function calibrate(
     observations;
     parameters,
     config=(),
-    penalty=366u"d",
+    penalty=nothing,
     kwargs...,
 )
     _reject_keywords(

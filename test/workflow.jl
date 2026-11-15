@@ -618,12 +618,25 @@ end
         step=1u"hr", timezone=tz"America/New_York")
     @test_throws r"must exceed the elapsed duration" Phenology._eventloss(71u"hr", [spring])
     @test Phenology._eventloss(72u"hr", [spring])([NaN]u"d", [69]u"d") == 9
+    @test Phenology._eventloss(nothing, [spring])([NaN]u"d", [69]u"d") ≈ (95 / 24)^2
+    autumn = configure(FixedDelay, 2020; start=(10, 31), stop=(11, 3),
+        step=1u"hr", timezone=tz"America/New_York")
+    @test Phenology._eventloss(nothing, [spring, autumn])([NaN]u"d", [69]u"d") ≈ (97 / 24)^2
     leap = configure(FixedDelay, 2020; start=(12, 31), stop=(12, 31))
     observations = DataFrame(year=[2020], date=[Date(2020, 1, 1)])
     @test_throws r"must exceed the elapsed duration" calibrate(FixedDelay, leap, observations;
-        parameters=(De=(0, 2),), optim=(MaxSteps=1, TraceMode=:silent))
+        parameters=(De=(0, 2),), penalty=366u"d", optim=(MaxSteps=1, TraceMode=:silent))
     @test_throws r"must exceed the elapsed duration" Phenology._eventloss(366u"d", [spring, leap])
     @test Phenology._eventloss(367u"d", [spring, leap])([NaN]u"d", [1]u"d") == 367^2
+    @test Phenology._eventloss(nothing, [spring, leap])([NaN]u"d", [1]u"d") == 367^2
+    for penalty in (0, -1, NaN, Inf)
+        @test_throws r"must be finite and positive" Phenology._eventloss(penalty, [leap])
+    end
+    fitted = calibrate(FixedDelay, leap, observations;
+        parameters=(De=(0, 2),), optim=(MaxSteps=50, TraceMode=:silent))
+    predicted = estimate(FixedDelay, leap; config=fitted, target=[:date, :match])
+    @test only(predicted.match)
+    @test only(predicted.date) == only(observations.date)
 end
 
 @testset "subdaily calibration uses the same Cropbox event coordinate" begin

@@ -299,7 +299,7 @@ when using a fit; they are deliberately absent from `fitted`.
 estimate(Model, seasons; config=(), target=[:doy, :match], verbose=false)
 simulate(Model, one_season; config=(), index=:date, stop=:stop, verbose=false)
 calibrate(Model, seasons, observations;
-    parameters, config=(), penalty=366u"d", optim=(MaxSteps=100,))
+    parameters, config=(), penalty=nothing, optim=(MaxSteps=100,))
 evaluate(observations, predicted; index=:year, target=:doy, metric=:rmse)
 figure = visualize(predicted, :year, :doy; kind=:scatterline)
 visualize!(figure, observations, :year, :doy; kind=:scatter)
@@ -317,12 +317,15 @@ Cropbox calls for a different sampling or objective design. Optimizer options
 are passed to Cropbox through `optim`; model parameter bounds are explicit.
 
 The calibration loss is summed squared error in days, replacing each
-non-reached prediction with `penalty^2`. Choose and record a finite positive
-penalty **strictly greater** than every fitted season's elapsed duration;
+non-reached prediction with `penalty^2`. By default, `penalty=nothing` selects
+the longest fitted season's elapsed duration plus one day. This also works for
+full-year windows containing a leap day. An explicit penalty must be finite,
+positive, and **strictly greater** than every fitted season's elapsed duration;
 the adapter checks this before optimization. Together with the observation
 window check, this makes non-reach more costly than any in-window event error.
-The default 366 days must be increased for a 366-day or longer window.
 Durations are physical elapsed time, including DST, not a count of civil dates.
+Choose and record one explicit penalty when comparing losses across cohorts
+with different season lengths; the automatic default depends on each cohort.
 Applied parameter values, including
 whole-day rounding declared by the model, are returned in the fit.
 

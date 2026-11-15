@@ -15,10 +15,10 @@ The fixed lower cardinal and unit maximum rate are the `BF` simplification in
 [Yun et al. (2017)](https://doi.org/10.1016/j.ecolmodel.2017.08.003).
 """
 @system BetaForcing(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds => 0 ~ preserve::int(parameter, round, u"d")
+    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
     start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
 
-    minimum_temperature: Tn => 0 ~ preserve(u"°C")
+    minimum_temperature: Tn => 0  ~ preserve(u"°C")
     optimum_temperature: To => 20 ~ preserve(parameter, u"°C")
     maximum_temperature: Tx => 35 ~ preserve(parameter, u"°C")
     forcing_requirement: Rg => 50 ~ preserve(parameter)
@@ -32,15 +32,15 @@ The fixed lower cardinal and unit maximum rate are the `BF` simplification in
         else
             0u"d^-1"
         end
-    end ~ track(min=0, u"d^-1")
-    forcing(forcing_rate) ~ accumulate(when=started)
+    end ~ track(min = 0, u"d^-1")
+    forcing(forcing_rate) ~ accumulate(when = started)
 
     parameters_valid(Ds, Tn, To, Tx, Rg) => begin
         all(isfinite, (Ds, Tn, To, Tx, Rg)) && Tn < To < Tx && Rg >= 0
     end ~ preserve::bool
 
-    match(started, parameters_valid, forcing, Rg) => begin
-        started && parameters_valid && forcing >= Rg
+    match(started, parameters_valid, F = forcing, Rg) => begin
+        started && parameters_valid && F >= Rg
     end ~ flag
 end
 

@@ -12,8 +12,11 @@ Native Phenology baseline, serving the null-model role used by
 Unlike their mean-DOY baseline, it is anchored to each season's start.
 """
 @system FixedDelay(PhenologyModel, Controller) <: PhenologyModel begin
-    elapsed => 1 ~ accumulate(u"d")
+    elapsed         => 1   ~ accumulate(u"d")
     event_delay: De => 100 ~ preserve::int(parameter, round, u"d")
-    parameters_valid(De) => isfinite(De) && De >= 0u"d" ~ preserve::bool
-    match(parameters_valid, elapsed, De) => parameters_valid && elapsed >= De ~ flag
+    parameters_valid(De) => begin
+        isfinite(De) && De >= 0u"d"
+    end ~ preserve::bool
+
+    match(parameters_valid, D = elapsed, De) => parameters_valid && D >= De ~ flag
 end

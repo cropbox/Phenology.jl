@@ -22,31 +22,33 @@ coefficient. The private notebook incorrectly used `Tc` for forcing, leaving
 `Tb` inert; this implementation uses the independent thresholds.
 """
 @system Alternating(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_date(year) => Date(year - 1, 10, 1) ~ preserve::date
-    forcing_start_date(year) => Date(year, 1, 1) ~ preserve::date
-    forcing_started(start_covered, date, forcing_start_date) => begin
-        start_covered && date >= forcing_start_date
+    start_date(year)         => Date(year - 1, 10, 1) ~ preserve::date
+    forcing_start_date(year) => Date(year, 1, 1)      ~ preserve::date
+    forcing_started(start_covered, d = date, d0 = forcing_start_date) => begin
+        start_covered && d >= d0
     end ~ flag
 
-    base_temperature: Tb => 4.5 ~ preserve(parameter, u"°C")
+    base_temperature: Tb     => 4.5 ~ preserve(parameter, u"°C")
     chilling_temperature: Tc => 4.5 ~ preserve(parameter, u"°C")
-    forcing_intercept: Fa => 0 ~ preserve(parameter, u"K*d")
-    forcing_scale: Fb => 500 ~ preserve(parameter, u"K*d")
-    chilling_effect: Fr => 0 ~ preserve(parameter, u"d^-1")
-    parameters_valid(Tb, Tc, Fa, Fb, Fr) => all(isfinite, (Tb, Tc, Fa, Fb, Fr)) ~ preserve::bool
+    forcing_intercept: Fa    => 0   ~ preserve(parameter, u"K*d")
+    forcing_scale: Fb        => 500 ~ preserve(parameter, u"K*d")
+    chilling_effect: Fr      => 0   ~ preserve(parameter, u"d^-1")
+    parameters_valid(Tb, Tc, Fa, Fb, Fr) => begin
+        all(isfinite, (Tb, Tc, Fa, Fb, Fr))
+    end ~ preserve::bool
 
-    chilling_rate(T, Tc) => (T <= Tc) ~ flag
+    chilling_rate(T, Tc)                    => (T <= Tc)                  ~ flag
     chilling_active(started, chilling_rate) => (started && chilling_rate) ~ flag
-    chilling => 1 ~ accumulate(when=chilling_active, u"d")
+    chilling                                => 1                          ~ accumulate(when = chilling_active, u"d")
 
-    forcing_requirement(chilling, Fa, Fb, Fr) => begin
-        iszero(Fb) ? Fa : Fa + Fb * exp(Fr * chilling)
+    forcing_requirement(C = chilling, Fa, Fb, Fr) => begin
+        iszero(Fb) ? Fa : Fa + Fb * exp(Fr * C)
     end ~ track(u"K*d")
 
     forcing_rate(T, Tb) => max(T - Tb, 0u"K") ~ track(u"K")
-    forcing(forcing_rate) ~ accumulate(when=forcing_started, u"K*d")
-    match(parameters_valid, forcing_started, forcing, forcing_requirement) => begin
-        parameters_valid && forcing_started && forcing >= forcing_requirement
+    forcing(forcing_rate)                     ~ accumulate(when = forcing_started, u"K*d")
+    match(parameters_valid, forcing_started, F = forcing, Rf = forcing_requirement) => begin
+        parameters_valid && forcing_started && F >= Rf
     end ~ flag
 end
 

@@ -45,6 +45,14 @@ Both names address the same parameter within that model. PF's `yc` is
 `overlap_midpoint`, because it controls a soft transition rather than a hard
 chilling requirement.
 
+Within each declaration group, align `=>` and `~`; use four-space indentation
+and keep a multi-line equation's `end ~ behavior` at the declaration level.
+Leave space around dependency bindings and tags (`dt = calendar.step`,
+`when = started`). Short dependency bindings such as `F = forcing`,
+`C = chilling`, and `Tk = absolute_temperature` keep the equation legible
+without adding public state aliases or changing output column names. Retain
+descriptive phase gates; do not shorten every identifier indiscriminately.
+
 Defaults, units, and executable constraints belong in the DSL declarations.
 Docstrings explain interpretation, provenance, deviations from references, and
 non-obvious update order. They do not repeat declarations as parameter tables

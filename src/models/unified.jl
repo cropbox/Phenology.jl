@@ -24,20 +24,20 @@ Event dates use the package's next-boundary and threshold-equality conventions,
 not `chillR`'s subvector-index offset.
 """
 @system Unified(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    chilling_cutoff: tc => 100 ~ preserve::int(parameter, round, u"d")
+    chilling_cutoff: tc           => 100                           ~ preserve::int(parameter, round, u"d")
     cutoff_date(season_start, tc) => _offsetdate(season_start, tc) ~ preserve::date
-    cutoff_valid(cutoff_date, last_time=calendar.last) => begin
-        cutoff_date <= Date(last_time)
+    cutoff_valid(d = cutoff_date, t1 = calendar.last) => begin
+        d <= Date(t1)
     end ~ preserve::bool
 
-    chilling_curvature: ac => 0.1 ~ preserve(parameter, u"K^-2")
-    chilling_slope: bc => -1 ~ preserve(parameter, u"K^-1")
-    chilling_location: cc => 5 ~ preserve(parameter, u"°C")
-    forcing_slope: bf => -0.2 ~ preserve(parameter, u"K^-1")
-    forcing_midpoint: cf => 10 ~ preserve(parameter, u"°C")
-    forcing_scale: w => 100 ~ preserve(parameter)
-    chilling_effect: k => -0.01 ~ preserve(parameter)
-    chilling_requirement: Cr => 50 ~ preserve(parameter)
+    chilling_curvature: ac   => 0.1   ~ preserve(parameter, u"K^-2")
+    chilling_slope: bc       => -1    ~ preserve(parameter, u"K^-1")
+    chilling_location: cc    => 5     ~ preserve(parameter, u"°C")
+    forcing_slope: bf        => -0.2  ~ preserve(parameter, u"K^-1")
+    forcing_midpoint: cf     => 10    ~ preserve(parameter, u"°C")
+    forcing_scale: w         => 100   ~ preserve(parameter)
+    chilling_effect: k       => -0.01 ~ preserve(parameter)
+    chilling_requirement: Cr => 50    ~ preserve(parameter)
     parameters_valid(tc, ac, bc, cc, bf, cf, w, k, Cr) => begin
         all(isfinite, (tc, ac, bc, cc, bf, cf, w, k, Cr)) && tc > 0u"d" && w > 0 && k < 0 && Cr > 0
     end ~ preserve::bool
@@ -47,46 +47,43 @@ not `chillR`'s subvector-index offset.
     end ~ track(u"d^-1")
     forcing_rate(T, bf, cf) => 1 / (1 + exp(bf * (T - cf))) / 1u"d" ~ track(u"d^-1")
 
-    chilling(chilling_rate) ~ accumulate
-    dormancy_released(chilling, Cr) => chilling >= Cr ~ flag(once)
+    chilling(chilling_rate)                        ~ accumulate
+    dormancy_released(C = chilling, Cr) => C >= Cr ~ flag(once)
 
     chilling_at_cutoff(
-        temperature_series,
-        season_start,
-        cutoff_date,
-        step=calendar.step,
+        series = temperature_series,
+        d0 = season_start,
+        dc = cutoff_date,
+        dt = calendar.step,
         ac,
         bc,
         cc,
     ) => begin
-        interval_days = Cropbox.deunitfy(step, u"d")
-        sum(eachrow(temperature_series); init=0.0) do row
-            season_start <= Date(row.timestamp) < cutoff_date || return 0.0
+        interval_days = Cropbox.deunitfy(dt, u"d")
+        sum(eachrow(series); init = 0.0) do row
+            d0 <= Date(row.timestamp) < dc || return 0.0
             T = row.temperature * u"°C"
             interval_days / (1 + exp(ac * (T - cc)^2 + bc * (T - cc)))
         end
     end ~ preserve
-    release_by_cutoff(chilling_at_cutoff, Cr) => chilling_at_cutoff >= Cr ~ preserve::bool
-    forcing_requirement(chilling_at_cutoff, w, k) => w * exp(k * chilling_at_cutoff) ~ preserve
+    release_by_cutoff(C = chilling_at_cutoff, Cr)     => C >= Cr        ~ preserve::bool
+    forcing_requirement(C = chilling_at_cutoff, w, k) => w * exp(k * C) ~ preserve
 
-    forcing_active(
-        chilling,
-        chilling_rate,
-        Cr,
-        step=calendar.step,
-    ) => chilling + chilling_rate * step >= Cr ~ flag
-    forcing(forcing_rate) ~ accumulate(when=forcing_active)
+    forcing_active(C = chilling, r = chilling_rate, Cr, dt = calendar.step) => begin
+        C + r * dt >= Cr
+    end ~ flag
+    forcing(forcing_rate) ~ accumulate(when = forcing_active)
 
     match(
         parameters_valid,
         cutoff_valid,
         release_by_cutoff,
         dormancy_released,
-        forcing,
-        forcing_requirement,
+        F = forcing,
+        Rf = forcing_requirement,
     ) => begin
         parameters_valid && cutoff_valid && release_by_cutoff &&
-            dormancy_released && forcing >= forcing_requirement
+            dormancy_released && F >= Rf
     end ~ flag
 end
 

@@ -298,6 +298,9 @@ rmse = evaluate(
 Observations require one finite, unique event row for every calibration `year`.
 This daily spring example uses same-year `doy`; `date`, `time`, and
 `event_day` are also accepted.
+Its events occur at midnight in UTC, where `doy == event_day`. Do not reuse
+the default DOY-only output as observations for a cross-year or subdaily run;
+request `time` or `event_day` as in the examples below.
 Other years are ignored during fitting; curate the held-out observations
 separately before evaluation.
 An unfiltered metric becomes `NaN` when any event is non-reached; always report
@@ -322,7 +325,7 @@ This weather-free `FixedDelay` example isolates date handling from temperature
 responses. It fits two seasons and validates a third, including a leap year:
 
 ```@example winter
-using Cropbox, DataFrames, Dates, Phenology, Statistics
+using Cropbox, DataFrames, Dates, Phenology, Statistics, TimeZones
 
 seasons = configure.(FixedDelay, 2019:2021; start=(12, 29), stop=(1, 5))
 observations = DataFrame(year=2019:2021, date=Date.(2018:2020, 12, 30))
@@ -339,12 +342,30 @@ this normalization internally:
 
 ```@example winter
 heldout = subset(observations, :year => ByRow(==(2021)))
+zone = TimeZones.timezone(Cropbox.option(seasons[3], :Calendar, :init))
 scored = transform(heldout,
     [:date, :year] => ByRow((date, year) ->
-        Cropbox.unitfy(date - Date(year, 1, 1) + 1u"d", u"d")) => :event_day)
+        Cropbox.unitfy(ZonedDateTime(DateTime(date), zone) -
+            ZonedDateTime(year, 1, 1, zone) + 1u"d", u"d")) => :event_day)
 rmse = evaluate(scored, predicted; index=:year, target=:event_day)
 @assert rmse == 0u"d" && only(predicted.event_day) == -1u"d" # hide
 (reached=count(predicted.match), requested=nrow(predicted), rmse=rmse)
+```
+
+Use the corresponding season's timezone for each validation cohort and check
+that every observation is inside its window before calling `evaluate`.
+Bare `Date` subtraction would count civil days, not elapsed time. For example,
+New York's midnight after the spring DST transition is one elapsed hour earlier
+than its civil DOY coordinate:
+
+```@example event_time
+using Cropbox, Dates, TimeZones
+
+zone = tz"America/New_York"
+origin = ZonedDateTime(2020, 1, 1, zone)
+time = ZonedDateTime(2020, 3, 9, zone)
+event_day = Cropbox.unitfy(time - origin + 1u"d", u"d")
+@assert event_day ≈ 69u"d" - 1u"hr" # hide
 ```
 
 Use the same coordinate for an ensemble. Two illustrative parameter sets
@@ -421,6 +442,13 @@ prediction
 
 Date-only observations mean local midnight, not noon. If a study represents
 daily observations at noon, supply that assumption explicitly with `time`.
+For example, `DataFrame(year=[2020], time=[DateTime(2020, 1, 1, 12)])`
+encodes noon on January 1. This is also the observation-time convention
+corresponding to chillR's regular-hourly PF wrapper, which centers integer DOY
+at noon; see [the convention and source](interfaces.md#Event-dates-and-year-boundaries).
+Local DST gaps or overlaps require an explicit zoned timestamp rather than an
+automatic time shift. Calibration rejects events outside the season window;
+extend the window deliberately if the observation genuinely belongs there.
 This small example verifies clock and unit handling, not that changing the
 step preserves nonlinear dynamics or calibrated parameters. It does not
 interpolate an event between update boundaries. Use [`resample`](@ref) when

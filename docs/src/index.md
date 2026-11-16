@@ -20,14 +20,14 @@ The example below needs no downloaded weather or observations.
 using Cropbox, DataFrames, Dates, Phenology
 
 dates = collect(Date(2019, 10, 1):Day(1):Date(2020, 5, 31))
-met = DataFrame(date=dates, temperature=fill(10.0, length(dates)))
+met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
 
-estimate(GD, 2020; config=(weather=met, Ds=0, Tb=5, Rd=100))
+estimate(GD, 2020; config = (weather = met, Ds = 0, Tb = 5, Rd = 100))
 ```
 
 `estimate` returns one ordinary Cropbox result row per season. Integer years use
 the default season window; [`configure`](@ref) makes another window explicit. The
-result here is `year=2020`, `doy=21 d`, and `match=true`: starting on 1 January,
+result here is `year = 2020`, `doy = 21 d`, and `match = true`: starting on 1 January,
 10 °C weather contributes 5 degree-days per day above the 5 °C base, reaching
 100 degree-days after 20 intervals at the 21 January boundary. The
 [tutorial](tutorial.md) explains that timing convention and grows this example
@@ -86,7 +86,7 @@ links each script and explains how to run it.
 
 The default verified contract is one unique, finite daily mean temperature per
 civil date in a season. A subdaily table supplies timestamps or separate
-`date`/`time` columns and declares the same interval with `configure(Model, year; step=...)`.
+`date`/`time` columns and declares the same interval with `configure(Model, year; step = ...)`.
 Models are not duplicated by
 temporal resolution: resolution belongs to the forcing contract, not to the
 type name. The Dynamic recurrence of `PhenoFlex` is independently checked at

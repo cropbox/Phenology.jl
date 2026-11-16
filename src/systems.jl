@@ -46,8 +46,8 @@ function _prepare_temperature(weather, date_column, time_column, first_time, las
         ZonedDateTime(time, timezone, repeated ? 2 : 1)
     end
     table = DataFrame(
-        timestamp=timestamps,
-        temperature=weather[!, :temperature],
+        timestamp = timestamps,
+        temperature = weather[!, :temperature],
     )
     filter!(
         row -> first_time <= row.timestamp <= last_time,
@@ -107,7 +107,7 @@ effect is visible at the next clock boundary. `stop` combines event and
 horizon termination. `doy` is the event's calendar day of year; `event_day`
 counts elapsed time from January 1 at midnight in the season's timezone,
 with that instant = 1 day. It retains subdaily timing and remains continuous
-across year boundaries. Both are `NaN` when `match=false`; `date` and `time`
+across year boundaries. Both are `NaN` when `match = false`; `date` and `time`
 still identify the terminal boundary.
 Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent.
 """
@@ -149,8 +149,8 @@ end
 """
     TemperatureInput
 
-Temperature forcing supplied as `config=(weather=table, ...)`, or as
-`TemperatureInput => (; weather=table)` when sharing it across models.
+Temperature forcing supplied as `config = (weather = table, ...)`, or as
+`TemperatureInput => (; weather = table)` when sharing it across models.
 
 The table needs `date` and `temperature`. A daily `Date` means local
 midnight. Subdaily input uses `DateTime`/`ZonedDateTime` in `date`, or

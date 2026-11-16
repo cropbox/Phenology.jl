@@ -136,5 +136,5 @@ end
 
 const PF = PhenoFlex
 
-configure(::Type{PhenoFlex}, year::Integer; step=1u"hr", kwargs...) =
+configure(::Type{PhenoFlex}, year::Integer; step = 1u"hr", kwargs...) =
     configure(PhenologyModel, year; step, kwargs...)

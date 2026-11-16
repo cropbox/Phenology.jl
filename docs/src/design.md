@@ -45,6 +45,19 @@ Both names address the same parameter within that model. PF's `yc` is
 `overlap_midpoint`, because it controls a soft transition rather than a hard
 chilling requirement.
 
+## Code layout
+
+Use the same conventions in source, tests, examples, notebook cells, documentation
+snippets, and Julia commands in CI. Keyword arguments, defaults, named tuples,
+and DSL dependency bindings all use spaces around `=`: `step = 1u"d"`,
+`config = (Tb = 5, Rd = 100)`. Use a space after commas, including type parameters
+such as `Union{Missing, Float64}`. Keep unit literals intact (`1u"d"`).
+
+Indent blocks and continued expressions by four spaces. Keep short calls and
+related arguments together; break long calls at argument boundaries rather than
+expanding every argument onto a separate line. Avoid unrelated expression rewrites
+when formatting, especially inside macros and model equations.
+
 Within each declaration group, align `=>` and `~`; use four-space indentation
 and keep a multi-line equation's `end ~ behavior` at the declaration level.
 Leave space around dependency bindings and tags (`dt = calendar.step`,
@@ -52,6 +65,13 @@ Leave space around dependency bindings and tags (`dt = calendar.step`,
 `C = chilling`, and `Tk = absolute_temperature` keep the equation legible
 without adding public state aliases or changing output column names. Retain
 descriptive phase gates; do not shorten every identifier indiscriminately.
+
+Use `.editorconfig` and code review to keep layout consistent. Package tests
+focus on model behavior and interface contracts.
+
+The formatting-only commit is listed in `.git-blame-ignore-revs`. Preserve its
+identity when merging; a squash/rebase merge requires updating that entry.
+For local history inspection, use `git blame --ignore-revs-file .git-blame-ignore-revs`.
 
 Defaults, units, and executable constraints belong in the DSL declarations.
 Docstrings explain interpretation, provenance, deviations from references, and
@@ -106,16 +126,16 @@ not in a new hierarchy of dataset/configuration types.
 ## Configuration and failure semantics
 
 The season-aware calls scope bare named tuples to the model:
-`config=(weather=met, Tb=5, Rd=100)`. Native `simulate(Model; ...)` retains
+`config = (weather = met, Tb = 5, Rd = 100)`. Native `simulate(Model; ...)` retains
 Cropbox syntax and uses explicitly typed sections. Season identity, calendar
 bounds, and clock step belong to `configure(Model, year)`, not to model parameters.
 
 A fit contains only optimized values, after model-declared rounding.
-Validation recomposes `config=(input, fixed, fitted)`, making a change of
+Validation recomposes `config = (input, fixed, fitted)`, making a change of
 weather or domain explicit.
 
 Malformed forcing raises an input error. Invalid parameter combinations or
-unreached events produce `match=false`, `doy=NaN`; they never become a
+unreached events produce `match = false`, `doy = NaN`; they never become a
 fabricated horizon date. Report coverage with metrics. Calibration uses a
 finite non-reach penalty strictly greater than every fitted season's elapsed
 duration. Observations must lie within those closed windows. Both checks run

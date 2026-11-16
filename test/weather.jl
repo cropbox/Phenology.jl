@@ -1,13 +1,13 @@
 @testset "temperature support resampling" begin
     timestamps = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 1, 11))
     hourly = DataFrame(
-        date=Date.(timestamps),
-        time=Time.(timestamps),
-        temperature=collect(1.0:12.0),
-        source=fill(:generated, 12),
-        latitude=fill(37.5, 12),
-        longitude=fill(127.0, 12),
-        time_standard=fill(:kst, 12),
+        date = Date.(timestamps),
+        time = Time.(timestamps),
+        temperature = collect(1.0:12.0),
+        source = fill(:generated, 12),
+        latitude = fill(37.5, 12),
+        longitude = fill(127.0, 12),
+        time_standard = fill(:kst, 12),
     )
 
     coarse = resample(hourly, 6u"hr")
@@ -19,7 +19,7 @@
     @test all(==(:generated), coarse.source)
     @test all(==(37.5), coarse.latitude)
 
-    repeated = resample(hourly, 6u"hr"; update=1u"hr")
+    repeated = resample(hourly, 6u"hr"; update = 1u"hr")
     @test repeated.date == hourly.date
     @test repeated.time == hourly.time
     @test repeated.temperature == [fill(3.5, 6); fill(9.5, 6)]
@@ -33,8 +33,8 @@
     gappy = hourly[[1:3; 5:12], :]
     filled_gap = resample(
         gappy, 6u"hr";
-        update=1u"hr", source_step=1u"hr",
-        interpolate=:linear, maxgap=2u"hr",
+        update = 1u"hr", source_step = 1u"hr",
+        interpolate = :linear, maxgap = 2u"hr",
     )
     @test filled_gap.temperature == repeated.temperature
     @test filled_gap.status == fill(:present, 12)
@@ -44,8 +44,8 @@
     long_gap = hourly[[1:2; 5:12], :]
     limited_gap = resample(
         long_gap, 6u"hr";
-        update=1u"hr", source_step=1u"hr",
-        interpolate=:linear, maxgap=1u"hr",
+        update = 1u"hr", source_step = 1u"hr",
+        interpolate = :linear, maxgap = 1u"hr",
     )
     @test all(ismissing, limited_gap.temperature[1:6])
     @test limited_gap.status[1:6] == fill(:missing, 6)
@@ -54,10 +54,10 @@
     missing_hourly = copy(hourly)
     allowmissing!(missing_hourly, :temperature)
     missing_hourly.temperature[2] = missing
-    missing_hourly.source_status = Union{Missing,Symbol}[
+    missing_hourly.source_status = Union{Missing, Symbol}[
         missing, :fill_value, fill(missing, 10)...,
     ]
-    incomplete = resample(missing_hourly, 6u"hr"; update=1u"hr")
+    incomplete = resample(missing_hourly, 6u"hr"; update = 1u"hr")
     @test all(ismissing, incomplete.temperature[1:6])
     @test incomplete.status[1:6] == fill(:missing, 6)
     @test incomplete.source_status[1:6] == fill(:fill_value, 6)
@@ -65,7 +65,7 @@
 
     filled_value = resample(
         missing_hourly, 6u"hr";
-        update=1u"hr", interpolate=:linear, maxgap=1u"hr",
+        update = 1u"hr", interpolate = :linear, maxgap = 1u"hr",
     )
     @test filled_value.temperature == repeated.temperature
     @test filled_value.source_status[1:6] == fill(:fill_value, 6)
@@ -87,36 +87,36 @@
     @test multiple.source_status[1] == :multiple_missing
 
     two_days = DataFrame(
-        date=Date.(collect(
+        date = Date.(collect(
             DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2, 23),
         )),
-        time=Time.(collect(
+        time = Time.(collect(
             DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2, 23),
         )),
-        temperature=fill(10.0, 48),
+        temperature = fill(10.0, 48),
     )
     daily = resample(two_days, Day(1))
     estimated = estimate(
-        GD, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 2));
-        config=(weather=daily, Ds=0, Tb=5, Rd=1),
+        GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 2));
+        config = (weather = daily, Ds = 0, Tb = 5, Rd = 1),
     )
     @test only(estimated.match)
 
     daily_points = DataFrame(
-        date=collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 3)),
-        temperature=[0.0, 24.0, 0.0],
+        date = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 3)),
+        temperature = [0.0, 24.0, 0.0],
     )
-    held = resample(daily_points, Day(1); update=Hour(6))
+    held = resample(daily_points, Day(1); update = Hour(6))
     linear = resample(
-        daily_points, Day(1); update=Hour(6), upsample=:linear,
+        daily_points, Day(1); update = Hour(6), upsample = :linear,
     )
     nearest = resample(
-        daily_points, Day(1); update=Hour(6), upsample=:nearest,
+        daily_points, Day(1); update = Hour(6), upsample = :nearest,
     )
     @test held.temperature == [0, 0, 0, 0, 24, 24, 24, 24, 0]
     @test linear.temperature == [0, 6, 12, 18, 24, 18, 12, 6, 0]
     @test nearest.temperature == [0, 0, 0, 24, 24, 24, 24, 0, 0]
-    @test linear.date == repeat(daily_points.date; inner=4)[1:9]
+    @test linear.date == repeat(daily_points.date; inner = 4)[1:9]
     @test linear.time == repeat(
         [Time(0), Time(6), Time(12), Time(18)], 3,
     )[1:9]
@@ -126,34 +126,34 @@
         :observed,
     ]
     subdaily = simulate(
-        GD, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 3), step=6u"hr");
-        config=(weather=linear, Ds=0, Tb=5, Rd=10_000),
-        target=:T,
+        GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 3), step = 6u"hr");
+        config = (weather = linear, Ds = 0, Tb = 5, Rd = 10_000),
+        target = :T,
     )
     @test nrow(subdaily) == 9
     @test Cropbox.deunitfy.(subdaily.T, u"°C") == linear.temperature
 
     edge_missing = DataFrame(
-        date=Date.(timestamps[1:4]),
-        time=Time.(timestamps[1:4]),
-        temperature=Union{Missing,Float64}[missing, 2, 3, missing],
+        date = Date.(timestamps[1:4]),
+        time = Time.(timestamps[1:4]),
+        temperature = Union{Missing, Float64}[missing, 2, 3, missing],
     )
     previous = resample(
-        edge_missing, Hour(1); interpolate=:previous,
+        edge_missing, Hour(1); interpolate = :previous,
     )
-    following = resample(edge_missing, Hour(1); interpolate=:next)
-    closest = resample(edge_missing, Hour(1); interpolate=:nearest)
+    following = resample(edge_missing, Hour(1); interpolate = :next)
+    closest = resample(edge_missing, Hour(1); interpolate = :nearest)
     @test all(ismissing, previous.temperature[1:1])
     @test previous.temperature[2:4] == [2, 3, 3]
     @test following.temperature[1:3] == [2, 2, 3]
     @test ismissing(following.temperature[4])
     @test closest.temperature == [2, 2, 3, 3]
-    unfilled_edges = resample(edge_missing, Hour(1); interpolate=:linear)
+    unfilled_edges = resample(edge_missing, Hour(1); interpolate = :linear)
     @test isequal(unfilled_edges.temperature, edge_missing.temperature)
 
     gaps = DataFrame(
-        date=timestamps[1:6],
-        temperature=Union{Missing,Float64}[0, missing, missing, 6, missing, 10],
+        date = timestamps[1:6],
+        temperature = Union{Missing, Float64}[0, missing, missing, 6, missing, 10],
     )
     for (method, expected) in (
         :linear => [0, 2, 4, 6, 8, 10],
@@ -161,7 +161,7 @@
         :previous => [0, 0, 0, 6, 6, 10],
         :next => [0, 6, 6, 6, 10, 10],
     )
-        reconstructed = resample(gaps, Hour(1); interpolate=method)
+        reconstructed = resample(gaps, Hour(1); interpolate = method)
         @test reconstructed.temperature == expected
         @test reconstructed.resample_status == [
             :observed, :interpolated, :interpolated,
@@ -170,12 +170,12 @@
         @test reconstructed.source_status[[2, 3, 5]] == fill(:missing_input, 3)
         all_missing = resample(
             transform(gaps, :temperature => (_ -> fill(missing, 6)) => :temperature),
-            Hour(1); interpolate=method,
+            Hour(1); interpolate = method,
         )
         @test all(ismissing, all_missing.temperature)
         @test all(==(:missing), all_missing.resample_status)
     end
-    limited = resample(gaps, Hour(1); interpolate=:linear, maxgap=Hour(1))
+    limited = resample(gaps, Hour(1); interpolate = :linear, maxgap = Hour(1))
     @test all(ismissing, limited.temperature[2:3])
     @test limited.temperature[5] == 8
     @test isequal(resample(gaps[end:-1:1, :], Hour(1)), resample(gaps, Hour(1)))
@@ -183,16 +183,16 @@
 
     @test_throws ArgumentError resample(hourly[1:11, :], 6u"hr")
     @test_throws ArgumentError resample(hourly, 90u"minute")
-    @test_throws ArgumentError resample(hourly, 6u"hr"; update=4u"hr")
+    @test_throws ArgumentError resample(hourly, 6u"hr"; update = 4u"hr")
     @test_throws ArgumentError resample(gappy, 6u"hr")
     @test_throws ArgumentError resample(
-        hourly, 6u"hr"; interpolate=:spline,
+        hourly, 6u"hr"; interpolate = :spline,
     )
     @test_throws ArgumentError resample(
-        hourly, 6u"hr"; upsample=:cubic,
+        hourly, 6u"hr"; upsample = :cubic,
     )
     @test_throws ArgumentError resample(
-        hourly, 6u"hr"; maxgap=1u"hr",
+        hourly, 6u"hr"; maxgap = 1u"hr",
     )
     varying = copy(hourly)
     varying.latitude[end] = 38.0
@@ -256,8 +256,8 @@ end
     # Retrieval preserves gaps; the existing forcing contract rejects them.
     error = try
         estimate(
-            GD, configure(PhenologyModel, 2020; start=(1, 1), stop=(1, 4));
-            config=(weather=table, Ds=0, Tb=5, Rd=1),
+            GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 4));
+            config = (weather = table, Ds = 0, Tb = 5, Rd = 1),
         )
         nothing
     catch error
@@ -272,19 +272,19 @@ end
     # Invalid requests fail before any network call.
     @test_throws ArgumentError retrieve(
         NASAPower;
-        latitude=91, longitude=127,
-        start=Date(2020, 1, 1), stop=Date(2020, 1, 3),
+        latitude = 91, longitude = 127,
+        start = Date(2020, 1, 1), stop = Date(2020, 1, 3),
     )
     @test_throws ArgumentError retrieve(
         NASAPower;
-        latitude=37.5, longitude=127,
-        start=Date(2020, 1, 3), stop=Date(2020, 1, 1),
+        latitude = 37.5, longitude = 127,
+        start = Date(2020, 1, 3), stop = Date(2020, 1, 1),
     )
     @test_throws ArgumentError retrieve(
         NASAPower;
-        latitude=37.5, longitude=127,
-        start=Date(2020, 1, 1), stop=Date(2020, 1, 3),
-        time_standard=:local,
+        latitude = 37.5, longitude = 127,
+        start = Date(2020, 1, 1), stop = Date(2020, 1, 3),
+        time_standard = :local,
     )
 
     kma_response = """
@@ -327,7 +327,7 @@ end
     )
     @test all(ismissing, absent.temperature)
     @test absent.source_status == fill(:absent, 4)
-    @test eltype(absent.temperature) == Union{Missing,Float64}
+    @test eltype(absent.temperature) == Union{Missing, Float64}
 
     kma_url = Phenology._kma_asos_url(
         108,
@@ -374,21 +374,21 @@ end
     # KMA input errors also fail before authentication or a network call.
     @test_throws ArgumentError retrieve(
         KMAASOS;
-        station=0,
-        start=DateTime(2020, 1, 1), stop=DateTime(2020, 1, 2),
-        key="not-used",
+        station = 0,
+        start = DateTime(2020, 1, 1), stop = DateTime(2020, 1, 2),
+        key = "not-used",
     )
     @test_throws ArgumentError retrieve(
         KMAASOS;
-        station=108,
-        start=DateTime(2020, 1, 2), stop=DateTime(2020, 1, 1),
-        key="not-used",
+        station = 108,
+        start = DateTime(2020, 1, 2), stop = DateTime(2020, 1, 1),
+        key = "not-used",
     )
     @test_throws ArgumentError retrieve(
         KMAASOS;
-        station=108,
-        start=DateTime(2020, 1, 1, 0, 30),
-        stop=DateTime(2020, 1, 2),
-        key="not-used",
+        station = 108,
+        start = DateTime(2020, 1, 1, 0, 30),
+        stop = DateTime(2020, 1, 2),
+        key = "not-used",
     )
 end

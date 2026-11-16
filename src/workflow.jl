@@ -9,8 +9,8 @@ function _reject_keywords(kwargs, reserved, operation)
 end
 
 """
-    simulate(Model, season_or_year; config=(), index=:date, stop=:stop,
-             verbose=false, kwargs...) -> DataFrame
+    simulate(Model, season_or_year; config = (), index = :date, stop = :stop,
+             verbose = false, kwargs...) -> DataFrame
 
 Run a Cropbox trajectory for one season. Integer years use
 `configure(Model, year)`; explicit configurations retain their
@@ -19,27 +19,27 @@ window and step. A bare parameter tuple is scoped to `Model`, as in
 `configs` cannot accompany the positional season.
 
 ```julia
-simulate(GD, 2020; config=(weather=met, Tb=5, Rd=100),
-         target=[:T, :forcing, :match])
+simulate(GD, 2020; config = (weather = met, Tb = 5, Rd = 100),
+    target = [:T, :forcing, :match])
 ```
 """
 function simulate(
     S::Type{<:PhenologyModel},
-    prediction_season::Union{Integer,Cropbox.Config};
-    config=(),
-    index=:date,
-    stop=:stop,
-    verbose=false,
+    prediction_season::Union{Integer, Cropbox.Config};
+    config = (),
+    index = :date,
+    stop = :stop,
+    verbose = false,
     kwargs...,
 )
     _reject_keywords(kwargs, (:configs,), "positional-season simulate")
     scoped = only(_seasonconfigs(S, prediction_season, config))
-    Cropbox.simulate(S; config=scoped, index, stop, verbose, kwargs...)
+    Cropbox.simulate(S; config = scoped, index, stop, verbose, kwargs...)
 end
 
 """
-    estimate(Model, seasons_or_years; config=(), target=[:doy, :match],
-             verbose=false, kwargs...) -> DataFrame
+    estimate(Model, seasons_or_years; config = (), target = [:doy, :match],
+             verbose = false, kwargs...) -> DataFrame
 
 Return one terminal row per season, indexed by `year`. Accepts a
 configuration from [`configure`](@ref), a collection of configurations, or
@@ -47,7 +47,7 @@ integer years. Years use `configure(Model, year)`, including the model's
 default step; explicit configurations are not reconfigured.
 
 A bare parameter tuple is scoped to the model:
-`config=(weather=met, Tb=5, Rd=100)`. Results go directly to Cropbox
+`config = (weather = met, Tb = 5, Rd = 100)`. Results go directly to Cropbox
 `evaluate` and `visualize`.
 
 `doy` is the event's calendar day of year, not a continuous date coordinate.
@@ -55,9 +55,9 @@ For errors or ensemble means across year boundaries, request `:event_day`:
 January 1 at midnight in the season's timezone is 1 day. This elapsed-time
 coordinate retains fractions of a day; changing the clock step does not
 change its unit. `doy` alone discards both the year and time of day.
-Both day coordinates are `NaN` when `match=false`; report reach coverage
+Both day coordinates are `NaN` when `match = false`; report reach coverage
 with any error metric. Add `:time` to `target` for a subdaily boundary, or
-`:date` for its civil date; neither denotes an event when `match=false`.
+`:date` for its civil date; neither denotes an event when `match = false`.
 
 The terminal-row contract owns `configs`, `parameters`, `index`, `stop`,
 `snap`, `snatch`, and `long`. Use `simulate` for sweeps or other projections.
@@ -65,9 +65,9 @@ The terminal-row contract owns `configs`, `parameters`, `index`, `stop`,
 function estimate(
     S::Type{<:PhenologyModel},
     seasons;
-    config=(),
-    target=[:doy, :match],
-    verbose=false,
+    config = (),
+    target = [:doy, :match],
+    verbose = false,
     kwargs...,
 )
     _reject_keywords(
@@ -77,31 +77,31 @@ function estimate(
     )
     Cropbox.simulate(
         S;
-        configs=_seasonconfigs(S, seasons, config),
-        index=:year,
+        configs = _seasonconfigs(S, seasons, config),
+        index = :year,
         target,
-        stop=:stop,
-        snap=:stop,
+        stop = :stop,
+        snap = :stop,
         verbose,
         kwargs...,
     )
 end
 
 """
-    estimate(models, seasons_or_years; config=(), kwargs...) -> DataFrame
+    estimate(models, seasons_or_years; config = (), kwargs...) -> DataFrame
 
 Stack model predictions with a leading `model` column. Members are model types
 or `Model => fitted_parameters` pairs; `config` supplies shared inputs.
 
 ```julia
-estimate((CF => fit_cf, DTS => fit_dts), years; config=input)
+estimate((CF => fit_cf, DTS => fit_dts), years; config = input)
 ```
 
-Form ensembles with ordinary table operations. Use `target=[:event_day, :match]`
+Form ensembles with ordinary table operations. Use `target = [:event_day, :match]`
 when events may cross a year boundary. A plain mean propagates non-reach
 (`NaN`); excluding members requires an explicit policy.
 """
-function estimate(models::Union{AbstractVector,Tuple}, seasons; config=(), kwargs...)
+function estimate(models::Union{AbstractVector, Tuple}, seasons; config = (), kwargs...)
     isempty(models) && throw(ArgumentError("at least one model is required"))
     tables = map(collect(models)) do member
         S, parameters = if member isa Pair
@@ -118,7 +118,7 @@ function estimate(models::Union{AbstractVector,Tuple}, seasons; config=(), kwarg
         ))
         table = estimate(
             S, seasons;
-            config=(config, parameters),
+            config = (config, parameters),
             kwargs...,
         )
         insertcols!(table, 1, :model => nameof(S))
@@ -126,7 +126,7 @@ function estimate(models::Union{AbstractVector,Tuple}, seasons; config=(), kwarg
     vcat(tables...)
 end
 
-function _eventloss(penalty, seasons=())
+function _eventloss(penalty, seasons = ())
     longest = maximum(seasons; init = 0.0) do season
         duration = Cropbox.option(season, :Calendar, :last) -
             Cropbox.option(season, :Calendar, :init)
@@ -189,7 +189,7 @@ function _validate_observations(observations, seasons)
         ))
         fraction = 0.0
         if coordinate in (:date, :time)
-            valid = coordinate == :date ? day isa Date : day isa Union{DateTime,ZonedDateTime}
+            valid = coordinate == :date ? day isa Date : day isa Union{DateTime, ZonedDateTime}
             valid || throw(ArgumentError(
                 "observation $coordinate for year $year must be " *
                 (coordinate == :date ? "a Date" : "a DateTime or ZonedDateTime"),
@@ -227,7 +227,7 @@ function _validate_observations(observations, seasons)
             time = try
                 day isa ZonedDateTime ? day : ZonedDateTime(DateTime(day), zone)
             catch error
-                error isa Union{TimeZones.AmbiguousTimeError,TimeZones.NonExistentTimeError} || rethrow()
+                error isa Union{TimeZones.AmbiguousTimeError, TimeZones.NonExistentTimeError} || rethrow()
                 throw(ArgumentError(
                     "observation $coordinate for year $year has an ambiguous or nonexistent local time " *
                     "in $zone; supply a time column with an explicit ZonedDateTime",
@@ -246,12 +246,12 @@ function _validate_observations(observations, seasons)
         event_day
     end
 
-    DataFrame(year=years, event_day=event_days)
+    DataFrame(year = years, event_day = event_days)
 end
 
 function _fittedconfig(S, config, fitted)
     # Replay needs model-rounded parameters, not the optimizer's continuous coordinates.
-    model = Cropbox.instance(S; config=@config(config, fitted))
+    model = Cropbox.instance(S; config = @config(config, fitted))
     @config Tuple(
         system => [key => Cropbox.value(model[key]) for key in keys(values)]
         for (system, values) in fitted
@@ -259,8 +259,8 @@ function _fittedconfig(S, config, fitted)
 end
 
 """
-    calibrate(Model, seasons_or_years, observations; parameters, config=(),
-              penalty=nothing, kwargs...) -> Cropbox.Config
+    calibrate(Model, seasons_or_years, observations; parameters, config = (),
+              penalty = nothing, kwargs...) -> Cropbox.Config
 
 Fit event-day parameters with Cropbox's optimizer. Observations need integer
 season `year` identifiers and exactly one of these columns:
@@ -282,10 +282,10 @@ out-of-window values are rejected, not wrapped into another calendar year.
 If supplied, `match` must be `true` for every fitted row. Fit site/cultivar/stage
 groups separately. Input tables are not modified.
 
-Bounds are explicit, e.g. `parameters=(Rd=(50, 300),)`. Bare tuples are
+Bounds are explicit, e.g. `parameters = (Rd = (50, 300),)`. Bare tuples are
 scoped to `Model`. The result contains fitted values as actually applied,
 including whole-day rounding, but no weather or fixed parameters. Recompose
-them for validation with `config=(input, fixed, fitted)`.
+them for validation with `config = (input, fixed, fitted)`.
 
 A non-reached season incurs `penalty` days of error. The default `nothing`
 uses the longest fitted season's elapsed duration plus one day, including
@@ -302,11 +302,11 @@ function calibrate(
     S::Type{<:PhenologyModel},
     # Typed so this method cannot capture the `Cropbox.calibrate(S, obs, configs)`
     # call in its own body, which is otherwise ambiguous with it.
-    seasons::Union{Integer,Cropbox.Config,AbstractVector,Tuple},
+    seasons::Union{Integer, Cropbox.Config, AbstractVector, Tuple},
     observations;
     parameters,
-    config=(),
-    penalty=nothing,
+    config = (),
+    penalty = nothing,
     kwargs...,
 )
     _reject_keywords(
@@ -320,12 +320,12 @@ function calibrate(
         S,
         training,
         configs;
-        index=:year,
-        target=:event_day,
-        parameters=_modelconfig(S, parameters; purpose="calibration parameters"),
-        metric=_eventloss(penalty, configs),
-        stop=:stop,
-        snap=:stop,
+        index = :year,
+        target = :event_day,
+        parameters = _modelconfig(S, parameters; purpose = "calibration parameters"),
+        metric = _eventloss(penalty, configs),
+        stop = :stop,
+        snap = :stop,
         kwargs...,
     )
     _fittedconfig(S, first(configs), fitted)

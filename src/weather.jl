@@ -10,7 +10,7 @@ function _milliseconds(value, name)
     milliseconds
 end
 
-function _timestamps(table, date_column=:date, time_column=:time)
+function _timestamps(table, date_column = :date, time_column = :time)
     columns = propertynames(table)
     date_column in columns || throw(ArgumentError(
         "temperature data must contain a $(repr(date_column)) column",
@@ -54,12 +54,12 @@ function _celsius(value, label)
     temperature, missing
 end
 
-function _weather_table(timestamps, temperature, reasons; split=false, metadata...)
+function _weather_table(timestamps, temperature, reasons; split = false, metadata...)
     table = DataFrame(;
-        date=split ? Date.(timestamps) : timestamps,
-        temperature=Vector{Union{Missing,Float64}}(temperature),
-        status=ifelse.(ismissing.(temperature), :missing, :present),
-        source_status=Vector{Union{Missing,Symbol}}(reasons),
+        date = split ? Date.(timestamps) : timestamps,
+        temperature = Vector{Union{Missing, Float64}}(temperature),
+        status = ifelse.(ismissing.(temperature), :missing, :present),
+        source_status = Vector{Union{Missing, Symbol}}(reasons),
         metadata...,
     )
     split && insertcols!(table, 2, :time => Time.(timestamps))

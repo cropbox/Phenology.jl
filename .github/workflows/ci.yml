@@ -28,13 +28,13 @@ jobs:
       - uses: julia-actions/cache@v2
       - name: Pin minimum Cropbox
         if: matrix.cropbox-version == '0.4.2'
-        run: julia --project=. -e 'using Pkg; Pkg.add(PackageSpec(name="Cropbox", version=v"0.4.2")); Pkg.pin("Cropbox")'
+        run: julia --project=. -e 'using Pkg; Pkg.add(PackageSpec(name = "Cropbox", version = v"0.4.2")); Pkg.pin("Cropbox")'
       - uses: julia-actions/julia-buildpkg@v1
       - uses: julia-actions/julia-runtest@v1
       - name: Run examples
         if: matrix.julia-version == '1'
         run: |
-          julia --project=examples -e 'using Pkg; Pkg.develop(path="."); Pkg.instantiate()'
+          julia --project=examples -e 'using Pkg; Pkg.develop(path = "."); Pkg.instantiate()'
           julia --project=examples examples/estimate.jl
           julia --project=examples examples/trajectory.jl
           julia --project=examples examples/resample.jl
@@ -50,7 +50,7 @@ jobs:
           julia --project=. -e '
             using JSON
             for cell in JSON.parsefile("examples/tutorial.ipynb")["cells"]
-              cell["cell_type"] == "code" || continue
-              include_string(Main, join(cell["source"]), "tutorial.ipynb")
+                cell["cell_type"] == "code" || continue
+                include_string(Main, join(cell["source"]), "tutorial.ipynb")
             end
           '

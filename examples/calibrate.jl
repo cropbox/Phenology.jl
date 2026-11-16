@@ -23,8 +23,8 @@ fitted = calibrate(
     optim = (MaxSteps = 100, TraceMode = :silent),
 )
 estimated = estimate(GD, valid; config = (input, fixed, fitted))
-heldout = subset(observations, :year => ByRow(in(valid)))
-rmse = evaluate(heldout, estimated; index = :year, target = :doy, metric = :rmse)
+heldout = normalize(observations, valid)
+rmse = evaluate(heldout, estimated; index = :year, target = :event_day, metric = :rmse)
 
 println("fitted: ", fitted[:DegreeDay])
 println("validation: reached $(count(estimated.match))/$(nrow(estimated)), RMSE $rmse")

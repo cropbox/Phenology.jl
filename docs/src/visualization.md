@@ -34,7 +34,7 @@ date and accumulation, not a second hard-coded threshold.
 
 ## Members and an explicit ensemble
 
-`estimate` returns a long table with `model`, `year`, `doy`, and `match`.
+`estimate` returns a long table with `model`, `year`, `doy`, `event_day`, and `match`.
 Cropbox groups this table directly; no pivot is needed. Here parameters are
 specified, not fitted; all weather is synthetic.
 
@@ -44,11 +44,11 @@ members = estimate(
     2016:2021; config = input)
 @assert all(members.match) # hide
 ensemble = combine(groupby(members, :year),
-    :doy => mean => :doy, :match => all => :match)
-figure = visualize(members, :year, :doy; group = :model,
+    :event_day => mean => :event_day, :match => all => :match)
+figure = visualize(members, :year, :event_day; group = :model,
     kind = :scatterline, names = ["GD", "DTS"],
-    xlab = "Year", ylab = "Event DOY")
-visualize!(figure, ensemble, :year, :doy; kind = :scatterline, name = "Mean")
+    xlab = "Year", ylab = "Event day")
+visualize!(figure, ensemble, :year, :event_day; kind = :scatterline, name = "Mean")
 ```
 
 The first call computes axes from all members; their mean stays within that
@@ -57,12 +57,9 @@ uncertainty interval. It propagates `NaN`
 when any member is unreached. Calibration and learned weights belong to the
 training cohort, never to held-out plotting or scoring.
 
-These events all fall at midnight in UTC within the season's calendar year,
-where `doy == event_day`.
-For winter events, request `target = [:event_day, :match]` and replace `:doy`
-with `:event_day` in aggregation and plots; otherwise December and January
-will be separated by a calendar discontinuity. Convert observations to the
-same coordinate before a parity plot or evaluation, as in the
+`event_day` avoids a calendar discontinuity between December and January.
+Convert observations with `normalize` before a parity plot or evaluation;
+the same code then works for spring, winter, and subdaily events, as in the
 [winter example](tutorial.md#Events-across-New-Year).
 
 ## Observed versus predicted dates
@@ -76,11 +73,12 @@ observations and predictions from the [tutorial](tutorial.md).
 predicted = subset(members, :model => ByRow(==(:DegreeDay)))
 observations = DataFrame(year = predicted.year,
     doy = predicted.doy .+ [-2, 1, 0, 2, -1, 1]u"d")
+observed = normalize(observations, 2016:2021)
 @assert allunique(observations.year) # hide
 @assert all(m -> allunique(m.year) && Set(m.year) == Set(observations.year), groupby(members, :model)) # hide
-figure = visualize(observations, members, :doy; index = :year, group = :model,
+figure = visualize(observed, members, :event_day; index = :year, group = :model,
     names = ["GD", "DTS"], xlim = (70, 110), ylim = (70, 110),
-    xlab = "Observed DOY", ylab = "Predicted DOY")
+    xlab = "Observed event day", ylab = "Predicted event day")
 ```
 
 Cropbox matches season keys, not row positions, and supplies equal axes and a
@@ -89,9 +87,9 @@ points; they do not change the data or units. For one model, pass its
 prediction table and omit `group`.
 This is an observation–prediction scatter plot, not a time-series overlay.
 
-Before plotting or scoring real data, select the intended held-out years and
-check one observation per year, one prediction per model and year, and equal
-year coverage. The plotting join does not reject duplicate keys or establish
+Before plotting or scoring real data, normalize against the intended held-out
+seasons, then check one prediction per model and year and equal year coverage.
+The plotting join does not reject duplicate keys or establish
 complete coverage. The table-based `evaluate` warns about partial matches;
 it does not have a `group` interface. Use the grouped-view evaluation in the
 [tutorial](tutorial.md) for one score per model. Data columns retain their units.

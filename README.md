@@ -89,19 +89,21 @@ met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
 estimate(GD, 2020:2021; config = (weather = met, Ds = 0, Tb = 5, Rd = 100))
 ```
 
-The result has one row per season: `year`, day-valued `doy`, and Boolean
-`match`. An unreached event has `match = false` and `doy = NaN`, never a substituted
+The result has one row per season: `year`, day-valued `doy` and `event_day`, and
+Boolean `match`. An unreached event has `match = false` and both day coordinates
+equal to `NaN`, never a substituted
 horizon date. Report reach coverage alongside error metrics; an ordinary mean
 or unfiltered metric propagates `NaN`.
 
-For events that may cross New Year or use a subdaily step, request `target = [:event_day, :match]`
-for scoring or averaging. `event_day` retains elapsed time from January 1
+Use `event_day` for scoring or averaging, including events across New Year
+or at subdaily steps. It retains elapsed time from January 1
 at midnight in the season's timezone = 1 day, including fractions of a day;
 `doy` retains its calendar meaning. Cropbox handles the clock and unit
 conversion at any configured step; see the [timestep example](examples/timestep.jl).
 See [event-date conventions](docs/src/interfaces.md#Event-dates-and-year-boundaries).
-The default `doy` is a display coordinate, not a lossless observation format:
-retain `time` or `event_day` when passing predictions back into calibration.
+`doy` is a display coordinate, not a lossless observation format. When using
+predictions as synthetic observations, select `event_day` explicitly with
+`normalize(predicted, seasons; target = :event_day)`.
 
 Integer years use 1 October of the preceding year through 31 May. For another
 window or time step, pass a configuration instead:
@@ -124,6 +126,7 @@ See the [interface guide](docs/src/interfaces.md) for time and input contracts.
 | `estimate(Model, seasons; ...)` | One terminal row per season |
 | `simulate(Model, season; ...)` | Internal-state trajectory |
 | `calibrate(Model, seasons, observations; ...)` | Fitted model parameters |
+| `normalize(observations, seasons; ...)` | Selected, validated observations on the `event_day` coordinate |
 | `evaluate(observed, estimated; ...)` | Cropbox error metric |
 | `visualize(table, x, y; ...)` / `visualize!(figure, ...)` | Cropbox plots |
 
@@ -147,8 +150,9 @@ input = TemperatureInput => (; weather = met)
 fixed = GD => (Ds = 0, Tb = 5)
 fitted = calibrate(GD, train, observations;
     config = (input, fixed), parameters = (Rd = (50, 300),))
-estimated = estimate(GD, valid; config = (input, fixed, fitted),
-    target = [:event_day, :match])
+estimated = estimate(GD, valid; config = (input, fixed, fitted))
+heldout = normalize(observations, valid)
+rmse = evaluate(heldout, estimated; index = :year, target = :event_day)
 ```
 
 Here `train` and `valid` select seasons. Each training year needs one observed
@@ -159,6 +163,10 @@ observations outside `train` are not used in fitting. Date-only observations
 mean local midnight; use `time` to specify noon or another reference time.
 Selected events must fall within their configured season; out-of-window
 values are rejected, not silently reassigned to another calendar year.
+`normalize` uses the same checks for validation, including missing or duplicate
+requested years. Pass the same season configurations used for prediction;
+use `target = :date` (or another coordinate) when the observation table has
+multiple date representations.
 A fit contains only optimized parameters, never
 training weather or fixed values. The runnable
 [calibration example](examples/calibrate.jl) supplies all inputs.
@@ -170,7 +178,7 @@ have already been prepared; retain both, since a fit does not store fixed values
 ```julia
 members = estimate(
     (GD => (fixed_gd, fitted_gd), DTS => (fixed_dts, fitted_dts)),
-    valid; config = input, target = [:event_day, :match],
+    valid; config = input,
 )
 ```
 

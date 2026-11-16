@@ -36,7 +36,7 @@ input(weather) = TemperatureInput => (; weather)
     @test all(
         in(public),
         (
-            :retrieve, :resample, :configure, :estimate,
+            :retrieve, :resample, :configure, :normalize, :estimate,
             :simulate, :calibrate, :evaluate, :visualize, :visualize!,
         )
     )

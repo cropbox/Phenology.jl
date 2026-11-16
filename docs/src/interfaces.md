@@ -16,6 +16,7 @@ the [reference](reference.md) contains full docstrings and the
 | `estimate((ModelA => fitA, ModelB => fitB), seasons; ...)` | Stacked rows with an additional `model` column | Same `estimate` function; not an ensemble mean |
 | `simulate(Model, one_season; ...)` | State trajectory up to the event or horizon by default | Phenology method on `Cropbox.simulate` |
 | `calibrate(Model, seasons, observations; ...)` | Fitted model parameters as a `Cropbox.Config` | Phenology checks and event loss; Cropbox optimizer |
+| `normalize(observations, seasons; target = nothing)` | Selected, validated `year`/`event_day` observations | Phenology; same conversion used by `calibrate` |
 | `evaluate(observed, estimated; ...)` | Requested metric | Cropbox re-export |
 | `visualize(table, x, y; ...)` | Figure | Cropbox re-export |
 | `visualize!(figure, table, x, y; ...)` | Existing figure with another series | Cropbox re-export |
@@ -104,7 +105,8 @@ time: varying extra metadata columns are rejected rather than averaged.
 | Retrieved / resampled weather | `date`, optional `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | `missing` remains explicit; constant source metadata is retained |
 | Retrieved JMA observations | `year`, numeric `doy`, original integer `monthday`, `status`, integer `source_status`, `source`, `station`, `item` | One row per requested nominal year; missing and statistically excluded records are retained; select quality and calendar conventions before fitting |
 | Calibration observations | Integer `year` and exactly one of `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year `doy`, or continuous `event_day`; numeric coordinates accept days or time quantities | Exactly one event per requested training year; other years are ignored; missing/non-occurrence training observations are not supported by this loss |
-| Single-model estimates | Default: `year`, day-valued `doy`, Boolean `match`; opt-in `event_day` is also day-valued | One row per supplied season; unreached event gives `match = false` and `NaN` day in both day coordinates |
+| Normalized observations | `year`, day-valued `event_day` | One observed event per requested season, retaining observation row order; no metadata or other coordinate columns |
+| Single-model estimates | Default: `year`, day-valued `doy` and `event_day`, Boolean `match` | One row per supplied season; unreached event gives `match = false` and `NaN` day in both day coordinates |
 | Multi-model estimates | Above, plus `model::Symbol` | Canonical model name, not alias; fit/configuration identifiers are not added automatically |
 | Trajectory | Default index `date`, plus selected `target` columns | One row per recorded clock boundary until the stopping condition |
 
@@ -125,16 +127,15 @@ ordinary analysis code for multiple cohorts. Likewise, select one model or
 aggregate stacked predictions before `evaluate(...; index = :year)`.
 All observation `year` identifiers must be integers. Calibration validates
 event values and uniqueness only for the requested training years; held-out
-observation values do not affect that fit. Validate the held-out cohort
-separately before scoring it. Select observations by the intended validation
-years, not by the years left in a prediction table; otherwise missing predictions
-could silently shrink the evaluation cohort. Cropbox warns about partial matches
-but does not enforce unique keys.
+observation values do not affect that fit. Use `normalize(observations, valid)`
+to apply the same checks to the intended validation seasons, not just the years
+left in a prediction table. Missing requested observations are errors, not a
+smaller scoring cohort. Cropbox warns about partial prediction matches but
+does not enforce unique keys; retain one prediction per model and season.
 Repeated fits of the same model need caller-supplied member identifiers.
-Calibration accepts numeric observation days, but table-based Cropbox
-evaluation requires matching units. For retrieved numeric DOY, use
-`observations.doy = observations.doy .* u"d"` once before comparing with the
-unitful output of `estimate`.
+`normalize` accepts numeric observation days and returns day quantities,
+matching the units expected by table-based Cropbox evaluation. It also selects
+and converts retrieved DOY without modifying the source table.
 
 ## Event dates and year boundaries
 
@@ -213,24 +214,36 @@ calibration details of the two implementations. Ambiguous or nonexistent
 local times raise an `ArgumentError`; supply an explicit `ZonedDateTime`
 in a `time` column rather than silently choosing a DST occurrence.
 
-If a table contains multiple coordinate columns, select the intended one,
-for example `select(observations, :year, :date)`. Calibration normalizes a
-copy to `event_day`; it does not modify the caller's table. If `match` is
-supplied, every fitted row must have `match = true`. A terminal `date` from an
-unreached simulation is **not** an observed event.
-Even consistent-looking `date`/`doy` pairs must select a coordinate explicitly;
-the adapter does not infer precedence or discard a timestamp's time of day.
+If a table contains multiple coordinate columns, select the intended one with
+`normalize(observations, seasons; target = :date)`, or select that column before
+calibration. No precedence or consistency is inferred: the explicit `target`
+chooses the interpretation and other coordinate columns are ignored.
+Normalization returns only `year` and `event_day` without modifying the input.
+If `match` is supplied, every selected row must have `match = true`. A terminal
+`date` from an unreached simulation is **not** an observed event.
 
-`estimate` keeps its default columns unchanged. Request
-`target = [:event_day, :match]`, then use `target = :event_day` with Cropbox
-`evaluate`, `:event_day` with `visualize`, and the same column in DataFrames
-aggregation. Convert validation observations to that coordinate with day
-units too; unlike calibration, native table evaluation does not infer dates
-or transform DOY. See the executable
-[winter example](tutorial.md#Events-across-New-Year) and
+`estimate` includes `event_day` by default alongside the existing `doy` and
+`match` columns. Use it with Cropbox `evaluate`, `visualize`, and DataFrames
+aggregation. Native table evaluation still performs no phenological date
+conversion; prepare the observations once:
+
+```julia
+heldout = normalize(observations, valid)
+predicted = estimate(Model, valid; config = (input, fixed, fitted))
+evaluate(heldout, predicted; index = :year, target = :event_day)
+visualize(heldout, predicted, :event_day; index = :year)
+```
+
+Pass the same season configurations to both functions, especially for custom
+windows or timezones. Integer years use the default `configure` window and UTC.
+See the executable [winter example](tutorial.md#Events-across-New-Year) and
 [timestep comparison](tutorial.md#Subdaily-timing-and-update-intervals).
-For round-tripping simulated events into calibration, retain `time` or
-`event_day`: default `doy` loses the event's calendar year and time of day.
+For synthetic observations made from default estimates, choose the lossless
+coordinate explicitly: `normalize(predicted, valid; target = :event_day)`.
+
+Adding `event_day` changes the default table schema, not existing `doy` values
+or model trajectories. Request `target = [:doy, :match]` for the earlier
+three-column projection; it is not suitable for cross-year or subdaily errors.
 
 ## Seasons, configuration, and time
 
@@ -296,13 +309,14 @@ when using a fit; they are deliberately absent from `fitted`.
 ## Calibration, outputs, and failure handling
 
 ```julia
-estimate(Model, seasons; config = (), target = [:doy, :match], verbose = false)
+estimate(Model, seasons; config = (), target = [:doy, :event_day, :match], verbose = false)
 simulate(Model, one_season; config = (), index = :date, stop = :stop, verbose = false)
 calibrate(Model, seasons, observations;
     parameters, config = (), penalty = nothing, optim = (MaxSteps = 100,))
-evaluate(observations, predicted; index = :year, target = :doy, metric = :rmse)
-figure = visualize(predicted, :year, :doy; kind = :scatterline)
-visualize!(figure, observations, :year, :doy; kind = :scatter)
+heldout = normalize(observations, valid)
+evaluate(heldout, predicted; index = :year, target = :event_day, metric = :rmse)
+figure = visualize(predicted, :year, :event_day; kind = :scatterline)
+visualize!(figure, heldout, :year, :event_day; kind = :scatter)
 ```
 
 The [visualization guide](visualization.md) gives executable accumulation,

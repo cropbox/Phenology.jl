@@ -8,8 +8,6 @@ recorded = retrieve(JMAPhenology; station = 662, item = 5, start = 2016, stop = 
 observations = filter(row -> row.status == :present && row.source_status in (8, 9), recorded)
 @assert observations.year == collect(2016:2020) "Review JMA coverage and remarks before fitting"
 @assert all(300 .< observations.monthday .< 600) "Review nominal vs. occurrence years"
-# Table-based Cropbox evaluation expects matching units on both sides.
-observations.doy = observations.doy .* u"d"
 
 met = retrieve(NASAPower; latitude = 35.69, longitude = 139.75,
     start = Date(2016, 1, 1), stop = Date(2020, 5, 31), time_standard = :lst)
@@ -24,8 +22,8 @@ fitted = calibrate(GD, train, observations;
     config = (input, fixed), parameters = (Rd = (50, 600),),
     optim = (MaxSteps = 40, TraceMode = :silent))
 estimated = estimate(GD, valid; config = (input, fixed, fitted))
-heldout = subset(observations, :year => ByRow(in(valid_years)))
-rmse = evaluate(heldout, estimated; index = :year, target = :doy, metric = :rmse)
+heldout = normalize(observations, valid)
+rmse = evaluate(heldout, estimated; index = :year, target = :event_day, metric = :rmse)
 
 println("JMA observations: ", nrow(observations), "; fitting years: 2016–2018")
 println("validation 2019–2020: reached $(count(estimated.match))/$(nrow(estimated)), RMSE $rmse")

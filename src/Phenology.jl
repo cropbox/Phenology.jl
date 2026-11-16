@@ -44,7 +44,7 @@ include("workflow.jl")
 
 export PhenologyModel, TemperatureInput
 export NASAPower, KMAASOS, JMAPhenology
-export retrieve, resample, configure, estimate
+export retrieve, resample, configure, normalize, estimate
 export FixedDelay, DegreeDay, CappedDegreeDay
 export SigmoidForcing, UniForc, BetaForcing
 export StandardTemperature, ThermalPeriod, MinimumPeriodThermalSum

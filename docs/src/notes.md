@@ -8,7 +8,7 @@ analysis scripts.
 
 The package provides 19 model systems — 18 with daily reference fixtures and
 `PhenoFlex` with its published hourly recurrence — plus small `retrieve`,
-`resample`, `configure`, and `estimate` interfaces and an event-aware `calibrate`
+`resample`, `configure`, `normalize`, and `estimate` interfaces and an event-aware `calibrate`
 method. Cropbox continues to own trajectories, optimization, metrics, plots,
 and configuration.
 
@@ -49,11 +49,15 @@ prediction studies require separately governed evidence.
 ## Deliberately excluded
 
 An earlier prototype included prediction-case objects, weather preparation,
-observation and comparison helpers, model specifications, named calibration
+generic observation and comparison helpers, model specifications, named calibration
 profiles, suites, split strategies, nested validation records, learned ensemble
 weights, and provenance tables. All were removed because none had a stable
 enough phenology-specific contract to freeze into API; they remain ordinary
 DataFrames or Cropbox code in the analysis layer.
+
+The narrower `normalize` operation now shares the existing event-coordinate
+conversion between calibration and validation. It does not define cohorts,
+split strategies, metrics, or result objects.
 
 Calibration-year selection, repeated fits, moving windows, domain-transfer
 matrices, multistart diagnostics, statistical inference, and result manifests

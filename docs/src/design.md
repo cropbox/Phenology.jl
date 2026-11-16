@@ -94,13 +94,19 @@ code alone would invite a misleading interpretation.
 | equations and scientific interpretation | Phenology model files |
 | external data retrieval and time transformation | `retrieve`, `resample` |
 | season configuration and terminal projection | `configure`, `estimate` |
-| event-calibration observation checks and non-reach loss | Phenology `calibrate` method |
+| observation selection and event-coordinate conversion | `normalize`, shared by calibration and validation |
+| event-calibration non-reach loss | Phenology `calibrate` method |
 | execution, optimizer, metrics, plots, configuration, sweeps | Cropbox |
 
 A helper must add a stable phenological operation, not rename an existing
 Cropbox function. Tables are DataFrames and configurations are Cropbox
 `Config` values. Ensemble aggregation and experimental design remain ordinary
 analysis code.
+
+`normalize` exposes the observation conversion already needed by calibration;
+it adds no evaluation engine or result type. Native Cropbox table operations
+consume its `year`/`event_day` output directly. An explicit coordinate choice
+is required when several date columns are present; no precedence is inferred.
 
 `configure(Model, year)` is a model-specific method of `Cropbox.configure`,
 not a second configuration type or merger. It supplies the common season

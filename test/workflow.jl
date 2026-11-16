@@ -366,7 +366,8 @@ end
         @test event.year == 2020 && event.match
         @test (event.date, event.doy, event.event_day) == (date, doy * u"d", day * u"d")
     end
-    @test propertynames(estimate(FixedDelay, winter; config = (De = 1,))) == [:year, :doy, :match]
+    @test propertynames(estimate(FixedDelay, winter; config = (De = 1,))) ==
+        [:year, :doy, :event_day, :match]
 
     # Calendar DOYs are 362 days apart; the actual events are only three days apart.
     early = estimate(FixedDelay, winter; config = (De = 1,), target)
@@ -440,7 +441,7 @@ end
         @test only(predicted.time) == ZonedDateTime(expected_time, tz"UTC")
         @test only(predicted.doy) == dayofyear(expected_time) * u"d"
 
-        training = Phenology._validate_observations(observed, [season])
+        training = normalize(observed, [season])
         @test training.year == scored.year && only(training.event_day) ≈ only(scored.event_day)
         error = evaluate(scored, predicted; index = :year, target = :event_day)
         @test error ≈ expected_time - only(observed.time)
@@ -478,9 +479,9 @@ end
             ZonedDateTime(2020, 3, 9, tz"America/New_York") -
                 ZonedDateTime(2020, 1, 1, tz"America/New_York") + 1u"d", u"d")]
     )
-    dated = Phenology._validate_observations(DataFrame(year = [2020], date = [Date(2020, 3, 9)]), [dst])
+    dated = normalize(DataFrame(year = [2020], date = [Date(2020, 3, 9)]), [dst])
     @test dated.year == midnight.year && only(dated.event_day) ≈ only(midnight.event_day)
-    doy = Phenology._validate_observations(DataFrame(year = [2020], doy = [69]), [dst])
+    doy = normalize(DataFrame(year = [2020], doy = [69]), [dst])
     @test midnight.year == doy.year && only(midnight.event_day) ≈ only(doy.event_day)
     @test only(midnight.event_day) ≈ 69u"d" - 1u"hr"
     @test evaluate(midnight, predicted; index = :year, target = :event_day) ≈ 1u"hr"
@@ -488,10 +489,72 @@ end
         instant = ZonedDateTime(DateTime(endpoint), tz"America/New_York")
         day = float(Cropbox.unitfy(instant - ZonedDateTime(2020, 1, 1, tz"America/New_York") + 1u"d", u"d"))
         for (coordinate, value) in (:date => endpoint, :time => instant, :event_day => day)
-            @test only(Phenology._validate_observations(
+            @test only(normalize(
                 DataFrame(:year => [2020], coordinate => [value]), [dst]).event_day) ≈ day
         end
     end
+end
+
+@testset "public observation normalization" begin
+    observations = DataFrame(year = [2021, 2020], date = [Date(2021, 3, 1), Date(2020, 3, 1)])
+    seasons = configure.(GD, 2020:2021)
+    expected = DataFrame(year = [2021, 2020], event_day = [60, 61]u"d")
+    before = deepcopy(observations)
+    for selection in (seasons, Tuple(seasons), 2020:2021, (2020, 2021))
+        @test normalize(observations, selection) == expected
+    end
+    @test normalize(observations, seasons[1]) == expected[2:2, :]
+    @test normalize(observations, 2020) == expected[2:2, :]
+    @test normalize(@view(observations[:, :]), seasons) == expected
+    @test normalize(expected, seasons) == expected
+    @test observations == before
+    @test propertynames(normalize(observations, seasons)) == [:year, :event_day]
+    @test_throws ArgumentError normalize(observations, ())
+    @test_throws ArgumentError normalize(observations, [:not_a_season])
+    @test_throws r"unique years" normalize(observations, [seasons[1], seasons[1]])
+    @test_throws r"missing requested years" normalize(observations[1:1, :], seasons)
+    @test_throws r"at most one row" normalize(vcat(observations, observations), seasons)
+
+    # Multiple date representations are accepted only with an explicit choice.
+    repeated = DataFrame(year = [2020], date = [Date(2019, 12, 31)],
+        time = [DateTime(2019, 12, 31, 12)], doy = [366], event_day = [0.5])
+    original = deepcopy(repeated)
+    @test_throws r"select the intended coordinate with target" normalize(repeated, 2020)
+    @test only(normalize(repeated, 2020; target = :date).event_day) == 0u"d"
+    @test only(normalize(repeated, 2020; target = :time).event_day) == 0.5u"d"
+    @test normalize(repeated, 2020; target = :time) == normalize(repeated, 2020; target = :event_day)
+    @test_throws r"outside season" normalize(repeated, 2020; target = :doy)
+    for target in (:temperature, :missing, [:time], "time")
+        @test_throws r"target must name" normalize(repeated, 2020; target)
+    end
+    @test_throws r"target must name" normalize(observations, seasons; target = :time)
+    @test repeated == original
+
+    # A requested validation gap must not silently shrink the scored cohort.
+    incomplete = DataFrame(year = [2020, 2021], date = [Date(2020, 3, 1), missing])
+    @test normalize(incomplete, 2020) == expected[2:2, :]
+    @test_throws r"observation date for year 2021 is missing" normalize(incomplete, 2021)
+
+    winter = configure.(FixedDelay, 2019:2021; start = (12, 29), stop = (1, 5))
+    recorded = DataFrame(year = 2019:2021, date = Date.(2018:2020, 12, 30))
+    training = normalize(recorded, winter[1:2])
+    Random.seed!(17)
+    raw_fit = calibrate(FixedDelay, winter[1:2], recorded;
+        parameters = (De = (0, 6),), optim = (MaxSteps = 50, TraceMode = :silent))
+    Random.seed!(17)
+    normalized_fit = calibrate(FixedDelay, winter[1:2], training;
+        parameters = (De = (0, 6),), optim = (MaxSteps = 50, TraceMode = :silent))
+    @test raw_fit == normalized_fit
+    predicted = estimate(FixedDelay, winter[3]; config = raw_fit)
+    @test evaluate(normalize(recorded, winter[3]), predicted;
+        index = :year, target = :event_day) == 0u"d"
+    @test normalize(predicted, winter[3]; target = :event_day) ==
+        normalize(recorded, winter[3])
+    @test_throws r"exactly one" calibrate(FixedDelay, winter[3], predicted;
+        parameters = (De = (0, 6),), optim = (MaxSteps = 1, TraceMode = :silent))
+    missed = estimate(FixedDelay, winter[3]; config = (De = 10,))
+    @test isnan(only(missed.event_day)) && !only(missed.match)
+    @test_throws r"match=true" normalize(missed, winter[3]; target = :event_day)
 end
 
 @testset "observation date coordinates" begin
@@ -502,27 +565,27 @@ end
         DataFrame(year = [2020, 2021], event_day = [-24, 0]u"hr"),
     )
         before = deepcopy(observations)
-        @test Phenology._validate_observations(observations, seasons) ==
+        @test normalize(observations, seasons) ==
             DataFrame(year = [2020, 2021], event_day = [-1, 0]u"d")
         @test observations == before
     end
     spring = DataFrame(year = [2020, 2021], date = [Date(2020, 3, 1), Date(2021, 3, 1)])
     legacy = DataFrame(year = [2020, 2021], doy = [61, 60])
-    @test Phenology._validate_observations(spring, seasons) ==
-        Phenology._validate_observations(legacy, seasons)
+    @test normalize(spring, seasons) ==
+        normalize(legacy, seasons)
     leap_year = configure(FixedDelay, 2020; start = (1, 1), stop = (12, 31))
-    @test only(Phenology._validate_observations(
+    @test only(normalize(
         DataFrame(year = [2020], doy = [366]), [leap_year]).event_day) == 366u"d"
-    @test_throws ArgumentError Phenology._validate_observations(
+    @test_throws ArgumentError normalize(
         DataFrame(year = [2021], doy = [366]), seasons[2:2])
-    @test only(Phenology._validate_observations(
+    @test only(normalize(
         DataFrame(year = [2020], event_day = [0.5]), seasons[1:1]).event_day) == 0.5u"d"
     for coordinate in (:doy, :event_day), invalid in (missing, NaN, Inf, "1", 1u"K")
-        @test_throws ArgumentError Phenology._validate_observations(
+        @test_throws ArgumentError normalize(
             DataFrame(:year => [2020], coordinate => [invalid]), seasons[1:1])
     end
     for invalid in (missing, DateTime(2020, 1, 1), "2020-01-01", 1)
-        @test_throws ArgumentError Phenology._validate_observations(
+        @test_throws ArgumentError normalize(
             DataFrame(year = [2020], date = [invalid]), seasons[1:1])
     end
     zoned = configure(GD, 2020; timezone = tz"Asia/Seoul")
@@ -532,11 +595,11 @@ end
         ZonedDateTime(2019, 12, 31, 3, tz"UTC"),
     )
         observations = DataFrame(year = [2020], time = [time])
-        @test only(Phenology._validate_observations(observations, [zoned]).event_day) == 12u"hr"
+        @test only(normalize(observations, [zoned]).event_day) == 12u"hr"
         @test only(observations.time) == time
     end
     for invalid in (missing, Date(2020, 1, 1), "2020-01-01T12:00", 1)
-        @test_throws ArgumentError Phenology._validate_observations(
+        @test_throws ArgumentError normalize(
             DataFrame(year = [2020], time = [invalid]), seasons[1:1])
     end
     for observations in (DataFrame(year = [2020]),
@@ -544,7 +607,7 @@ end
         DataFrame(year = [2020], date = [Date(2020, 1, 1)], doy = [1]),
         DataFrame(year = [2020], doy = [1], event_day = [1]),
         DataFrame(year = [2020], date = [Date(2020, 1, 1)], time = [DateTime(2020, 1, 1)]))
-        @test_throws ArgumentError Phenology._validate_observations(observations, seasons[1:1])
+        @test_throws ArgumentError normalize(observations, seasons[1:1])
     end
 
     # Terminal dates with match=false are not observations; held-out gaps stay irrelevant.
@@ -552,11 +615,11 @@ end
         date = [Date(2019, 12, 30), Date(2020, 12, 31), missing, missing],
         match = [true, true, false, missing])
     before = deepcopy(extended)
-    @test Phenology._validate_observations(extended, seasons) ==
+    @test normalize(extended, seasons) ==
         DataFrame(year = [2020, 2021], event_day = [-1, 0]u"d")
     @test isequal(extended, before)
     for invalid in (false, missing, 1)
-        @test_throws ArgumentError Phenology._validate_observations(
+        @test_throws ArgumentError normalize(
             DataFrame(year = [2020], date = [Date(2020, 1, 1)], match = [invalid]), seasons[1:1])
     end
 end
@@ -571,7 +634,7 @@ end
         :doy => 6, :doy => 300, :doy => 364, :doy => 365, :doy => 366,
         :event_day => -2u"d" - 1u"s", :event_day => 5u"d" + 1u"s",
     )
-        @test_throws r"outside season" Phenology._validate_observations(
+        @test_throws r"outside season" normalize(
             DataFrame(:year => [2020], coordinate => [invalid]), [season])
     end
     for (date, day) in ((Date(2019, 12, 29), -2), (Date(2020, 1, 5), 5))
@@ -580,19 +643,19 @@ end
             :date => date, :time => DateTime(date),
             :time => astimezone(instant, tz"Asia/Seoul"), :event_day => day * u"d",
         )
-            @test only(Phenology._validate_observations(
+            @test only(normalize(
                 DataFrame(:year => [2020], coordinate => [value]), [season]).event_day) == day * u"d"
         end
     end
-    # The default DOY display is not a lossless observation coordinate.
-    displayed = estimate(FixedDelay, season; config = (De = 1,))
+    # Calendar DOY alone is not a lossless observation coordinate.
+    displayed = estimate(FixedDelay, season; config = (De = 1,), target = [:doy, :match])
     @test_throws r"outside season" calibrate(FixedDelay, season, displayed;
         parameters = (De = (0, 7),), optim = (MaxSteps = 1, TraceMode = :silent))
     recorded = estimate(FixedDelay, season; config = (De = 1,), target = [:time, :event_day, :match])
-    @test Phenology._validate_observations(select(recorded, :year, :time), [season]) ==
+    @test normalize(select(recorded, :year, :time), [season]) ==
         select(recorded, :year, :event_day)
     for coordinate in (:date, :time, :doy, :event_day)
-        @test_throws Regex("observation $coordinate for year 2020 is missing") Phenology._validate_observations(
+        @test_throws Regex("observation $coordinate for year 2020 is missing") normalize(
             DataFrame(:year => [2020], coordinate => [missing]), [season])
     end
 end
@@ -604,12 +667,12 @@ end
         ((10, 31), (11, 2), DateTime(2020, 11, 1, 1, 30)),
     )
         season = configure(FixedDelay, 2020; start, stop, step = 1u"hr", timezone = zone)
-        @test_throws r"explicit ZonedDateTime" Phenology._validate_observations(
+        @test_throws r"explicit ZonedDateTime" normalize(
             DataFrame(year = [2020], time = [local_time]), [season])
     end
     fall = configure(FixedDelay, 2020; start = (10, 31), stop = (11, 2), step = 1u"hr", timezone = zone)
     repeated = [
-        only(Phenology._validate_observations(
+        only(normalize(
             DataFrame(year = [2020],
                 time = [ZonedDateTime(DateTime(2020, 11, 1, 1, 30), zone, occurrence)]), [fall]).event_day)
         for occurrence in 1:2
@@ -620,14 +683,14 @@ end
     chile = configure(FixedDelay, 2020; start = (9, 5), stop = (9, 7),
         step = 1u"hr", timezone = tz"America/Santiago")
     for (coordinate, value) in (:date => Date(2020, 9, 6), :doy => dayofyear(Date(2020, 9, 6)))
-        @test_throws r"explicit ZonedDateTime" Phenology._validate_observations(
+        @test_throws r"explicit ZonedDateTime" normalize(
             DataFrame(:year => [2020], coordinate => [value]), [chile])
     end
 
     # A date is midnight; noon is an explicit observation-time choice.
     hourly = configure(GD, 2020; start = (1, 1), stop = (1, 3), step = 1u"hr")
-    midnight = Phenology._validate_observations(DataFrame(year = [2020], date = [Date(2020, 1, 1)]), [hourly])
-    noon = Phenology._validate_observations(DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 12)]), [hourly])
+    midnight = normalize(DataFrame(year = [2020], date = [Date(2020, 1, 1)]), [hourly])
+    noon = normalize(DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 12)]), [hourly])
     @test only(noon.event_day - midnight.event_day) == 12u"hr"
     met = hourly_weather(DateTime(2020, 1, 1), DateTime(2020, 1, 3); temperature = 24.0)
     predicted = estimate(GD, hourly; config = (weather = met, Ds = 0, Tb = 0, Rd = 12), target = [:event_day, :match])
@@ -752,7 +815,7 @@ end
         note = ["train", "train", "held out", "held out", "held out"],
     )
     before = deepcopy(extended)
-    selected = Phenology._validate_observations(extended, seasons)
+    selected = normalize(extended, seasons)
     @test selected == DataFrame(year = [2020, 2021], event_day = [4.0, 4.0]u"d")
     @test isequal(extended, before)
     fit_with_holdout = calibrate(FixedDelay, seasons, extended;
@@ -760,15 +823,15 @@ end
     @test Cropbox.option(fit_with_holdout, :FixedDelay, :De) == 3u"d"
     @test isequal(extended, before)
     for invalid in (missing, NaN, Inf, 0.0, 367.0)
-        @test_throws ArgumentError Phenology._validate_observations(
+        @test_throws ArgumentError normalize(
             DataFrame(year = [2020, 2021], doy = [invalid, 4.0]), seasons)
     end
-    @test_throws ArgumentError Phenology._validate_observations(
+    @test_throws ArgumentError normalize(
         extended, [seasons[1], seasons[1]])
-    @test_throws ArgumentError Phenology._validate_observations(
+    @test_throws ArgumentError normalize(
         extended, [configure()])
     for invalid_year in (missing, "2022", 2022.0)
-        @test_throws ArgumentError Phenology._validate_observations(
+        @test_throws ArgumentError normalize(
             DataFrame(year = Any[2020, 2021, invalid_year], doy = [4.0, 4.0, missing]),
             seasons)
     end

@@ -17,7 +17,7 @@ digraph architecture {
 
     prepare [label="DATA PREPARATION\nretrieve(Source; ...): weather / events\nNASA POWER / KMA ASOS / JMA phenology\nresample(weather, support; ...)\nretrieve.jl / resample.jl"];
     seasons [label="MODEL CONFIGURATION\nconfigure(Model, year; ...)\nyear + window + step + timezone\nconfigure.jl"];
-    adapters [label="EVENT WORKFLOW\nestimate(...)\nseason-aware simulate / calibrate\nworkflow.jl"];
+    adapters [label="EVENT WORKFLOW\nestimate(...) / normalize(observations, seasons)\nseason-aware simulate / calibrate\nworkflow.jl"];
     {rank=same; prepare; seasons; adapters;}
     prepare -> seasons -> adapters [style=invis, weight=20];
 

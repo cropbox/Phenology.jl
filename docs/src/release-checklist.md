@@ -6,7 +6,7 @@ publish, tag, or register the package.
 
 ## Current source snapshot
 
-The source review on **2026-11-10** confirms:
+The current package contract is:
 
 - `Project.toml` retains `0.1.0-DEV` and now requires Julia `1.13` and Cropbox
   `0.4.2` (at least 0.4.2, below 0.5.0). Cropbox itself requires Julia 1.13.
@@ -21,9 +21,11 @@ The source review on **2026-11-10** confirms:
   redistribution terms must be selected before public distribution.
 - Tests, examples, and reference-fixture generators are present. Restricted
   historical research inputs remain outside the public fixture contract.
-- The public interface remains nine verbs, three source tags, two shared
-  systems, and 19 concrete models. No new wrapper types, submodules, runtime
-  dependencies, or compatibility aliases were introduced by this cleanup.
+- The public interface provides ten verbs, three source tags, two shared
+  systems, and 19 concrete models. `normalize` shares the calibration
+  observation conversion with validation; default estimates now include
+  `event_day`. No new wrapper types, submodules, or runtime dependencies
+  are needed for these changes.
 
 ## Gates before distribution
 

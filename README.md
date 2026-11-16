@@ -57,9 +57,9 @@ from the checkout's root directory, then run:
 
 ```julia
 using Pkg
-Pkg.activate(; temp=true)
+Pkg.activate(; temp = true)
 Pkg.add(["Cropbox", "DataFrames", "Statistics", "TimeZones"])
-Pkg.develop(path=pwd())
+Pkg.develop(path = pwd())
 include("examples/estimate.jl")
 ```
 
@@ -84,17 +84,17 @@ working in that environment; it is not required by the isolated setup above.
 using Cropbox, DataFrames, Dates, Phenology
 
 dates = collect(Date(2019, 10, 1):Day(1):Date(2021, 5, 31))
-met = DataFrame(date=dates, temperature=fill(10.0, length(dates)))
+met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
 
-estimate(GD, 2020:2021; config=(weather=met, Ds=0, Tb=5, Rd=100))
+estimate(GD, 2020:2021; config = (weather = met, Ds = 0, Tb = 5, Rd = 100))
 ```
 
 The result has one row per season: `year`, day-valued `doy`, and Boolean
-`match`. An unreached event has `match=false` and `doy=NaN`, never a substituted
+`match`. An unreached event has `match = false` and `doy = NaN`, never a substituted
 horizon date. Report reach coverage alongside error metrics; an ordinary mean
 or unfiltered metric propagates `NaN`.
 
-For events that may cross New Year or use a subdaily step, request `target=[:event_day, :match]`
+For events that may cross New Year or use a subdaily step, request `target = [:event_day, :match]`
 for scoring or averaging. `event_day` retains elapsed time from January 1
 at midnight in the season's timezone = 1 day, including fractions of a day;
 `doy` retains its calendar meaning. Cropbox handles the clock and unit
@@ -107,8 +107,8 @@ Integer years use 1 October of the preceding year through 31 May. For another
 window or time step, pass a configuration instead:
 
 ```julia
-season = configure(GD, 2020; start=(1, 1), stop=(5, 31))
-estimate(GD, season; config=(weather=met, Ds=0, Tb=5, Rd=100))
+season = configure(GD, 2020; start = (1, 1), stop = (5, 31))
+estimate(GD, season; config = (weather = met, Ds = 0, Tb = 5, Rd = 100))
 ```
 
 Models default to daily steps except for `PhenoFlex` (`PF`), which defaults to
@@ -143,12 +143,12 @@ The [tutorial](docs/src/tutorial.md) supplies these inputs and runs the complete
 workflow.
 
 ```julia
-input = TemperatureInput => (; weather=met)
-fixed = GD => (Ds=0, Tb=5)
+input = TemperatureInput => (; weather = met)
+fixed = GD => (Ds = 0, Tb = 5)
 fitted = calibrate(GD, train, observations;
-    config=(input, fixed), parameters=(Rd=(50, 300),))
-estimated = estimate(GD, valid; config=(input, fixed, fitted),
-    target=[:event_day, :match])
+    config = (input, fixed), parameters = (Rd = (50, 300),))
+estimated = estimate(GD, valid; config = (input, fixed, fitted),
+    target = [:event_day, :match])
 ```
 
 Here `train` and `valid` select seasons. Each training year needs one observed
@@ -170,7 +170,7 @@ have already been prepared; retain both, since a fit does not store fixed values
 ```julia
 members = estimate(
     (GD => (fixed_gd, fitted_gd), DTS => (fixed_dts, fitted_dts)),
-    valid; config=input, target=[:event_day, :match],
+    valid; config = input, target = [:event_day, :match],
 )
 ```
 
@@ -190,8 +190,8 @@ The package distributes **no weather or phenology observation datasets**.
 
 ```julia
 met = retrieve(NASAPower;
-    latitude=37.57, longitude=126.98,
-    start=Date(2019, 10, 1), stop=Date(2020, 5, 31))
+    latitude = 37.57, longitude = 126.98,
+    start = Date(2019, 10, 1), stop = Date(2020, 5, 31))
 ```
 
 `resample` transforms temperature tables explicitly. These call patterns assume
@@ -200,10 +200,10 @@ an hourly table `hourly` and a table with gaps `gappy`; the runnable
 
 ```julia
 daily = resample(hourly, Day(1))
-repeated = resample(hourly, Hour(6); update=Hour(1))
+repeated = resample(hourly, Hour(6); update = Hour(1))
 filled = resample(gappy, Hour(6);
-    source_step=Hour(1), interpolate=:linear, maxgap=Hour(2))
-subdaily = resample(daily, Day(1); update=Hour(6), upsample=:linear)
+    source_step = Hour(1), interpolate = :linear, maxgap = Hour(2))
+subdaily = resample(daily, Day(1); update = Hour(6), upsample = :linear)
 ```
 
 `support` (the second argument) defines averaging blocks; `update` defines the

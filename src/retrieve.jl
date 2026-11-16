@@ -8,7 +8,7 @@ function _query_escape(value)
         if unreserved
             write(output, byte)
         else
-            print(output, '%', uppercase(string(byte; base=16, pad=2)))
+            print(output, '%', uppercase(string(byte; base = 16, pad = 2)))
         end
     end
     String(take!(output))
@@ -47,7 +47,7 @@ function _redact_secret(message, secret)
     )
 end
 
-function _request_bytes(url; secret=nothing)
+function _request_bytes(url; secret = nothing)
     output = IOBuffer()
     response = try
         Downloads.request(url; output)
@@ -62,7 +62,7 @@ function _request_bytes(url; secret=nothing)
     take!(output)
 end
 
-function _request_text(url; secret=nothing)
+function _request_text(url; secret = nothing)
     text = String(_request_bytes(url; secret))
     isvalid(text) || throw(ArgumentError("data source returned invalid UTF-8 text"))
     text
@@ -81,12 +81,12 @@ function _jma_phenology_table(payload, station, item, start, stop)
     # JMA's fixed CSV layout is Shift_JIS. Commas/newlines cannot occur inside
     # its multibyte characters. Read only ASCII numeric fields; do not decode
     # or return the Japanese names, and do not treat this as a general CSV reader.
-    lines = split(String(payload), '\n'; keepempty=false)
+    lines = split(String(payload), '\n'; keepempty = false)
     length(lines) >= 3 && tryparse(Int, first(split(lines[1], ','))) == item ||
         throw(ArgumentError("JMA returned an unrecognized phenology response"))
     header = split(chomp(lines[2]), ',')
-    columns = Dict{Int,Int}()
-    for column in 3:2:length(header)-1
+    columns = Dict{Int, Int}()
+    for column in 3:2:(length(header) - 1)
         field = header[column]
         y = isascii(field) ? tryparse(Int, field) : nothing
         isnothing(y) && break  # summary statistics follow the annual columns
@@ -106,14 +106,14 @@ function _jma_phenology_table(payload, station, item, start, stop)
 
     records = map(start:stop) do y
         if !haskey(columns, y)
-            return (; year=Int(y), doy=missing, monthday=missing,
-                    status=:missing, source_status=missing)
+            return (; year = Int(y), doy = missing, monthday = missing,
+                status = :missing, source_status = missing)
         end
         column = columns[y]
-        value, flag = tryparse.(Int, fields[column:column+1])
+        value, flag = tryparse.(Int, fields[column:(column + 1)])
         (value isa Int && flag isa Int &&
             ((value == 0 && flag == 0) ||
-             (value > 0 && flag in (3, 4, 6, 7, 8, 9)))) ||
+                (value > 0 && flag in (3, 4, 6, 7, 8, 9)))) ||
             throw(ArgumentError("JMA returned an invalid value/remark for year $y"))
         doy = if value == 0
             missing
@@ -125,14 +125,14 @@ function _jma_phenology_table(payload, station, item, start, stop)
             end
         end
         status = value == 0 ? :missing : flag in (3, 4) ? :excluded : :present
-        (; year=Int(y), doy, monthday=value, status, source_status=flag)
+        (; year = Int(y), doy, monthday = value, status, source_status = flag)
     end
     insertcols!(DataFrame(records), :source => :jma_phenology,
-                :station => Int(station), :item => Int(item))
+        :station => Int(station), :item => Int(item))
 end
 
 """
-    retrieve(JMAPhenology; station, start, stop, item=5) -> DataFrame
+    retrieve(JMAPhenology; station, start, stop, item = 5) -> DataFrame
 
 Retrieve one station/item's annual observations for inclusive integer years.
 `station` is the final three digits of JMA's `47xxx` station number (Tokyo:
@@ -141,7 +141,7 @@ full bloom, `12` ginkgo budburst, `13` ginkgo leaf colouring, for example.
 
 Returns `year`, numeric `doy`, original `monthday` (month × 100 + day),
 `status`, integer `source_status` (JMA remark), `source`, `station`, and `item`.
-Zero-coded dates and absent year columns have `doy=missing`; their remarks
+Zero-coded dates and absent year columns have `doy = missing`; their remarks
 are respectively `0` and `missing`. Zero does not establish non-occurrence.
 Remarks 3/4 are `:excluded` from JMA statistics; 6/7 denote substitute
 species/items and 8/9 standard ones (even: station grounds; odd: vicinity).
@@ -162,7 +162,7 @@ and [JMA terms](https://www.jma.go.jp/jma/kishou/info/coment.html).
 """
 function retrieve(
     ::Type{JMAPhenology}; station::Integer, start::Integer, stop::Integer,
-    item::Integer=5,
+    item::Integer = 5,
 )
     !(station isa Bool) && 1 <= station <= 999 || throw(ArgumentError(
         "station must be a three-digit JMA station code between 1 and 999",
@@ -184,8 +184,7 @@ Use the type with [`retrieve`](@ref).
 """
 struct NASAPower end
 
-const _NASA_POWER_DAILY =
-    "https://power.larc.nasa.gov/api/temporal/daily/point"
+const _NASA_POWER_DAILY = "https://power.larc.nasa.gov/api/temporal/daily/point"
 
 function _power_url(latitude, longitude, start, stop, time_standard)
     _query_url(_NASA_POWER_DAILY, (
@@ -220,14 +219,14 @@ function _power_table(data, start, stop, latitude, longitude, time_standard)
     end
     _weather_table(
         dates, first.(values), last.(values);
-        source=:nasa_power, latitude=Float64(latitude),
-        longitude=Float64(longitude), time_standard,
+        source = :nasa_power, latitude = Float64(latitude),
+        longitude = Float64(longitude), time_standard,
     )
 end
 
 """
     retrieve(NASAPower; latitude, longitude, start, stop,
-             time_standard=:lst) -> DataFrame
+             time_standard = :lst) -> DataFrame
 
 Retrieve daily mean air temperature at 2 m for one point and inclusive
 `Date` bounds. `time_standard` is `:lst` (local solar time, not civil
@@ -245,7 +244,7 @@ function retrieve(
     longitude::Real,
     start::Date,
     stop::Date,
-    time_standard::Symbol=:lst,
+    time_standard::Symbol = :lst,
 )
     isfinite(latitude) && -90 <= latitude <= 90 || throw(ArgumentError(
         "latitude must be finite and between -90 and 90 degrees",
@@ -272,8 +271,7 @@ Use the type with [`retrieve`](@ref).
 """
 struct KMAASOS end
 
-const _KMA_ASOS_TEMPERATURE =
-    "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm5.php"
+const _KMA_ASOS_TEMPERATURE = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm5.php"
 const _KMA_ERROR_MARKERS = (
     "auth_key_error",
     "service error",
@@ -311,7 +309,7 @@ function _kma_asos_rows(text, expected_station)
     ))
     rows = Dict{
         DateTime,
-        Tuple{Union{Missing,Float64},Union{Missing,Symbol}},
+        Tuple{Union{Missing, Float64}, Union{Missing, Symbol}},
     }()
     for line in eachline(IOBuffer(text))
         line = strip(line)
@@ -322,8 +320,8 @@ function _kma_asos_rows(text, expected_station)
         ))
         timestamp, station, metadata, value = try
             (DateTime(fields[1], dateformat"yyyymmddHHMM"),
-             parse(Int, fields[2]), parse.(Float64, fields[3:5]),
-             parse(Float64, fields[6]))
+                parse(Int, fields[2]), parse.(Float64, fields[3:5]),
+                parse(Float64, fields[6]))
         catch
             throw(ArgumentError("KMA ASOS response contains an invalid data row"))
         end
@@ -348,7 +346,7 @@ end
 function _kma_asos_table(payloads, start, stop, station)
     returned = Dict{
         DateTime,
-        Tuple{Union{Missing,Float64},Union{Missing,Symbol}},
+        Tuple{Union{Missing, Float64}, Union{Missing, Symbol}},
     }()
     for payload in payloads
         for (timestamp, value) in _kma_asos_rows(payload, station)
@@ -366,12 +364,12 @@ function _kma_asos_table(payloads, start, stop, station)
     values = [get(returned, time, (missing, :absent)) for time in timestamps]
     _weather_table(
         timestamps, first.(values), last.(values);
-        split=true, source=:kma_asos, station=Int(station), time_standard=:kst,
+        split = true, source = :kma_asos, station = Int(station), time_standard = :kst,
     )
 end
 
 """
-    retrieve(KMAASOS; station, start, stop, key=nothing) -> DataFrame
+    retrieve(KMAASOS; station, start, stop, key = nothing) -> DataFrame
 
 Retrieve one station's hourly temperature for inclusive, hour-aligned
 `DateTime` bounds in KST. Long intervals are requested in 30-day chunks.
@@ -379,7 +377,7 @@ Retrieve one station's hourly temperature for inclusive, hour-aligned
 included in results or diagnostics.
 
 Returns `date`, `time`, numeric Celsius `temperature`, `status`,
-`source_status`, `source=:kma_asos`, `station`, and `time_standard=:kst`.
+`source_status`, `source = :kma_asos`, `station`, and `time_standard = :kst`.
 Omitted hours and non-finite values remain `missing`, with `:absent` or
 `:nonfinite` as the source reason. Rejected or unrecognized responses are
 errors, not missing observations.
@@ -392,7 +390,7 @@ function retrieve(
     station::Integer,
     start::DateTime,
     stop::DateTime,
-    key::Union{Nothing,AbstractString}=nothing,
+    key::Union{Nothing, AbstractString} = nothing,
 )
     !(station isa Bool) && 1 <= station <= 9999 || throw(ArgumentError(
         "station must be an integer between 1 and 9999",
@@ -404,7 +402,7 @@ function retrieve(
 
     payloads = map(_kma_asos_chunks(start, stop)) do (chunk_start, chunk_stop)
         _request_text(
-            _kma_asos_url(station, chunk_start, chunk_stop, api_key); secret=api_key,
+            _kma_asos_url(station, chunk_start, chunk_stop, api_key); secret = api_key,
         )
     end
     _kma_asos_table(payloads, start, stop, station)

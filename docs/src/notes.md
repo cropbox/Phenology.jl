@@ -66,7 +66,7 @@ phenology-specific operation that Cropbox does not already provide.
 Compare models under one declared contract. The default is one civil `Date` and
 one unique, finite daily mean temperature above absolute zero. A subdaily
 contract adds a local `Time` (or supplies a timestamp directly) and sets the
-same interval in `configure(Model, year; step=...)`. Each fit manifest should record
+same interval in `configure(Model, year; step = ...)`. Each fit manifest should record
 
 - temperature statistic and aggregation method;
 - input support and update interval;

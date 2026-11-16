@@ -5,7 +5,7 @@ _scope(S, x::NamedTuple) = S => x
 _scope(S, x::Tuple) = map(v -> _scope(S, v), x)
 _scope(S, x) = x
 
-function _modelconfig(S, config; purpose="config")
+function _modelconfig(S, config; purpose = "config")
     scoped = @config _scope(S, config)
     reserved = (:year, :season_start, :init, :last, :step)
     relevant = (nameof(S), :PhenologyModel, :Calendar, :Clock)
@@ -19,9 +19,9 @@ function _modelconfig(S, config; purpose="config")
 end
 
 function _seasonconfigs(S, seasons, config)
-    items = seasons isa Union{Integer,Cropbox.Config} ? [seasons] : collect(seasons)
+    items = seasons isa Union{Integer, Cropbox.Config} ? [seasons] : collect(seasons)
     isempty(items) && throw(ArgumentError("at least one season or year is required"))
-    all(item -> item isa Union{Integer,Cropbox.Config}, items) || throw(ArgumentError(
+    all(item -> item isa Union{Integer, Cropbox.Config}, items) || throw(ArgumentError(
         "each season must be an integer year or a season configuration",
     ))
     base = _modelconfig(S, config)
@@ -32,8 +32,8 @@ function _seasonconfigs(S, seasons, config)
 end
 
 """
-    configure(Model, year; start=(10, 1), stop=(5, 31), step=1u"d",
-              timezone=tz"UTC") -> Cropbox.Config
+    configure(Model, year; start = (10, 1), stop = (5, 31), step = 1u"d",
+              timezone = tz"UTC") -> Cropbox.Config
 
 Build the execution configuration for one prediction season of `Model`.
 The default step is daily, except for [`PhenoFlex`](@ref), which uses its
@@ -55,7 +55,7 @@ default step. Biological start rules and parameter defaults stay in the model.
 
 ```julia
 seasons = configure.(GD, 1990:2021)
-config = @config(TemperatureInput => (; weather=met), seasons[1])
+config = @config(TemperatureInput => (; weather = met), seasons[1])
 ```
 
 The simulation and input boundaries are closed, `[start, stop]`, so the weather
@@ -66,18 +66,18 @@ interval ending at the terminal boundary is therefore `[start, stop)`.
 function configure(
     ::Type{<:PhenologyModel},
     year::Integer;
-    start=(10, 1),
-    stop=(5, 31),
-    step=1u"d",
-    timezone=tz"UTC",
+    start = (10, 1),
+    stop = (5, 31),
+    step = 1u"d",
+    timezone = tz"UTC",
 )
     t1 = Date(year, stop...)
     t0 = Date(start >= stop ? year - 1 : year, start...)
     @config(
-        :PhenologyModel => (year=year, season_start=t0),
+        :PhenologyModel => (year = year, season_start = t0),
         :Calendar => (
-            init=ZonedDateTime(DateTime(t0), timezone),
-            last=ZonedDateTime(DateTime(t1), timezone),
+            init = ZonedDateTime(DateTime(t0), timezone),
+            last = ZonedDateTime(DateTime(t1), timezone),
         ),
         :Clock => :step => step,
     )

@@ -2,25 +2,25 @@
 # Data are requested at runtime and remain in memory, never package fixtures.
 using Cropbox, DataFrames, Dates, Phenology, Test, TimeZones
 
-function test_degree_day(weather; step=1, timezone=tz"UTC")
+function test_degree_day(weather; step = 1, timezone = tz"UTC")
     @test all(==(:present), weather.status)
     @test !any(ismissing, weather.temperature)
     @test all(isfinite, weather.temperature)
 
     first_date, last_date = first(weather.date), last(weather.date)
     season = configure(GD, year(last_date);
-        start=(month(first_date), day(first_date)),
-        stop=(month(last_date), day(last_date)), step=step * u"d", timezone)
+        start = (month(first_date), day(first_date)),
+        stop = (month(last_date), day(last_date)), step = step * u"d", timezone)
     # GD's start is relative to January 1, not to the execution window.
-    parameters = (; weather, Ds=dayofyear(first_date) - 1, Tb=5, Rd=10)
+    parameters = (; weather, Ds = dayofyear(first_date) - 1, Tb = 5, Rd = 10)
 
     # Independent interval-ending degree-day calculation, not a frozen
     # prediction that would become stale when the provider revises its data.
-    heat = [0.0; cumsum(max.(weather.temperature[1:end-1] .- parameters.Tb, 0) .* step)]
+    heat = [0.0; cumsum(max.(weather.temperature[1:(end - 1)] .- parameters.Tb, 0) .* step)]
     crossing = findfirst(>=(parameters.Rd), heat)
     @test !isnothing(crossing)
     result = estimate(GD, season;
-        config=parameters, target=[:date, :doy, :match])
+        config = parameters, target = [:date, :doy, :match])
     @test nrow(result) == 1
     @test only(result.match) == !isnothing(crossing)
     if !isnothing(crossing)
@@ -28,15 +28,15 @@ function test_degree_day(weather; step=1, timezone=tz"UTC")
         @test only(result.doy) == dayofyear(weather.date[crossing]) * u"d"
     end
 
-    unreached = estimate(GD, season; config=(; parameters..., Rd=1e9))
+    unreached = estimate(GD, season; config = (; parameters..., Rd = 1e9))
     @test !only(unreached.match)
     @test isnan(Cropbox.deunitfy(only(unreached.doy), u"d"))
 end
 
 @testset "NASA POWER live retrieval → resampling → prediction" begin
     weather = retrieve(NASAPower;
-        latitude=37.57, longitude=126.98,
-        start=Date(2020, 7, 1), stop=Date(2020, 7, 8), time_standard=:utc)
+        latitude = 37.57, longitude = 126.98,
+        start = Date(2020, 7, 1), stop = Date(2020, 7, 8), time_standard = :utc)
 
     @test weather.date == collect(Date(2020, 7, 1):Day(1):Date(2020, 7, 8))
     @test all(==(:nasa_power), weather.source)
@@ -48,7 +48,7 @@ end
     @test coarse.date == weather.date[1:2:end]
     @test coarse.temperature ≈
         (weather.temperature[1:2:end] .+ weather.temperature[2:2:end]) ./ 2
-    test_degree_day(coarse; step=2)
+    test_degree_day(coarse; step = 2)
 end
 
 @testset "JMA + NASA live retrieval → calibration → held-out prediction" begin
@@ -76,8 +76,8 @@ end
         @test_skip false
     else
         hourly = retrieve(KMAASOS;
-            station=108, start=DateTime(2020, 7, 1),
-            stop=DateTime(2020, 7, 2, 23))
+            station = 108, start = DateTime(2020, 7, 1),
+            stop = DateTime(2020, 7, 2, 23))
         timestamps = collect(DateTime(2020, 7, 1):Hour(1):DateTime(2020, 7, 2, 23))
         @test hourly.date == Date.(timestamps)
         @test hourly.time == Time.(timestamps)
@@ -94,6 +94,6 @@ end
             sum(hourly.temperature[1:24]) / 24,
             sum(hourly.temperature[25:48]) / 24,
         ]
-        test_degree_day(daily; timezone=tz"Asia/Seoul")
+        test_degree_day(daily; timezone = tz"Asia/Seoul")
     end
 end

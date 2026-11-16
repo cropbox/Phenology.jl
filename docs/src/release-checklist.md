@@ -87,7 +87,7 @@ Dependency caches were reused, with the registry updated only in the temporary d
 - Calibration examples select the intended held-out observations before scoring;
   their previous partial-match warnings are not suppressed. The live example
   uses the same cohort-selection pattern but was not downloaded or rerun here.
-- Full `Pkg.test("Phenology"; allow_reresolve=false)` passed **542 assertions**,
+- Full `Pkg.test("Phenology"; allow_reresolve = false)` passed **542 assertions**,
   including all **11 Aqua** checks and **24 visualization/evaluation** checks.
   Both Makie and UnicodePlots cover grouped tables, parity plots, date text,
   phase flags, and non-reach. Partly unreached event series keep their `NaN` gaps;
@@ -123,7 +123,7 @@ with Julia **1.13.3** on macOS ARM64. The lower bound was pinned. Package and
 artifact caches were reused; this was not an empty-cache installation. Local
 development manifests and the adjacent Cropbox checkout were unchanged.
 
-- Full `Pkg.test("Phenology"; allow_reresolve=false)` passed on both versions:
+- Full `Pkg.test("Phenology"; allow_reresolve = false)` passed on both versions:
   **528 assertions**, including all **11 Aqua** checks and **10 plotting**
   assertions. No quality check was skipped. The old FunctionalCollections
   persistent-task failure is no longer present in these dependency graphs.
@@ -293,7 +293,7 @@ manuscript work, development manifests, and adjacent repositories were preserved
 
 Verification used Julia **1.13.3**. The local development environment passed
 143 weather/retrieval assertions and 135 model assertions. Documenter completed
-with executable examples, doctests, and `checkdocs=:exports`; all relative
+with executable examples, doctests, and `checkdocs = :exports`; all relative
 Markdown links in the README and documentation were checked. Live source
 downloads and the minimum-Julia CI matrix were not rerun in this pass.
 

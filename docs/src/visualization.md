@@ -15,20 +15,20 @@ using Cropbox, DataFrames, Dates, Phenology, Statistics
 
 dates = collect(Date(2015, 10, 1):Day(1):Date(2021, 5, 31))
 temperature(d) = 12 - 11cospi(2 * (dayofyear(d) - 15) / 365) + 0.3 * (year(d) - 2016)
-met = DataFrame(date=dates, temperature=temperature.(dates))
-input = TemperatureInput => (; weather=met)
+met = DataFrame(date = dates, temperature = temperature.(dates))
+input = TemperatureInput => (; weather = met)
 
 trajectory = simulate(GD, 2020;
-    config=(input, GD => (Ds=0, Tb=5, Rd=120)),
-    target=[:forcing, :forcing_requirement, :match])
+    config = (input, GD => (Ds = 0, Tb = 5, Rd = 120)),
+    target = [:forcing, :forcing_requirement, :match])
 figure = visualize(trajectory, :date, [:forcing, :forcing_requirement];
-    kind=:line, names=["Accumulated", "Required"], xlab="Date", ylab="Forcing")
-visualize!(figure, last(trajectory.date), last(trajectory.forcing), "Event"; align=:right)
+    kind = :line, names = ["Accumulated", "Required"], xlab = "Date", ylab = "Forcing")
+visualize!(figure, last(trajectory.date), last(trajectory.forcing), "Event"; align = :right)
 ```
 
 The run ends at its event boundary. Temperature, chilling, and forcing may
 have different dimensions: plot them separately rather than hiding unlike
-units on one axis. Phase flags can be inspected with `kind=:step`. Text
+units on one axis. Phase flags can be inspected with `kind = :step`. Text
 annotations accept `Date` and `DateTime`; the example uses the event's actual
 date and accumulation, not a second hard-coded threshold.
 
@@ -40,15 +40,15 @@ specified, not fitted; all weather is synthetic.
 
 ```@example plots
 members = estimate(
-    (GD => (Ds=0, Tb=5, Rd=120), DTS => (Ds=0, Ts=10, Ea=20, Rd=60)),
-    2016:2021; config=input)
+    (GD => (Ds = 0, Tb = 5, Rd = 120), DTS => (Ds = 0, Ts = 10, Ea = 20, Rd = 60)),
+    2016:2021; config = input)
 @assert all(members.match) # hide
 ensemble = combine(groupby(members, :year),
     :doy => mean => :doy, :match => all => :match)
-figure = visualize(members, :year, :doy; group=:model,
-    kind=:scatterline, names=["GD", "DTS"],
-    xlab="Year", ylab="Event DOY")
-visualize!(figure, ensemble, :year, :doy; kind=:scatterline, name="Mean")
+figure = visualize(members, :year, :doy; group = :model,
+    kind = :scatterline, names = ["GD", "DTS"],
+    xlab = "Year", ylab = "Event DOY")
+visualize!(figure, ensemble, :year, :doy; kind = :scatterline, name = "Mean")
 ```
 
 The first call computes axes from all members; their mean stays within that
@@ -59,7 +59,7 @@ training cohort, never to held-out plotting or scoring.
 
 These events all fall at midnight in UTC within the season's calendar year,
 where `doy == event_day`.
-For winter events, request `target=[:event_day, :match]` and replace `:doy`
+For winter events, request `target = [:event_day, :match]` and replace `:doy`
 with `:event_day` in aggregation and plots; otherwise December and January
 will be separated by a calendar discontinuity. Convert observations to the
 same coordinate before a parity plot or evaluation, as in the
@@ -74,13 +74,13 @@ observations and predictions from the [tutorial](tutorial.md).
 
 ```@example plots
 predicted = subset(members, :model => ByRow(==(:DegreeDay)))
-observations = DataFrame(year=predicted.year,
-    doy=predicted.doy .+ [-2, 1, 0, 2, -1, 1]u"d")
+observations = DataFrame(year = predicted.year,
+    doy = predicted.doy .+ [-2, 1, 0, 2, -1, 1]u"d")
 @assert allunique(observations.year) # hide
 @assert all(m -> allunique(m.year) && Set(m.year) == Set(observations.year), groupby(members, :model)) # hide
-figure = visualize(observations, members, :doy; index=:year, group=:model,
-    names=["GD", "DTS"], xlim=(70, 110), ylim=(70, 110),
-    xlab="Observed DOY", ylab="Predicted DOY")
+figure = visualize(observations, members, :doy; index = :year, group = :model,
+    names = ["GD", "DTS"], xlim = (70, 110), ylim = (70, 110),
+    xlab = "Observed DOY", ylab = "Predicted DOY")
 ```
 
 Cropbox matches season keys, not row positions, and supplies equal axes and a
@@ -107,33 +107,33 @@ series. Keep `NaN` rows so a line breaks at an unreached season:
 partly_reached = copy(predicted)
 partly_reached.doy[3] = NaN * u"d"
 partly_reached.match[3] = false
-visualize(partly_reached, :year, :doy; kind=:scatterline,
-    xlab="Year", ylab="Event DOY", name="GD")
+visualize(partly_reached, :year, :doy; kind = :scatterline,
+    xlab = "Year", ylab = "Event DOY", name = "GD")
 ```
 
 If **every** event is unreached, supply bounds on both axes for a portable
 empty panel: preserve the requested years and the calendar DOY range.
 
 ```@example plots
-unreached = estimate(GD, 2016:2021; config=(input, GD => (Rd=100_000,)))
-(reached=count(unreached.match), requested=nrow(unreached))
+unreached = estimate(GD, 2016:2021; config = (input, GD => (Rd = 100_000,)))
+(reached = count(unreached.match), requested = nrow(unreached))
 ```
 
 ```@example plots
-visualize(unreached, :year, :doy; kind=:scatter,
-    xlim=extrema(unreached.year), ylim=(1, 366),
-    xlab="Year", ylab="Event DOY", name="No reached events")
+visualize(unreached, :year, :doy; kind = :scatter,
+    xlim = extrema(unreached.year), ylim = (1, 366),
+    xlab = "Year", ylab = "Event DOY", name = "No reached events")
 ```
 
 The empty panel is intentional. A reached-only parity plot or error metric
 requires an explicit selection and a separate coverage report.
 
 Cropbox selects Makie in notebooks and these docs, and UnicodePlots in a
-terminal. Set `backend=:Makie` for a graphical figure from a script, or
-`backend=:UnicodePlots` for terminal output. Keep the backend consistent when
+terminal. Set `backend = :Makie` for a graphical figure from a script, or
+`backend = :UnicodePlots` for terminal output. Keep the backend consistent when
 adding layers with `visualize!`.
 
-In Cropbox 0.4.2, calendar-valued `kind=:vline` still fails with Makie, and
+In Cropbox 0.4.2, calendar-valued `kind = :vline` still fails with Makie, and
 `ZonedDateTime` annotation coordinates are not normalized like table columns.
 Use `Date`/`DateTime` text annotations as above; these examples do not add a
 Phenology-specific backend workaround.
@@ -155,10 +155,10 @@ simulations. Supply a season configuration and terminal sampling explicitly
 to map event DOY over base temperature and heat requirement:
 
 ```@example plots
-config = @config(input, configure(GD, 2020), GD => (Ds=0,))
+config = @config(input, configure(GD, 2020), GD => (Ds = 0,))
 visualize(GD, :Tb, :Rd, :doy; config,
-    xstep=GD => :Tb => [3, 5, 7], ystep=GD => :Rd => [80, 120, 160],
-    stop=:stop, snap=:stop)
+    xstep = GD => :Tb => [3, 5, 7], ystep = GD => :Rd => [80, 120, 160],
+    stop = :stop, snap = :stop)
 ```
 
 Cropbox's `analyze` can use the same model, weather, and season. Morris
@@ -168,9 +168,9 @@ analysis result:
 ```@example plots
 using Random
 
-sensitivity = Cropbox.analyze(GD; config, target=:doy,
-    parameters=GD => (Tb=(3, 7), Rd=(80, 160)), stop=:stop,
-    method=:morris, gsa=(rng=Xoshiro(42),))
+sensitivity = Cropbox.analyze(GD; config, target = :doy,
+    parameters = GD => (Tb = (3, 7), Rd = (80, 160)), stop = :stop,
+    method = :morris, gsa = (rng = Xoshiro(42),))
 @assert nrow(sensitivity.table) == 2 && all(isfinite, sensitivity.table.means_star) # hide
 select(sensitivity.table, :parameter, :lower, :upper, :means_star, :variances)
 ```

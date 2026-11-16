@@ -38,6 +38,7 @@ jobs:
           julia --project=examples examples/estimate.jl
           julia --project=examples examples/trajectory.jl
           julia --project=examples examples/resample.jl
+          julia --project=examples examples/timestep.jl
           julia --project=examples examples/calibrate.jl
           julia --project=examples examples/ensemble.jl
           julia --project=examples examples/models.jl

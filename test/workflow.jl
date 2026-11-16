@@ -195,7 +195,7 @@ end
 
     # Seeded fits demonstrate the same configuration path in calibration.
     # Narrow bounds exercise the adapter, not optimizer convergence or skill.
-    observations = select(by_year, :year, :doy)
+    observations = select(by_year, :year, :time)
     fit(seasons) = calibrate(PF, seasons, observations;
         config=(input(hourly), PF => (yc=1,)), parameters=(zc=(1.9, 2.1),),
         optim=(MaxSteps=10, TraceMode=:silent))
@@ -339,6 +339,326 @@ end
     @test isnan(sum(doys) / length(doys))
 end
 
+@testset "event dates across year boundaries" begin
+    target = [:date, :doy, :event_day, :match]
+    winter = configure(FixedDelay, 2020; start=(12, 29), stop=(1, 5))
+    for (delay, date, doy, day) in (
+        (0, Date(2019, 12, 29), 363, -2),
+        (1, Date(2019, 12, 30), 364, -1),
+        (2, Date(2019, 12, 31), 365, 0),
+        (3, Date(2020, 1, 1), 1, 1),
+        (4, Date(2020, 1, 2), 2, 2),
+        (7, Date(2020, 1, 5), 5, 5),
+    )
+        event = only(eachrow(estimate(FixedDelay, winter; config=(De=delay,), target)))
+        @test event.year == 2020 && event.match
+        @test (event.date, event.doy, event.event_day) == (date, doy * u"d", day * u"d")
+    end
+    @test propertynames(estimate(FixedDelay, winter; config=(De=1,))) == [:year, :doy, :match]
+
+    # Calendar DOYs are 362 days apart; the actual events are only three days apart.
+    early = estimate(FixedDelay, winter; config=(De=1,), target)
+    late = estimate(FixedDelay, winter; config=(De=4,), target)
+    @test evaluate(early, late; index=:year, target=:event_day) == 3u"d"
+    @test Phenology._eventloss(366u"d")(early.event_day, late.event_day) == 9
+    members = estimate((FixedDelay => (De=1,), FixedDelay => (De=4,)), winter;
+        target=[:event_day, :match])
+    ensemble = combine(groupby(members, :year),
+        :event_day => (days -> sum(days) / length(days)) => :event_day,
+        :match => all => :match)
+    @test only(ensemble.event_day) == 0.5u"d"
+    @test only(ensemble.match)
+
+    missed = estimate(FixedDelay, winter; config=(De=8,), target)
+    @test !only(missed.match)
+    @test only(missed.date) == Date(2020, 1, 5)
+    @test isnan(only(missed.doy)) && isnan(only(missed.event_day))
+    @test isnan(evaluate(late, missed; index=:year, target=:event_day))
+    @test Phenology._eventloss(366u"d")(late.event_day, missed.event_day) == 366^2
+    @test isnan(sum(vcat(late.event_day, missed.event_day)) / 2)
+    trajectory = simulate(FixedDelay, winter; config=(De=4,), target=[:event_day, :match])
+    @test all(isnan, trajectory.event_day[1:end-1])
+    @test last(trajectory.event_day) == 2u"d"
+
+    for (year, day, delay) in ((2020, 61, 2), (2021, 60, 1))
+        season = configure(FixedDelay, year; start=(2, 28), stop=(3, 2))
+        event = only(eachrow(estimate(FixedDelay, season; config=(De=delay,), target)))
+        @test event.date == Date(year, 3, 1)
+        @test event.event_day == event.doy == day * u"d"
+    end
+    leap_winter = configure(FixedDelay, 2021; start=(12, 29), stop=(1, 5))
+    leap_event = only(eachrow(estimate(FixedDelay, leap_winter; config=(De=2,), target)))
+    @test (leap_event.date, leap_event.doy, leap_event.event_day) ==
+        (Date(2020, 12, 31), 366u"d", 0u"d")
+
+    # DOY remains a civil-date label; event_day retains the clock boundary.
+    hourly = configure(GD, 2020; start=(12, 31), stop=(1, 2), step=1u"hr")
+    met = hourly_weather(DateTime(2019, 12, 31), DateTime(2020, 1, 2))
+    event = only(eachrow(estimate(GD, hourly;
+        config=(weather=met, Ds=-1, Tb=5, Rd=6.25), target=[:time, target...])))
+    @test event.match && event.date == Date(2020, 1, 1)
+    @test Time(event.time) != Time(0)
+    @test event.doy == 1u"d"
+    @test event.event_day ≈ event.time - ZonedDateTime(2020, 1, 1, tz"UTC") + 1u"d"
+end
+
+@testset "Cropbox clock and unitful event errors" begin
+    first_time, last_time = DateTime(2019, 12, 31), DateTime(2020, 1, 3)
+    observed = DataFrame(year=[2020], time=[DateTime(2020, 1, 1, 6, 15)])
+    scored = transform(observed, [:time, :year] => ByRow((time, year) ->
+        Cropbox.unitfy(ZonedDateTime(time, tz"UTC") -
+            ZonedDateTime(year, 1, 1, tz"UTC") + 1u"d", u"d")) => :event_day)
+    target = [:time, :date, :doy, :event_day, :match]
+    for (interval, step, expected_time) in (
+        (Minute(30), 30u"minute", DateTime(2020, 1, 1, 6, 30)),
+        (Hour(1), 1u"hr", DateTime(2020, 1, 1, 7)),
+        (Hour(6), 6u"hr", DateTime(2020, 1, 1, 12)),
+        (Day(1), 1u"d", DateTime(2020, 1, 2)),
+    )
+        times = collect(first_time:interval:last_time)
+        met = DataFrame(date=times, temperature=fill(24.0, length(times)))
+        season = configure(GD, 2020; start=(12, 31), stop=(1, 3), step)
+        config = (weather=met, Ds=-1, Tb=0, Rd=30.25)
+        predicted = estimate(GD, season; config, target)
+        @test only(predicted.match)
+        @test only(predicted.time) == ZonedDateTime(expected_time, tz"UTC")
+        @test only(predicted.doy) == dayofyear(expected_time) * u"d"
+
+        training = Phenology._validate_observations(observed, [season])
+        @test training.year == scored.year && only(training.event_day) ≈ only(scored.event_day)
+        error = evaluate(scored, predicted; index=:year, target=:event_day)
+        @test error ≈ expected_time - only(observed.time)
+        @test Phenology._eventloss(366u"d")(predicted.event_day, scored.event_day) ≈
+            abs2(Cropbox.deunitfy(error, u"d"))
+        hours = transform(scored, :event_day => ByRow(t -> Cropbox.unitfy(t, u"hr")) => :event_day)
+        @test evaluate(hours, predicted; index=:year, target=:event_day) ≈ error
+
+        # The adapter must not introduce a second simulation or integration path.
+        native = Cropbox.simulate(GD;
+            config=@config(season, GD => config), index=:year, target,
+            stop=:stop, snap=:stop, verbose=false)
+        @test native == predicted
+        trajectory = simulate(GD, season;
+            config=(config..., Rd=1e6), target=[:time, :forcing])
+        @test last(trajectory.forcing) ≈ 24u"K" * (last_time - first_time)
+        @test all(diff(trajectory.time) .== interval)
+    end
+
+    met = hourly_weather(first_time, last_time; temperature=24.0)
+    config = (weather=met, Ds=-1, Tb=0, Rd=30.25)
+    hours = configure(GD, 2020; start=(12, 31), stop=(1, 3), step=1u"hr")
+    minutes = configure(GD, 2020; start=(12, 31), stop=(1, 3), step=60u"minute")
+    @test estimate(GD, hours; config, target) == estimate(GD, minutes; config, target)
+    @test Phenology._eventloss(48u"hr")([NaN]u"d", [1]u"d") == 4
+
+    # An elapsed day stays 24 hours when the civil clock moves forward.
+    dst = configure(FixedDelay, 2020; start=(3, 7), stop=(3, 10),
+        step=1u"hr", timezone=tz"America/New_York")
+    predicted = estimate(FixedDelay, dst; config=(De=2,), target)
+    @test only(predicted.time) == ZonedDateTime(2020, 3, 9, 1, tz"America/New_York")
+    midnight = DataFrame(year=[2020], event_day=[Cropbox.unitfy(
+        ZonedDateTime(2020, 3, 9, tz"America/New_York") -
+        ZonedDateTime(2020, 1, 1, tz"America/New_York") + 1u"d", u"d")])
+    dated = Phenology._validate_observations(DataFrame(year=[2020], date=[Date(2020, 3, 9)]), [dst])
+    @test dated.year == midnight.year && only(dated.event_day) ≈ only(midnight.event_day)
+    doy = Phenology._validate_observations(DataFrame(year=[2020], doy=[69]), [dst])
+    @test midnight.year == doy.year && only(midnight.event_day) ≈ only(doy.event_day)
+    @test only(midnight.event_day) ≈ 69u"d" - 1u"hr"
+    @test evaluate(midnight, predicted; index=:year, target=:event_day) ≈ 1u"hr"
+    for endpoint in (Date(2020, 3, 7), Date(2020, 3, 10))
+        instant = ZonedDateTime(DateTime(endpoint), tz"America/New_York")
+        day = float(Cropbox.unitfy(instant - ZonedDateTime(2020, 1, 1, tz"America/New_York") + 1u"d", u"d"))
+        for (coordinate, value) in (:date => endpoint, :time => instant, :event_day => day)
+            @test only(Phenology._validate_observations(
+                DataFrame(:year => [2020], coordinate => [value]), [dst]).event_day) ≈ day
+        end
+    end
+end
+
+@testset "observation date coordinates" begin
+    seasons = configure.(FixedDelay, 2020:2021)
+    for observations in (
+        DataFrame(year=[2020, 2021], date=[Date(2019, 12, 30), Date(2020, 12, 31)]),
+        DataFrame(year=[2020, 2021], event_day=[-1, 0]),
+        DataFrame(year=[2020, 2021], event_day=[-24, 0]u"hr"),
+    )
+        before = deepcopy(observations)
+        @test Phenology._validate_observations(observations, seasons) ==
+            DataFrame(year=[2020, 2021], event_day=[-1, 0]u"d")
+        @test observations == before
+    end
+    spring = DataFrame(year=[2020, 2021], date=[Date(2020, 3, 1), Date(2021, 3, 1)])
+    legacy = DataFrame(year=[2020, 2021], doy=[61, 60])
+    @test Phenology._validate_observations(spring, seasons) ==
+        Phenology._validate_observations(legacy, seasons)
+    leap_year = configure(FixedDelay, 2020; start=(1, 1), stop=(12, 31))
+    @test only(Phenology._validate_observations(
+        DataFrame(year=[2020], doy=[366]), [leap_year]).event_day) == 366u"d"
+    @test_throws ArgumentError Phenology._validate_observations(
+        DataFrame(year=[2021], doy=[366]), seasons[2:2])
+    @test only(Phenology._validate_observations(
+        DataFrame(year=[2020], event_day=[0.5]), seasons[1:1]).event_day) == 0.5u"d"
+    for coordinate in (:doy, :event_day), invalid in (missing, NaN, Inf, "1", 1u"K")
+        @test_throws ArgumentError Phenology._validate_observations(
+            DataFrame(:year => [2020], coordinate => [invalid]), seasons[1:1])
+    end
+    for invalid in (missing, DateTime(2020, 1, 1), "2020-01-01", 1)
+        @test_throws ArgumentError Phenology._validate_observations(
+            DataFrame(year=[2020], date=[invalid]), seasons[1:1])
+    end
+    zoned = configure(GD, 2020; timezone=tz"Asia/Seoul")
+    for time in (
+        DateTime(2019, 12, 31, 12),
+        ZonedDateTime(2019, 12, 31, 12, tz"Asia/Seoul"),
+        ZonedDateTime(2019, 12, 31, 3, tz"UTC"),
+    )
+        observations = DataFrame(year=[2020], time=[time])
+        @test only(Phenology._validate_observations(observations, [zoned]).event_day) == 12u"hr"
+        @test only(observations.time) == time
+    end
+    for invalid in (missing, Date(2020, 1, 1), "2020-01-01T12:00", 1)
+        @test_throws ArgumentError Phenology._validate_observations(
+            DataFrame(year=[2020], time=[invalid]), seasons[1:1])
+    end
+    for observations in (DataFrame(year=[2020]),
+        DataFrame(date=[Date(2020, 1, 1)]),
+        DataFrame(year=[2020], date=[Date(2020, 1, 1)], doy=[1]),
+        DataFrame(year=[2020], doy=[1], event_day=[1]),
+        DataFrame(year=[2020], date=[Date(2020, 1, 1)], time=[DateTime(2020, 1, 1)]))
+        @test_throws ArgumentError Phenology._validate_observations(observations, seasons[1:1])
+    end
+
+    # Terminal dates with match=false are not observations; held-out gaps stay irrelevant.
+    extended = DataFrame(year=[2020, 2021, 2022, 2022],
+        date=[Date(2019, 12, 30), Date(2020, 12, 31), missing, missing],
+        match=[true, true, false, missing])
+    before = deepcopy(extended)
+    @test Phenology._validate_observations(extended, seasons) ==
+        DataFrame(year=[2020, 2021], event_day=[-1, 0]u"d")
+    @test isequal(extended, before)
+    for invalid in (false, missing, 1)
+        @test_throws ArgumentError Phenology._validate_observations(
+            DataFrame(year=[2020], date=[Date(2020, 1, 1)], match=[invalid]), seasons[1:1])
+    end
+end
+
+@testset "observations stay inside the configured season" begin
+    season = configure(FixedDelay, 2020; start=(12, 29), stop=(1, 5))
+    for (coordinate, invalid) in (
+        :date => Date(2019, 12, 28), :date => Date(2020, 1, 6),
+        :date => Date(2021, 1, 2),
+        :time => DateTime(2019, 12, 28, 23, 59, 59),
+        :time => DateTime(2020, 1, 5, 0, 0, 1),
+        :doy => 6, :doy => 300, :doy => 364, :doy => 365, :doy => 366,
+        :event_day => -2u"d" - 1u"s", :event_day => 5u"d" + 1u"s",
+    )
+        @test_throws r"outside season" Phenology._validate_observations(
+            DataFrame(:year => [2020], coordinate => [invalid]), [season])
+    end
+    for (date, day) in ((Date(2019, 12, 29), -2), (Date(2020, 1, 5), 5))
+        instant = ZonedDateTime(DateTime(date), tz"UTC")
+        for (coordinate, value) in (
+            :date => date, :time => DateTime(date),
+            :time => astimezone(instant, tz"Asia/Seoul"), :event_day => day * u"d",
+        )
+            @test only(Phenology._validate_observations(
+                DataFrame(:year => [2020], coordinate => [value]), [season]).event_day) == day * u"d"
+        end
+    end
+    # The default DOY display is not a lossless observation coordinate.
+    displayed = estimate(FixedDelay, season; config=(De=1,))
+    @test_throws r"outside season" calibrate(FixedDelay, season, displayed;
+        parameters=(De=(0, 7),), optim=(MaxSteps=1, TraceMode=:silent))
+    recorded = estimate(FixedDelay, season; config=(De=1,), target=[:time, :event_day, :match])
+    @test Phenology._validate_observations(select(recorded, :year, :time), [season]) ==
+        select(recorded, :year, :event_day)
+    for coordinate in (:date, :time, :doy, :event_day)
+        @test_throws Regex("observation $coordinate for year 2020 is missing") Phenology._validate_observations(
+            DataFrame(:year => [2020], coordinate => [missing]), [season])
+    end
+end
+
+@testset "observation local-time conventions" begin
+    zone = tz"America/New_York"
+    for (start, stop, local_time) in (
+        ((3, 7), (3, 10), DateTime(2020, 3, 8, 2, 30)),
+        ((10, 31), (11, 2), DateTime(2020, 11, 1, 1, 30)),
+    )
+        season = configure(FixedDelay, 2020; start, stop, step=1u"hr", timezone=zone)
+        @test_throws r"explicit ZonedDateTime" Phenology._validate_observations(
+            DataFrame(year=[2020], time=[local_time]), [season])
+    end
+    fall = configure(FixedDelay, 2020; start=(10, 31), stop=(11, 2), step=1u"hr", timezone=zone)
+    repeated = [only(Phenology._validate_observations(DataFrame(year=[2020],
+        time=[ZonedDateTime(DateTime(2020, 11, 1, 1, 30), zone, occurrence)]), [fall]).event_day)
+        for occurrence in 1:2]
+    @test repeated[2] - repeated[1] ≈ 1u"hr"
+
+    # In this zone the spring gap includes midnight, not just the early morning.
+    chile = configure(FixedDelay, 2020; start=(9, 5), stop=(9, 7),
+        step=1u"hr", timezone=tz"America/Santiago")
+    for (coordinate, value) in (:date => Date(2020, 9, 6), :doy => dayofyear(Date(2020, 9, 6)))
+        @test_throws r"explicit ZonedDateTime" Phenology._validate_observations(
+            DataFrame(:year => [2020], coordinate => [value]), [chile])
+    end
+
+    # A date is midnight; noon is an explicit observation-time choice.
+    hourly = configure(GD, 2020; start=(1, 1), stop=(1, 3), step=1u"hr")
+    midnight = Phenology._validate_observations(DataFrame(year=[2020], date=[Date(2020, 1, 1)]), [hourly])
+    noon = Phenology._validate_observations(DataFrame(year=[2020], time=[DateTime(2020, 1, 1, 12)]), [hourly])
+    @test only(noon.event_day - midnight.event_day) == 12u"hr"
+    met = hourly_weather(DateTime(2020, 1, 1), DateTime(2020, 1, 3); temperature=24.0)
+    predicted = estimate(GD, hourly; config=(weather=met, Ds=0, Tb=0, Rd=12), target=[:event_day, :match])
+    @test evaluate(midnight, predicted; index=:year, target=:event_day) == 12u"hr"
+    @test evaluate(noon, predicted; index=:year, target=:event_day) == 0u"d"
+end
+
+@testset "nonreach penalty dominates in-window errors" begin
+    spring = configure(FixedDelay, 2020; start=(3, 7), stop=(3, 10),
+        step=1u"hr", timezone=tz"America/New_York")
+    @test_throws r"must exceed the elapsed duration" Phenology._eventloss(71u"hr", [spring])
+    @test Phenology._eventloss(72u"hr", [spring])([NaN]u"d", [69]u"d") == 9
+    @test Phenology._eventloss(nothing, [spring])([NaN]u"d", [69]u"d") ≈ (95 / 24)^2
+    autumn = configure(FixedDelay, 2020; start=(10, 31), stop=(11, 3),
+        step=1u"hr", timezone=tz"America/New_York")
+    @test Phenology._eventloss(nothing, [spring, autumn])([NaN]u"d", [69]u"d") ≈ (97 / 24)^2
+    leap = configure(FixedDelay, 2020; start=(12, 31), stop=(12, 31))
+    observations = DataFrame(year=[2020], date=[Date(2020, 1, 1)])
+    @test_throws r"must exceed the elapsed duration" calibrate(FixedDelay, leap, observations;
+        parameters=(De=(0, 2),), penalty=366u"d", optim=(MaxSteps=1, TraceMode=:silent))
+    @test_throws r"must exceed the elapsed duration" Phenology._eventloss(366u"d", [spring, leap])
+    @test Phenology._eventloss(367u"d", [spring, leap])([NaN]u"d", [1]u"d") == 367^2
+    @test Phenology._eventloss(nothing, [spring, leap])([NaN]u"d", [1]u"d") == 367^2
+    for penalty in (0, -1, NaN, Inf)
+        @test_throws r"must be finite and positive" Phenology._eventloss(penalty, [leap])
+    end
+    fitted = calibrate(FixedDelay, leap, observations;
+        parameters=(De=(0, 2),), optim=(MaxSteps=50, TraceMode=:silent))
+    predicted = estimate(FixedDelay, leap; config=fitted, target=[:date, :match])
+    @test only(predicted.match)
+    @test only(predicted.date) == only(observations.date)
+end
+
+@testset "subdaily calibration uses the same Cropbox event coordinate" begin
+    times = collect(DateTime(2019, 12, 31):Minute(15):DateTime(2020, 1, 2))
+    met = DataFrame(date=times, temperature=fill(24.0, length(times)))
+    season = configure(GD, 2020; start=(12, 31), stop=(1, 2), step=15u"minute")
+    config = (weather=met, Ds=-1, Tb=0)
+    instant = ZonedDateTime(2020, 1, 1, 6, 15, tz"UTC")
+    for observations in (
+        DataFrame(year=[2020], time=[DateTime(instant)]),
+        DataFrame(year=[2020], time=[astimezone(instant, tz"Asia/Seoul")]),
+        DataFrame(year=[2020], event_day=[1u"d" + 6u"hr" + 15u"minute"]),
+    )
+        fitted = calibrate(GD, season, observations; config,
+            parameters=(Rd=(29.5, 30.5),), optim=(MaxSteps=50, TraceMode=:silent))
+        prediction = estimate(GD, season; config=(config, fitted), target=[:time, :event_day, :match])
+        @test only(prediction.match)
+        @test only(prediction.time) == instant
+        @test only(prediction.event_day) ≈ 1u"d" + 6u"hr" + 15u"minute"
+    end
+end
+
 @testset "Cropbox visualization of phenology tables" begin
     met = weather(Date(2019, 10, 1), Date(2021, 5, 31))
     trajectory = simulate(GD, 2020; config=(weather=met, Ds=0, Tb=5, Rd=20),
@@ -366,6 +686,9 @@ end
             @test visualize(observations, members, :doy;
                 index=:year, group=:model, backend) isa Cropbox.Plot
             @test visualize(member, :year, :doy; backend) isa Cropbox.Plot
+            winter_events = DataFrame(year=2020:2021, event_day=[-1, 2]u"d")
+            @test visualize(winter_events, :year, :event_day;
+                kind=:scatterline, backend) isa Cropbox.Plot
 
             # Automatic bounds must not remove non-reach or connect across it.
             unreached = DataFrame(year=2020:2022, doy=[20, NaN, 22]u"d")
@@ -408,7 +731,7 @@ end
     )
     before = deepcopy(extended)
     selected = Phenology._validate_observations(extended, seasons)
-    @test selected == DataFrame(year=[2020, 2021], doy=[4.0, 4.0])
+    @test selected == DataFrame(year=[2020, 2021], event_day=[4.0, 4.0]u"d")
     @test isequal(extended, before)
     fit_with_holdout = calibrate(FixedDelay, seasons, extended;
         parameters=(De=(-5, 8),), optim=(MaxSteps=50, TraceMode=:silent))
@@ -438,13 +761,29 @@ end
     # A season may reach an event in the preceding leap year while retaining
     # the prediction season's year as its index.
     preceding = configure(PhenologyModel, 2021)
-    leap_observation = DataFrame(year=[2021], doy=[366.0])
+    leap_observation = DataFrame(year=[2021], date=[Date(2020, 12, 31)])
     leap_fit = calibrate(
         FixedDelay, preceding, leap_observation;
         parameters=(De=(90, 92),),
         optim=(MaxSteps=10, TraceMode=:silent),
     )
-    @test leap_fit isa Cropbox.Config
+    @test Cropbox.option(leap_fit, :FixedDelay, :De) == 91u"d"
+    leap_prediction = estimate(FixedDelay, preceding; config=leap_fit,
+        target=[:date, :doy, :event_day, :match])
+    @test only(leap_prediction.date) == Date(2020, 12, 31)
+    @test only(leap_prediction.event_day) == 0u"d"
+    @test only(leap_prediction.doy) == 366u"d"
+
+    # Restrict candidates to December 29-31: December 31 is closest to January 2.
+    # Raw calendar-DOY loss incorrectly preferred December 29 instead.
+    winter = configure(FixedDelay, 2020; start=(12, 29), stop=(1, 5))
+    for observations in (DataFrame(year=[2020], doy=[2]),
+                         DataFrame(year=[2020], date=[Date(2020, 1, 2)]),
+                         DataFrame(year=[2020], event_day=[2]u"d"))
+        fit = calibrate(FixedDelay, winter, observations;
+            parameters=(De=(0, 2),), optim=(MaxSteps=50, TraceMode=:silent))
+        @test Cropbox.option(fit, :FixedDelay, :De) == 2u"d"
+    end
 
     @test_throws ArgumentError calibrate(
         FixedDelay, seasons, observations;

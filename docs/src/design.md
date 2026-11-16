@@ -117,14 +117,22 @@ weather or domain explicit.
 Malformed forcing raises an input error. Invalid parameter combinations or
 unreached events produce `match=false`, `doy=NaN`; they never become a
 fabricated horizon date. Report coverage with metrics. Calibration uses a
-finite non-reach penalty that must exceed the largest within-horizon error.
+finite non-reach penalty strictly greater than every fitted season's elapsed
+duration. Observations must lie within those closed windows. Both checks run
+before optimization; out-of-window events are not folded into another year.
 
 ## Time and phase boundaries
 
 A row at `t` acts over the interval beginning there. The integrated response
 appears at the next boundary; the terminal forcing row is still required by
-the closed simulation grid. Subdaily event times require `target=:time`;
-`doy` is intentionally day-oriented.
+the closed simulation grid. `time` preserves the full `Calendar.time`, while
+`date` and calendar `doy` are civil-date projections. `event_day` is a Cropbox
+`track(u"d")` state derived from `time` relative to January 1 at local midnight
+= 1 day. It retains fractional days and does not reset at New Year.
+The DSL handles unit conversion; there is no second integration loop or
+hard-coded hours-to-days factor. Calibration uses this coordinate, as should
+cross-year or subdaily validation and ensemble means. Neither coordinate substitutes the horizon for an
+unreached event. See [event-date conventions](interfaces.md#Event-dates-and-year-boundaries).
 
 Resolution belongs to the forcing and season, not to a second model type.
 `resample` separates represented support from model update interval, and

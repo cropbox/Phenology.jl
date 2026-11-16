@@ -8,7 +8,7 @@ digraph models {
   edge [color="#647887", arrowsize=0.7, fontname="Helvetica", fontsize=11,
         fontcolor="#425D6C"];
 
-  phenology [label="PhenologyModel\nSeason identity + start coverage\nEvent match + stop + doy"];
+  phenology [label="PhenologyModel\nSeason identity + start coverage\nEvent match + stop + doy / event_day"];
   temperature [label="TemperatureInput\nValidated weather table\nClock-aligned temperature driver"];
   controller [label="Cropbox.Controller\nExecution context\nCalendar + Clock", fillcolor="#EEF7F2", color="#A9C9BA"];
   {rank=same; phenology; temperature; controller;}
@@ -46,8 +46,8 @@ digraph models {
       <TR><TD ALIGN="LEFT">PF</TD><TD ALIGN="LEFT">PhenoFlex</TD></TR>
     </TABLE>>];
   {rank=same; forcing; chilling;}
-  composition -> forcing [label="folder grouping"];
-  composition -> chilling [label="folder grouping"];
+  composition -> forcing [label="model family"];
+  composition -> chilling [label="model family"];
 
   baseline [label="CALENDAR BASELINE / 1\nFixedDelay(PhenologyModel, Controller)\nNo TemperatureInput; event at season_start + De", fillcolor="#F4F6F7", color="#C8D3D9"];
   resolution [label="ONE TYPE PER MODEL\nconfigure(Model, year): daily, except hourly PF\nExplicit step requires matching forcing\n18 daily references + PF hourly recurrence\nChanging step does not preserve parameter validity", fillcolor="#F4F6F7", color="#C8D3D9", fontsize=13];
@@ -56,7 +56,7 @@ digraph models {
   chilling -> resolution [style=invis];
 
   notes [shape=plain, fillcolor="white", fontsize=11,
-         label="19 systems = 1 calendar + 8 forcing + 10 chilling-forcing. The 17 aliases are names, not extra implementations.\nFolders are organizational: there are no ForcingOnly / ChillingForcing base types.\nUN uses chilling at a fixed cutoff and is retrospective; it can require weather after its predicted event."];
+         label="19 systems = 1 calendar + 8 forcing + 10 chilling-forcing. The 17 aliases are names, not extra implementations.\nAll model files share src/models; there are no ForcingOnly / ChillingForcing base types.\nUN uses chilling at a fixed cutoff and is retrospective; it can require weather after its predicted event."];
   baseline -> notes [style=invis];
   resolution -> notes [style=invis];
 }

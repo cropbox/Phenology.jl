@@ -295,7 +295,12 @@ rmse = evaluate(
 (reached=count(estimated.match), requested=nrow(estimated), rmse=rmse)
 ```
 
-Observations require one finite, unique `doy` row for every calibration `year`.
+Observations require one finite, unique event row for every calibration `year`.
+This daily spring example uses same-year `doy`; `date`, `time`, and
+`event_day` are also accepted.
+Its events occur at midnight in UTC, where `doy == event_day`. Do not reuse
+the default DOY-only output as observations for a cross-year or subdaily run;
+request `time` or `event_day` as in the examples below.
 Other years are ignored during fitting; curate the held-out observations
 separately before evaluation.
 An unfiltered metric becomes `NaN` when any event is non-reached; always report
@@ -308,6 +313,146 @@ by the same model on a repeated seasonal forcing curve. It establishes neither
 out-of-domain skill nor a unique parameter estimate. For a new site's weather,
 replace `input` and recompose it with `fixed` and `fitted`; the fit deliberately
 contains neither the old weather nor fixed values.
+
+### Events across New Year
+
+For winter events, `year` still identifies the season. Supply actual dates
+for calibration and use `event_day` for validation: January 1 of that season
+year is 1, the preceding December 31 is 0. Calendar `doy` is retained for
+display, not for subtracting December from January.
+
+This weather-free `FixedDelay` example isolates date handling from temperature
+responses. It fits two seasons and validates a third, including a leap year:
+
+```@example winter
+using Cropbox, DataFrames, Dates, Phenology, Statistics, TimeZones
+
+zone = tz"UTC"
+seasons = configure.(FixedDelay, 2019:2021; start=(12, 29), stop=(1, 5), timezone=zone)
+observations = DataFrame(year=2019:2021, date=Date.(2018:2020, 12, 30))
+fitted = calibrate(FixedDelay, seasons[1:2], observations;
+    parameters=(De=(0, 6),), optim=(MaxSteps=50, TraceMode=:silent))
+predicted = estimate(FixedDelay, seasons[3]; config=fitted,
+    target=[:date, :event_day, :match])
+predicted
+```
+
+Native Cropbox table evaluation compares the columns supplied to it. Convert
+the selected held-out observations explicitly; calibration alone performs
+this normalization internally:
+
+```@example winter
+heldout = subset(observations, :year => ByRow(==(2021)))
+scored = transform(heldout,
+    [:date, :year] => ByRow((date, year) ->
+        Cropbox.unitfy(ZonedDateTime(DateTime(date), zone) -
+            ZonedDateTime(year, 1, 1, zone) + 1u"d", u"d")) => :event_day)
+rmse = evaluate(scored, predicted; index=:year, target=:event_day)
+@assert rmse == 0u"d" && only(predicted.event_day) == -1u"d" # hide
+(reached=count(predicted.match), requested=nrow(predicted), rmse=rmse)
+```
+
+Use the same `zone` passed to `configure` for each validation cohort and check
+that every observation is inside its window before calling `evaluate`.
+Bare `Date` subtraction would count civil days, not elapsed time. For example,
+New York's midnight after the spring DST transition is one elapsed hour earlier
+than its civil DOY coordinate:
+
+```@example event_time
+using Cropbox, Dates, TimeZones
+
+zone = tz"America/New_York"
+origin = ZonedDateTime(2020, 1, 1, zone)
+time = ZonedDateTime(2020, 3, 9, zone)
+event_day = Cropbox.unitfy(time - origin + 1u"d", u"d")
+@assert event_day ≈ 69u"d" - 1u"hr" # hide
+```
+
+Use the same coordinate for an ensemble. Two illustrative parameter sets
+predict December 30 and January 2; their coordinates are `-1` and `2`:
+
+```@example winter
+members = estimate((FixedDelay => (De=1,), FixedDelay => (De=4,)), seasons[3];
+    target=[:event_day, :match])
+ensemble = combine(groupby(members, :year),
+    :event_day => mean => :event_day, :match => all => :match)
+@assert only(ensemble.event_day) == 0.5u"d" && only(ensemble.match) # hide
+ensemble
+```
+
+The mean `0.5` lies between December 31 and January 1. It is a summary, not a
+simulated event; do not silently round it to a date. Unreached members still
+propagate `NaN`. `event_day` also preserves subdaily timing; request `:time`
+alongside it for the timestamp. The [interface guide](interfaces.md#Event-dates-and-year-boundaries)
+specifies the coordinate and observation contracts.
+
+### Subdaily timing and update intervals
+
+One model supports different clock steps. This constant-temperature example
+isolates the event-detection grid: the threshold is reached analytically on
+January 1 at 06:15, but each run reports its first qualifying clock boundary.
+No separate hourly model, integration loop, or manual `/24` conversion is used.
+
+```@example timestep
+using Cropbox, DataFrames, Dates, Phenology
+
+start, stop = DateTime(2019, 12, 31), DateTime(2020, 1, 3)
+observed = DataFrame(year=[2020], event_day=[1u"d" + 6u"hr" + 15u"minute"])
+results = map((30u"minute", 1u"hr", 6u"hr", 1u"d")) do step
+    times = collect(start:convert(Second, step):stop)
+    met = DataFrame(date=times, temperature=fill(24.0, length(times)))
+    season = configure(GD, 2020; start=(12, 31), stop=(1, 3), step)
+    prediction = estimate(GD, season;
+        config=(weather=met, Ds=-1, Tb=0, Rd=30.25),
+        target=[:time, :event_day, :match])
+    prediction.step = [step]
+    prediction.rmse = [evaluate(observed, prediction; index=:year, target=:event_day)]
+    prediction
+end
+comparison = vcat(results...)
+@assert all(comparison.match) # hide
+@assert comparison.rmse ≈ [15u"minute", 45u"minute", 5u"hr" + 45u"minute", 17u"hr" + 45u"minute"] # hide
+comparison
+```
+
+Cropbox's table evaluation retains units. The errors are 15 minutes,
+45 minutes, 5 hours 45 minutes, and 17 hours 45 minutes, respectively.
+Display either axis in hours using the existing visualization interface:
+
+```@example timestep
+visualize(comparison, :step, :rmse; kind=:scatter,
+    xunit=u"hr", yunit=u"hr", xlab="Update interval", ylab="Event error")
+```
+
+For calibration, the timestamp can be supplied directly:
+
+```@example timestep
+times = collect(start:Minute(15):stop)
+met = DataFrame(date=times, temperature=fill(24.0, length(times)))
+season = configure(GD, 2020; start=(12, 31), stop=(1, 3), step=15u"minute")
+observations = DataFrame(year=[2020], time=[DateTime(2020, 1, 1, 6, 15)])
+input = (weather=met, Ds=-1, Tb=0)
+fitted = calibrate(GD, season, observations; config=input,
+    parameters=(Rd=(29.5, 30.5),), optim=(MaxSteps=50, TraceMode=:silent))
+prediction = estimate(GD, season; config=(input, fitted),
+    target=[:time, :event_day, :match])
+@assert only(prediction.time) == ZonedDateTime(2020, 1, 1, 6, 15, tz"UTC") # hide
+prediction
+```
+
+Date-only observations mean local midnight, not noon. If a study represents
+daily observations at noon, supply that assumption explicitly with `time`.
+For example, `DataFrame(year=[2020], time=[DateTime(2020, 1, 1, 12)])`
+encodes noon on January 1. This is also the observation-time convention
+corresponding to chillR's regular-hourly PF wrapper, which centers integer DOY
+at noon; see [the convention and source](interfaces.md#Event-dates-and-year-boundaries).
+Local DST gaps or overlaps require an explicit zoned timestamp rather than an
+automatic time shift. Calibration rejects events outside the season window;
+extend the window deliberately if the observation genuinely belongs there.
+This small example verifies clock and unit handling, not that changing the
+step preserves nonlinear dynamics or calibrated parameters. It does not
+interpolate an event between update boundaries. Use [`resample`](@ref) when
+changing the support or update grid of nonconstant weather.
 
 ## 5. Compare models and form an ensemble
 
@@ -374,6 +519,9 @@ Cropbox evaluates each grouped view directly; no copy or separate evaluation
 wrapper is needed. Group with DataFrames before calling `evaluate` rather than
 passing `group=:model` to it: that keyword is not a grouping interface for evaluation.
 
+Here all events occur at midnight in UTC within the season's calendar year,
+so `doy == event_day`;
+otherwise use the continuous coordinate as in the winter example above.
 The arithmetic mean may have a fractional DOY even though member events occur
 on whole days. It is a summary of member dates, not another model's simulated
 event boundary or an uncertainty interval. If any member fails to reach the

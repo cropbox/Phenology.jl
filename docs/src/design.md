@@ -66,13 +66,8 @@ Leave space around dependency bindings and tags (`dt = calendar.step`,
 without adding public state aliases or changing output column names. Retain
 descriptive phase gates; do not shorten every identifier indiscriminately.
 
-`test/style.jl` checks these rules without rewriting files. It runs in `Pkg.test`
-and both CI test jobs, or independently with `julia --project=. test/style.jl`.
-The checks cover Julia files, docstrings, documentation examples, notebook cells,
-and Julia commands in CI/Binder. They use Julia's bundled tokenizer and the
-existing JSON dependency, not JuliaFormatter. The test includes counterexamples
-to keep literals, URLs, comparisons, and updating operators out of spacing checks.
-This is a style guard, not an AST-equality rule that would forbid functional edits.
+Use `.editorconfig` and code review to keep layout consistent. Package tests
+focus on model behavior and interface contracts.
 
 The formatting-only commit is listed in `.git-blame-ignore-revs`. Preserve its
 identity when merging; a squash/rebase merge requires updating that entry.

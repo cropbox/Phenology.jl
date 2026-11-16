@@ -94,6 +94,15 @@ The result has one row per season: `year`, day-valued `doy`, and Boolean
 horizon date. Report reach coverage alongside error metrics; an ordinary mean
 or unfiltered metric propagates `NaN`.
 
+For events that may cross New Year or use a subdaily step, request `target=[:event_day, :match]`
+for scoring or averaging. `event_day` retains elapsed time from January 1
+at midnight in the season's timezone = 1 day, including fractions of a day;
+`doy` retains its calendar meaning. Cropbox handles the clock and unit
+conversion at any configured step; see the [timestep example](examples/timestep.jl).
+See [event-date conventions](docs/src/interfaces.md#Event-dates-and-year-boundaries).
+The default `doy` is a display coordinate, not a lossless observation format:
+retain `time` or `event_day` when passing predictions back into calibration.
+
 Integer years use 1 October of the preceding year through 31 May. For another
 window or time step, pass a configuration instead:
 
@@ -138,11 +147,18 @@ input = TemperatureInput => (; weather=met)
 fixed = GD => (Ds=0, Tb=5)
 fitted = calibrate(GD, train, observations;
     config=(input, fixed), parameters=(Rd=(50, 300),))
-estimated = estimate(GD, valid; config=(input, fixed, fitted))
+estimated = estimate(GD, valid; config=(input, fixed, fitted),
+    target=[:event_day, :match])
 ```
 
-Here `train` and `valid` select seasons. Each training year must have exactly
-one finite observed `doy`; observations outside `train` are not used in fitting.
+Here `train` and `valid` select seasons. Each training year needs one observed
+event, supplied as `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year
+`doy`, or continuous `event_day`
+(one coordinate column). Calibration compares continuous event days;
+observations outside `train` are not used in fitting. Date-only observations
+mean local midnight; use `time` to specify noon or another reference time.
+Selected events must fall within their configured season; out-of-window
+values are rejected, not silently reassigned to another calendar year.
 A fit contains only optimized parameters, never
 training weather or fixed values. The runnable
 [calibration example](examples/calibrate.jl) supplies all inputs.
@@ -154,7 +170,7 @@ have already been prepared; retain both, since a fit does not store fixed values
 ```julia
 members = estimate(
     (GD => (fixed_gd, fitted_gd), DTS => (fixed_dts, fitted_dts)),
-    valid; config=input,
+    valid; config=input, target=[:event_day, :match],
 )
 ```
 
@@ -210,6 +226,7 @@ Standalone scripts use generated data unless marked **live**:
 - [Stack models and form an ensemble](examples/ensemble.jl)
 - [Resample and interpolate weather](examples/resample.jl)
 - [Run PhenoFlex hourly](examples/phenoflex.jl)
+- [Compare update intervals with unitful event errors](examples/timestep.jl)
 - [Run the daily model pool](examples/models.jl)
 - [Combined bloom workflow](examples/bloom.jl)
 - [Retrieve JMA + NASA data, fit, and validate](examples/retrieve.jl) — **live**, opt-in

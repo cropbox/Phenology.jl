@@ -51,7 +51,7 @@ prerequisite for distributing the current coherent API.
 | Retrieval and resampling | `test/weather.jl`: source parsers, missingness, metadata, cadence, interpolation and reconstruction |
 | Observation retrieval | `test/observations.jl`: fabricated JMA responses, nominal years, leap days, missing/excluded/substitute remarks, malformed requests and responses |
 | Live data integration | `julia --project=. test/retrieve.jl`: NASA POWER resampling and analytical GD checks; JMA + NASA calibration and held-out prediction; KMA ASOS only with `KMA_API_KEY` |
-| Time and workflows | `test/workflow.jl`: model-dispatched configuration, explicit overrides, mixed resolutions, input validation, non-reach, trajectories, native Cropbox plotting and calibration |
+| Time and workflows | `test/workflow.jl`: model-dispatched configuration, mixed resolutions, cross-year/subdaily coordinates, observation windows, DST/penalty checks, non-reach, native Cropbox plotting and calibration |
 | Equations and phase order | `test/models.jl`: analytical responses, transitions, UN and PF reference comparisons |
 | End-user workflows | `examples/` and executable Documenter examples |
 

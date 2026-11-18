@@ -146,7 +146,11 @@ to apply the same checks to the intended validation seasons, not just the years
 left in a prediction table. Missing requested observations are errors, not a
 smaller scoring cohort. Cropbox warns about partial prediction matches but
 does not enforce unique keys; retain one prediction per model and season.
-Repeated fits of the same model need caller-supplied member identifiers.
+Repeated fits of the same model need caller-supplied member identifiers;
+`model` alone cannot distinguish them. Add a `member` column before stacking,
+keep `(member, year)` unique, and group by `member` before scoring or plotting.
+This is ordinary table metadata, not a reserved model state or another
+`estimate` keyword; see [multiple fits](tutorial.md#Multiple-fits-of-one-model).
 `normalize` accepts numeric observation days and returns day quantities,
 matching the units expected by table-based Cropbox evaluation. It also selects
 and converts retrieved DOY without modifying the source table.

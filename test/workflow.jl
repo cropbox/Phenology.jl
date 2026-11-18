@@ -474,6 +474,23 @@ end
     )
     days = Cropbox.deunitfy.(mixed.dos, u"d")
     @test isnan(sum(days) / length(days))
+    @test mixed.model == [:DegreeDay, :DegreeDay]
+
+    # Caller-owned member labels distinguish repeated fits without a wrapper type.
+    tables = map((:lower => (Rd = 10,), :higher => (Rd = 20,))) do (member, fitted)
+        predicted = estimate(GD, s; config = (input(met), (Ds = 0, Tb = 5), fitted))
+        insertcols!(predicted, 1, :member => member)
+    end
+    labeled = vcat(tables...)
+    @test propertynames(labeled) == [:member, :year, :dos, :reached]
+    @test labeled.member == [:lower, :higher]
+    @test nrow(unique(labeled, [:member, :year])) == nrow(labeled)
+    observed = DataFrame(year = [2020], dos = [3u"d"])
+    scores = combine(groupby(labeled, :member)) do member
+        (; rmse = evaluate(observed, member; index = :year, target = :dos))
+    end
+    @test scores.member == labeled.member
+    @test scores.rmse == [0, 2]u"d"
 end
 
 @testset "event dates across year boundaries" begin

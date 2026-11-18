@@ -27,4 +27,4 @@ rmse = evaluate(heldout, estimated; index = :year, target = :dos, metric = :rmse
 
 println("JMA observations: ", nrow(observations), "; fitting years: 2016–2018")
 println("validation 2019–2020: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")
-(; recorded, observations, met, fitted, estimated, rmse)
+(; recorded, observations, met, fitted, heldout, estimated, rmse)

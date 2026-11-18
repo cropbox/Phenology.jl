@@ -9,19 +9,17 @@ permissions:
 jobs:
   retrieve:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
         with:
           version: '1'
       - uses: julia-actions/cache@v2
+      - name: Prepare the Julia environment
+        run: julia --project=. --startup-file=no -e 'using Pkg; Pkg.instantiate()'
       - name: Retrieve and run models without bundled data
+        timeout-minutes: 15
         env:
           KMA_API_KEY: ${{ secrets.KMA_API_KEY }}
-        run: |
-          julia --project=. --startup-file=no -e '
-            using Pkg
-            Pkg.instantiate()
-            include("test/retrieve.jl")
-          '
+        run: julia --project=. --startup-file=no test/retrieve.jl

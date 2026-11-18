@@ -64,9 +64,13 @@ end
     @test result.estimated.year == [2019, 2020]
     @test all(result.estimated.reached)
     @test isfinite(Cropbox.deunitfy(result.rmse, u"d"))
-    heldout = normalize(result.observations, 2019:2020)
-    errors = Cropbox.deunitfy.(result.estimated.dos - heldout.dos, u"d")
-    @test Cropbox.deunitfy(result.rmse, u"d") ≈ sqrt(sum(abs2, errors) / 2)
+    # These specific validation seasons start on 1 January at Tokyo midnight.
+    # The source's calendar DOY is therefore an independent check on season day.
+    reported = filter(:year => in(result.estimated.year), result.observations)
+    @test reported.year == result.heldout.year == result.estimated.year
+    @test result.heldout.dos == reported.doy .* u"d"
+    errors = result.estimated.dos - result.heldout.dos
+    @test result.rmse ≈ sqrt(sum(abs2, errors) / length(errors))
     # Service revisions or optimizer versions may change the fit; no archived
     # observation values or performance threshold are embedded in this test.
 end

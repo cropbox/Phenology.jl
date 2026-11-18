@@ -42,6 +42,30 @@
     end
 end
 
+@testset "season weather selection preserves validation" begin
+    season = configure(GD, 2020; start = (1, 1), stop = (1, 3), timezone = tz"America/New_York")
+    times = DateTime(2020, 1, 1):Day(1):DateTime(2020, 1, 3)
+    met = DataFrame(time = collect(times), temperature = [8.0, 11.0, 14.0])
+    run(table) = simulate(GD, season; config = (weather = table, Rd = 1e6),
+        index = :time, target = :temperature)
+
+    # Extra-season temperatures are unused, but every timestamp must be interpretable.
+    outside = DataFrame(time = fill(DateTime(2019, 12, 31), 2), temperature = [missing, -300.0])
+    shuffled = vcat(met, outside)[[5, 3, 1, 4, 2], :]
+    original = deepcopy(shuffled)
+    @test run(shuffled) == run(met)
+    @test isequal(shuffled, original)
+    for t in (DateTime(2020, 3, 8, 2), DateTime(2020, 11, 1, 1))
+        invalid = DataFrame(time = [t], temperature = [10.0])
+        @test_throws r"explicit ZonedDateTime" run(vcat(met, invalid))
+    end
+
+    @test_throws r"more than one row" run(vcat(met, met[1:1, :]))
+    extra = DataFrame(time = [first(times) + Hour(1)], temperature = [10.0])
+    @test_throws r"not aligned to the Clock step" run(vcat(extra, met))
+    @test_throws r"temperature forcing is missing" run(met[[1, 3], :])
+end
+
 @testset "zoned weather and DST" begin
     zone = tz"America/New_York"
     for (start, stop, ambiguous) in (

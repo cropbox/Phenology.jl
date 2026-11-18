@@ -57,23 +57,18 @@ function _prepare_temperature(weather, first_time, last_time, step)
             ))
         end
     end
+    rows = findall(t -> first_time <= t <= last_time, times)
     table = DataFrame(
-        time = times,
-        temperature = weather[!, :temperature],
+        time = times[rows], temperature = weather[!, :temperature][rows]; copycols = false,
     )
-    filter!(
-        row -> first_time <= row.time <= last_time,
-        table,
-    )
-    sort!(table, :time)
+    issorted(table.time) || sort!(table, :time)
 
-    expected = collect(first_time:period:last_time)
-    duplicate = findfirst(isequal(0), Dates.value.(diff(table.time)))
-    isnothing(duplicate) || throw(ArgumentError(
-        "temperature forcing contains more than one row for " *
-        string(table.time[duplicate]),
-    ))
+    expected = first_time:period:last_time
     if table.time != expected
+        duplicate = findfirst(iszero, diff(table.time))
+        isnothing(duplicate) || throw(ArgumentError(
+            "temperature forcing contains more than one row for $(table.time[duplicate])",
+        ))
         missing = setdiff(expected, table.time)
         isempty(missing) || throw(ArgumentError(
             "temperature forcing is missing $(first(missing)); " *
@@ -88,10 +83,9 @@ function _prepare_temperature(weather, first_time, last_time, step)
         ))
     end
 
-    table.temperature = map(eachrow(table)) do row
-        time = row.time
-        label = step == 1u"d" ? string(Date(time)) : string(time)
-        temperature = row.temperature
+    daily = step == 1u"d"
+    table.temperature = map(table.time, table.temperature) do time, temperature
+        label = daily ? Date(time) : time
         ismissing(temperature) && throw(ArgumentError(
             "temperature forcing is missing a value at $label",
         ))

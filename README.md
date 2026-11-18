@@ -1,53 +1,13 @@
 # Phenology.jl
 
-[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/tomyun/Phenology.jl/main?urlpath=lab/tree/examples/tutorial.ipynb)
-
 Phenological event models written as
 [Cropbox.jl](https://github.com/cropbox/Cropbox.jl) systems. Each model keeps its
 equations, parameters, units, and provenance in one source file. Cropbox provides
 simulation, calibration, evaluation, and visualization; Phenology adds season
 configuration, event-date estimates, and optional data adapters.
 
-The package is under development. See the [release checklist](docs/src/release-checklist.md)
-for verification evidence and remaining distribution gates.
-
-The repository contains package code, documentation, examples, tests, and CI
-configuration. Research inputs/results, manuscripts, built documentation, and
-local environment manifests are excluded. Documentation CI builds the site
-but does not publish it to GitHub Pages.
-
-## Try the notebook
-
-The [introductory notebook](examples/tutorial.ipynb) demonstrates estimation,
-simulation, plotting, calibration, and held-out evaluation with generated data.
-It runs offline after dependency installation and is saved without outputs.
-
-The Binder badge targets that notebook with a **Phenology** kernel. **The repository
-is currently private, so mybinder.org cannot launch it yet.** Test the public
-launch after publication; update the owner in the badge if the repository moves
-to `cropbox/Phenology.jl`. For local use, choose an IJulia kernel with the
-environment described below and run all cells.
-
-The short [Binder Dockerfile](.binder/Dockerfile) reuses a dated official
-Jupyter Julia/IJulia image, instantiates the package's root `Project.toml`, and
-registers the kernel. This avoids a Julia 1.13/zstd library mismatch encountered
-in repo2docker's default Ubuntu 24.04 build. No custom base image is published,
-and there is no duplicated Cropbox version constraint, bundled dataset, or
-credential. Keep restricted data and API keys out of public Binder sessions.
-The first image build can take several minutes.
-The root `.dockerignore` also excludes local research folders and development
-manifests from the build context when building from a working checkout.
-
-Cropbox 0.4 uses Makie for notebook figures and Symbolics for symbolic
-calculations. No SymPy/PyCall setup or WebIO extension is needed.
-
-Binder reads Cropbox compatibility from the root `Project.toml`:
-`Cropbox = "0.4.2"` permits versions from 0.4.2 up to, but not including, 0.5.0.
-A fresh build can resolve newer compatible releases without editing Binder files.
-Existing Binder images are cached by repository revision, however: a dependency
-release alone does not rebuild them. Commit an environment or source change when
-a rebuild is needed. Raise the minimum version if a new Cropbox feature or fix is
-required; update compatibility explicitly for a new incompatible series.
+Start with a daily estimate below. The [tutorial](docs/src/tutorial.md) then
+walks through simulation, calibration, and held-out evaluation with generated data.
 
 ## Install and run from a checkout
 
@@ -60,23 +20,12 @@ using Pkg
 Pkg.activate(; temp = true)
 Pkg.add(["Cropbox", "DataFrames", "Statistics", "TimeZones"])
 Pkg.develop(path = pwd())
-include("examples/estimate.jl")
 ```
 
-This prepares an isolated environment and declares the packages imported
-directly by the examples. It does not change the checkout's `Project.toml` or
-manifests. Initial dependency installation needs internet access; the example
-itself uses generated data and runs offline. Repeat the setup in a new Julia
-session, or use `Pkg.activate("/path/to/your/environment")` instead of the
-temporary activation to keep a persistent environment outside the checkout.
-
-Untracked development manifests may refer to a sibling `../Cropbox.jl` checkout;
-they are not portable installation instructions. Keep the order above:
-resolve the shared packages before developing Phenology so that its local
-manifest does not introduce that sibling path. If you already maintain an
-instantiated development environment, `julia --project=. examples/estimate.jl`
-is sufficient. The separate `examples/Project.toml` lists dependencies for
-working in that environment; it is not required by the isolated setup above.
+This installs the examples' dependencies without using or changing a local
+development manifest. Installation needs internet access; the example below
+does not. Use a named environment outside the checkout in place of
+`temp = true` if you want to reuse it across Julia sessions.
 
 ## Predict an event
 
@@ -88,6 +37,9 @@ met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
 
 estimate(GD, 2020:2021; config = (weather = met, Ds = 0, Tb = 5, Rd = 100))
 ```
+
+Both seasons reach the event on 21 January (`dos = 113 d`): at 10 °C, the
+model accumulates 5 degree-days per day above its 5 °C base, starting on 1 January.
 
 Weather uses `date::Date` for local midnight, or full `time::DateTime`/
 `ZonedDateTime` timestamps, with the same meanings as model output. If both
@@ -256,6 +208,21 @@ plants. The [tutorial](docs/src/tutorial.md) explains inputs and results along
 the same progression. Other guides cover the
 [public interfaces](docs/src/interfaces.md),
 [architecture](docs/src/architecture.md), and [design principles](docs/src/design.md).
+
+## Try the notebook
+
+[![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/tomyun/Phenology.jl/main?urlpath=lab/tree/examples/tutorial.ipynb)
+
+Open the [introductory notebook](examples/tutorial.ipynb) locally with an IJulia
+kernel using the environment above. It uses generated data, runs offline after
+installation, and is saved without outputs. The Binder badge targets the same
+notebook but cannot launch while the repository is private.
+
+The [Binder image](.binder/Dockerfile) installs the root `Project.toml` and
+registers a **Phenology** kernel. A fresh build picks up compatible Cropbox
+0.4 releases (minimum 0.4.2) without a second version pin. Binder caches builds
+by repository revision; a dependency release alone does not refresh an existing
+image. Keep private data and API keys out of public sessions.
 
 ## Verification and distribution
 

@@ -102,7 +102,7 @@ uncovered
 ```
 
 The season is not automatically extended. Request `:cutoff_covered` for the
-analogous retrospective cutoff check in UM; see the
+analogous retrospective cutoff check in the Unified Model (`UN`); see the
 [failure-handling guide](interfaces.md#Calibration,-outputs,-and-failure-handling).
 
 ## 2. Resample temperature support

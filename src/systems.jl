@@ -4,6 +4,17 @@ _wholedays(value) = round(Int, Cropbox.deunitfy(value, u"d"))
 _offsetdate(date::Date, offset) = date + Day(_wholedays(offset))
 _yearstart(year, offset) = _offsetdate(Date(year, 1, 1), offset)
 
+function _covers_date(date, first_time, last_time)
+    time = try
+        ZonedDateTime(DateTime(date), TimeZones.timezone(first_time))
+    catch error
+        error isa Union{TimeZones.AmbiguousTimeError, TimeZones.NonExistentTimeError} || rethrow()
+        # A fitted date must not silently choose a DST occurrence or abort a search.
+        return false
+    end
+    first_time <= time <= last_time
+end
+
 function _validate_season(event_year, season_start, first_time, last_time, step)
     isnothing(last_time) && throw(ArgumentError(
         "a phenology season requires a finite calendar end",
@@ -99,9 +110,11 @@ end
     PhenologyModel
 
 Common season, start, and event contract. Concrete systems supply their
-`start_date`, equations, and `reached` condition. The default start is the
-season boundary. `start_covered` checks that the season begins no later than
-the model's start; `started` additionally requires that date to have arrived.
+equations and `reached` condition. A model with a calendar-day start supplies
+`start_date`; `start_covered` checks that its unambiguous local midnight lies
+inside `[Calendar.init, Calendar.last]`. `started` additionally requires that
+date to have arrived. Without a separate start rule, `start_date = nothing`
+and the model starts at `Calendar.init`, including a non-midnight instant.
 
 Temperature at time `t` represents the interval starting there; its accumulated
 effect is visible at the next clock boundary. `stop` combines event and
@@ -131,9 +144,13 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
     time(t = calendar.time, season_valid) => t       ~ track::datetime
     date(t = time)                        => Date(t) ~ track::date
 
-    start_date(season_start)                          => season_start               ~ preserve::date
-    start_covered(season_start, d0 = start_date)      => (season_start <= d0)       ~ preserve::bool
-    started(start_covered, d = date, d0 = start_date) => (start_covered && d >= d0) ~ flag
+    start_date => nothing ~ preserve::date(optional)
+    start_covered(d0 = start_date, t0 = calendar.init, t1 = calendar.last) => begin
+        isnothing(d0) || _covers_date(d0, t0, t1)
+    end ~ preserve::bool
+    started(start_covered, d = date, d0 = start_date) => begin
+        start_covered && (isnothing(d0) || d >= d0)
+    end ~ flag
 
     reached                              => false    ~ flag
     stop(r = reached, s = calendar.stop) => (r || s) ~ flag

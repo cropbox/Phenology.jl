@@ -62,14 +62,19 @@ are declared in the DSL, and docstrings explain interpretation.
 the season's `year`; `AM` additionally starts its forcing accumulator on
 January 1. Those dates are part of the equations, not fitted parameters. `UC`,
 `SQ`, and `PA` instead begin at a calibrated `January 1 + Ds`, so a negative
-offset places the start in the preceding year. A season may begin earlier than a
-model's start rule but not later; a season that begins later accumulates
-nothing and is reported as an unreached model event, not an observed
-biological non-occurrence.
+offset places the start in the preceding year. These calendar dates mean
+local midnight. That instant must be unambiguous and lie inside the closed
+season window; otherwise `start_covered = false`, accumulation stays inactive,
+and the event is unreached. A season starting at noon does not cover that
+morning's midnight. This is a window constraint, not observed biological
+non-occurrence.
 
-`UN` begins directly at `season_start`. Its `tc` is a whole-day offset from
-that same boundary, matching the row-index contract of the daily reference
-implementations without adding a second model start parameter.
+`FixedDelay`, `UN`, and `PF` begin directly at `Calendar.init`, including a
+non-midnight instant. They have no independent `start_date` (`nothing`).
+`UN`'s cutoff `tc` is a whole-day offset from the civil `season_start` date,
+matching the daily reference convention. `cutoff_covered` checks that the
+cutoff's unambiguous local midnight is inside the season, even when the event
+precedes it. No second biological start parameter is added.
 
 ## Reading the differences
 

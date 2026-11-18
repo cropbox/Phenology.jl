@@ -296,6 +296,129 @@ end
     @test all(.!inert.reached)
 end
 
+@testset "biological start coverage" begin
+    s = configure(GD, 2020; start = (1, 1), stop = (1, 5))
+    met = weather(Date(2020, 1, 1), Date(2020, 1, 5))
+    target = [:time, :dos, :parameters_valid, :start_covered, :started, :reached]
+    for Ds in (-1, 0, 2, 4, 5)
+        predicted = only(eachrow(estimate(GD, s;
+            config = (weather = met, Ds = Ds, Tb = 5, Rd = 0), target)))
+        covered = 0 <= Ds <= 4
+        @test predicted.parameters_valid
+        @test predicted.start_covered == predicted.started == predicted.reached == covered
+        @test predicted.time == ZonedDateTime(2020, 1, covered ? Ds + 1 : 5, tz"UTC")
+        @test covered ? predicted.dos == (Ds + 1)u"d" : isnan(predicted.dos)
+        @test isfinite(Phenology._eventloss(nothing, [s])([3u"d"], [predicted.dos]))
+    end
+
+    # Complete input and a covered start do not imply a reachable requirement.
+    for (Rd, valid, reached) in ((10, true, true), (1000, true, false), (-1, false, false))
+        predicted = only(eachrow(estimate(GD, s;
+            config = (weather = met, Ds = 0, Tb = 5, Rd = Rd), target)))
+        @test predicted.parameters_valid == valid
+        @test predicted.start_covered && predicted.started
+        @test predicted.reached == reached
+    end
+
+    noon = @config(
+        configure(GD, 2020; start = (1, 1), stop = (1, 3), step = 12u"hr"),
+        Calendar => (init = ZonedDateTime(2020, 1, 1, 12, tz"UTC"),),
+    )
+    noon_met = DataFrame(
+        time = collect(DateTime(2020, 1, 1, 12):Hour(12):DateTime(2020, 1, 3)),
+        temperature = fill(10.0, 4),
+    )
+    # The civil date matches, but the first twelve hours of accumulation are absent.
+    for model in (GD, GDD, SF, UF, BF, DTS, MPTS, UC, SQ, PA)
+        predicted = only(eachrow(estimate(model, noon;
+            config = (weather = noon_met, Ds = 0), target)))
+        @test !predicted.start_covered && !predicted.started && !predicted.reached
+        @test isnan(predicted.dos)
+    end
+    daily_noon = @config(noon,
+        Calendar => (last = ZonedDateTime(2020, 1, 3, 12, tz"UTC"),), Clock => (step = 1u"d",))
+    daily_met = DataFrame(time = [DateTime(2020, 1, day, 12) for day in 1:3], temperature = fill(10.0, 3))
+    tp = only(eachrow(estimate(TP, daily_noon;
+        config = (weather = daily_met, Ds = 0, Dn = 1, Rd = 0), target)))
+    @test !tp.start_covered && !tp.started && !tp.reached
+    @test isnan(tp.dos)
+    inside = only(eachrow(estimate(GD, noon;
+        config = (weather = noon_met, Ds = 1, Rd = 0), target)))
+    @test inside.start_covered && inside.started && inside.reached
+    @test inside.dos == 1.5u"d"
+
+    autumn = @config(
+        configure(GD, 2021; start = (10, 1), stop = (1, 1), step = 12u"hr"),
+        Calendar => (
+            init = ZonedDateTime(2020, 10, 1, 12, tz"UTC"),
+            last = ZonedDateTime(2021, 1, 1, tz"UTC"),
+        ),
+    )
+    autumn_times = collect(DateTime(2020, 10, 1, 12):Hour(12):DateTime(2021, 1, 1))
+    autumn_met = DataFrame(time = autumn_times, temperature = fill(10.0, length(autumn_times)))
+    for model in (CF, TwoStageChillingForcing, SM, PM, AM)
+        predicted = only(eachrow(estimate(model, autumn; config = (weather = autumn_met,), target)))
+        @test !predicted.start_covered && !predicted.started && !predicted.reached
+        @test isnan(predicted.dos)
+    end
+
+    # These models start at the actual Calendar.init, without a separate date rule.
+    for (model, parameters) in (
+        FixedDelay => (De = 1,),
+        UN => (tc = 1, ac = 0, bc = 0, bf = 0, Cr = 0.25, k = -1, w = 0.1),
+        PF => (yc = 1, zc = 2),
+    )
+        config = model == FixedDelay ? parameters : (weather = noon_met, parameters...)
+        predicted = only(eachrow(estimate(model, noon; config, target)))
+        @test predicted.start_covered && predicted.started && predicted.parameters_valid
+        model == PF || @test predicted.reached
+    end
+
+    # Candidate dates outside the window receive finite loss, not an exception.
+    observed = DataFrame(year = [2020], date = [Date(2020, 1, 3)])
+    fitted = calibrate(GD, s, observed;
+        config = (weather = met, Tb = 5, Rd = 0), parameters = (Ds = (-2, 6),),
+        optim = (MaxSteps = 50, TraceMode = :silent))
+    replayed = estimate(GD, s; config = (input(met), GD => (Tb = 5, Rd = 0), fitted))
+    @test only(replayed.reached)
+    @test only(replayed.dos) == 3u"d"
+end
+
+@testset "midnight DST model candidates" begin
+    for (zone, start, stop, date, exception) in (
+        (tz"America/Santiago", (9, 5), (9, 7), Date(2020, 9, 6), TimeZones.NonExistentTimeError),
+        (tz"America/Havana", (10, 31), (11, 2), Date(2020, 11, 1), TimeZones.AmbiguousTimeError),
+    )
+        @test_throws exception ZonedDateTime(DateTime(date), zone)
+        s = configure(GD, 2020; start, stop, step = 1u"hr", timezone = zone)
+        first_time = ZonedDateTime(DateTime(2020, start...), zone)
+        last_time = ZonedDateTime(DateTime(2020, stop...), zone)
+        times = collect(first_time:Hour(1):last_time)
+        met = DataFrame(time = times, temperature = fill(10.0, length(times)))
+
+        predicted = only(eachrow(estimate(GD, s;
+            config = (weather = met, Ds = dayofyear(date) - 1, Tb = 5, Rd = 0),
+            target = [:parameters_valid, :start_covered, :started, :reached, :dos])))
+        @test predicted.parameters_valid
+        @test !predicted.start_covered && !predicted.started && !predicted.reached
+        @test isnan(predicted.dos)
+
+        cutoff = only(eachrow(estimate(UN, s;
+            config = (weather = met, tc = 1, Cr = 0.01, w = 0.001),
+            target = [:parameters_valid, :cutoff_covered, :reached, :dos])))
+        @test cutoff.parameters_valid
+        @test !cutoff.cutoff_covered && !cutoff.reached
+        @test isnan(cutoff.dos)
+
+        # The next unambiguous midnight is accepted at the exact horizon.
+        boundary = only(eachrow(estimate(GD, s;
+            config = (weather = met, Ds = dayofyear(Date(last_time)) - 1, Rd = 0),
+            target = [:time, :start_covered, :reached])))
+        @test boundary.start_covered && boundary.reached
+        @test boundary.time == last_time
+    end
+end
+
 @testset "short trajectory API" begin
     met = weather(Date(2020, 1, 1), Date(2020, 1, 5))
     trajectory = simulate(

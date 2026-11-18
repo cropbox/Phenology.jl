@@ -14,10 +14,13 @@ the source directory hierarchy. Shared systems are limited to:
 - `PhenologyModel`: calendar, season identity, start coverage, and event reporting;
 - `TemperatureInput`: validated, time-indexed temperature forcing.
 
-A concrete model supplies `start_date` when it differs from the season start.
-The base computes `start_covered` and `started`; response equations and phase
-gates stay local. Short formulas may repeat when they belong to scientifically
-different models. A shared response hierarchy would hide those differences.
+A concrete model supplies `start_date` for a biological calendar-day start.
+The base checks its local midnight against both season bounds, then computes
+`started`. Without a separate date rule, `start_date = nothing` means the
+actual `Calendar.init`, not midnight on its civil date. Response equations
+and phase gates stay local. Short formulas may repeat when they belong to
+scientifically different models. A shared response hierarchy would hide
+those differences.
 
 ## Names carry meaning
 

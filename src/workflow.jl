@@ -61,6 +61,10 @@ for the full clock boundary, or `:date` for its civil date. Both day coordinates
 are `NaN` when `reached = false`; `time` and `date` then identify the horizon,
 not an event. Report reach coverage with any error metric.
 
+Request `:parameters_valid`, `:start_covered`, and `:started` to distinguish
+parameter or window constraints from in-window non-reach. [`Unified`](@ref)
+also exposes `:cutoff_covered` for its retrospective chilling cutoff.
+
 The terminal-row contract owns `configs`, `parameters`, `index`, `stop`,
 `snap`, `snatch`, and `long`. Use `simulate` for sweeps or other projections.
 """

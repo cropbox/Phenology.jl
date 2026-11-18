@@ -370,6 +370,35 @@ Three states must stay separate:
 3. **Unavailable observation**: not supported by this calibration adapter;
    curate the observation cohort before fitting rather than assigning a date.
 
+Inspect existing model states through `target`; no separate diagnostic object
+is needed:
+
+```julia
+estimate(GD, seasons; config,
+    target = [:dos, :reached, :parameters_valid, :start_covered, :started])
+```
+
+| State | Interpretation |
+|---|---|
+| `parameters_valid = false` | The candidate violates the model's parameter domain. |
+| `start_covered = false` | The biological start's local midnight is outside `[init, last]`, or is ambiguous/nonexistent at a DST transition. |
+| `started = false` | Accumulation has not begun, either because the start is uncovered or because the trajectory has not reached it. |
+| `UN.cutoff_covered = false` | The retrospective chilling cutoff is not inside the season as an unambiguous local midnight. Request this state for UM. |
+| Valid parameters and covered boundaries, but `reached = false` | The model did not reach its event within this window; this is still not evidence of biological absence. |
+
+Coverage compares full zoned instants, not just their civil dates. A start at
+midnight is not covered by a season beginning at noon that day. An exact
+endpoint is covered, although a start at the final boundary leaves no interval
+for accumulation. Models without a separate date-start rule (`FixedDelay`,
+`UN`, `PF`) start at the actual `Calendar.init` and have `start_covered = true`.
+Their optional `start_date` is `nothing`, which Cropbox omits from table output.
+
+Out-of-window start/cutoff candidates remain non-reached predictions with the
+same finite calibration penalty. They do not abort optimization, expand the
+season, or reconstruct missing weather. Use a common season covering the
+scientifically intended start and cutoff bounds; a date-only model rule does
+not guess a DST occurrence. Malformed input timestamps still raise errors.
+
 Report `count(predicted.reached)` and the requested count alongside metrics.
 An unfiltered metric or ordinary ensemble mean propagates a non-reached
 `NaN`. Reached-only scoring and available-member averaging require explicit

@@ -515,6 +515,28 @@ end
     @test Cropbox.deunitfy(only(calibrated.dos), u"d") == 15
 end
 
+@testset "Unified cutoff coverage" begin
+    s = configure(UN, 2020; start = (1, 1), stop = (1, 3))
+    met = weather(Date(2020, 1, 1), Date(2020, 1, 3))
+    fixed = (ac = 0, bc = 0, bf = 0, Cr = 0.25, k = -1, w = 0.1)
+    for tc in (-1, 0, 1, 2, 3)
+        predicted = only(eachrow(estimate(UN, s; config = (weather = met, fixed..., tc = tc),
+            target = [:parameters_valid, :cutoff_covered, :reached, :dos])))
+        @test predicted.parameters_valid == (tc > 0)
+        @test predicted.cutoff_covered == (0 <= tc <= 2)
+        @test predicted.reached == (1 <= tc <= 2)
+        @test isfinite(Phenology._eventloss(nothing, [s])([2u"d"], [predicted.dos]))
+    end
+
+    observed = DataFrame(year = [2020], date = [Date(2020, 1, 2)])
+    fitted = calibrate(UN, s, observed;
+        config = (weather = met, fixed...), parameters = (tc = (-1, 4),),
+        optim = (MaxSteps = 50, TraceMode = :silent))
+    replayed = estimate(UN, s; config = (input(met), UN => fixed, fitted))
+    @test only(replayed.reached)
+    @test only(replayed.dos) == 2u"d"
+end
+
 function phenoflex_golden(scenario)
     path = joinpath(@__DIR__, "fixtures", "phenoflex_chillr_0_77.csv")
     lines = filter(line -> !startswith(line, '#'), readlines(path))

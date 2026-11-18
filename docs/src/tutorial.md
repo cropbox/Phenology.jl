@@ -81,13 +81,29 @@ occurs earlier. See [`examples/estimate.jl`](https://github.com/tomyun/Phenology
 For contrast, a requirement of 10,000 K·day cannot be reached in this window:
 
 ```@example tutorial
-unreached = estimate(GD, s; config = (weather = met, Ds = 0, Tb = 5, Rd = 10_000))
+unreached = estimate(GD, s;
+    config = (weather = met, Ds = 0, Tb = 5, Rd = 10_000),
+    target = [:dos, :reached, :parameters_valid, :start_covered, :started])
 @assert !only(unreached.reached) && isnan(only(unreached.dos)) # hide
+@assert only(unreached.parameters_valid) && only(unreached.start_covered) && only(unreached.started) # hide
 unreached
 ```
 
 This is a valid run with an unreached model event, not an input error or an
 observed absence. Missing weather would instead raise an error before simulation.
+The diagnostic columns confirm valid parameters and a covered, activated start.
+For contrast, `Ds = 366` places the start after this season ends:
+
+```@example tutorial
+uncovered = estimate(GD, s; config = (weather = met, Ds = 366, Tb = 5, Rd = 100),
+    target = [:start_date, :start_covered, :started, :reached])
+@assert !only(uncovered.start_covered) && !only(uncovered.started) && !only(uncovered.reached) # hide
+uncovered
+```
+
+The season is not automatically extended. Request `:cutoff_covered` for the
+analogous retrospective cutoff check in UM; see the
+[failure-handling guide](interfaces.md#Calibration,-outputs,-and-failure-handling).
 
 ## 2. Resample temperature support
 

@@ -9,7 +9,8 @@ The forcing requirement is `w * exp(k * chilling_at_cutoff)`. The cutoff
 `tc` is a whole-day delay from the season start, not the release date.
 Dormancy must be released by this cutoff. An event may precede it, so this is
 a retrospective model requiring temperatures through the cutoff even when the
-event is earlier.
+event is earlier. `cutoff_covered` requires its unambiguous local midnight to
+lie inside the season window; otherwise the event is reported as unreached.
 
 `ac`, `bc`, and `cc` control the chilling curvature, slope, and location;
 `bf` and `cf` control the forcing slope and inflection temperature.
@@ -26,8 +27,8 @@ not `chillR`'s subvector-index offset.
 @system Unified(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     chilling_cutoff: tc           => 100                           ~ preserve::int(parameter, round, u"d")
     cutoff_date(season_start, tc) => _offsetdate(season_start, tc) ~ preserve::date
-    cutoff_valid(d = cutoff_date, t1 = calendar.last) => begin
-        d <= Date(t1)
+    cutoff_covered(d = cutoff_date, t0 = calendar.init, t1 = calendar.last) => begin
+        _covers_date(d, t0, t1)
     end ~ preserve::bool
 
     chilling_curvature: ac   => 0.1   ~ preserve(parameter, u"K^-2")
@@ -76,13 +77,13 @@ not `chillR`'s subvector-index offset.
 
     reached(
         parameters_valid,
-        cutoff_valid,
+        cutoff_covered,
         release_by_cutoff,
         dormancy_released,
         F = forcing,
         Rf = forcing_requirement,
     ) => begin
-        parameters_valid && cutoff_valid && release_by_cutoff &&
+        parameters_valid && cutoff_covered && release_by_cutoff &&
             dormancy_released && F >= Rf
     end ~ flag
 end

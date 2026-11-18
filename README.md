@@ -8,13 +8,8 @@ equations, parameters, units, and provenance in one source file. Cropbox provide
 simulation, calibration, evaluation, and visualization; Phenology adds season
 configuration, event-date estimates, and optional data adapters.
 
-The package is under development. See the [release checklist](docs/src/release-checklist.md)
-for verification evidence and remaining distribution gates.
-
-The repository contains package code, documentation, examples, tests, and CI
-configuration. Research inputs/results, manuscripts, built documentation, and
-local environment manifests are excluded. Documentation CI builds the site
-but does not publish it to GitHub Pages.
+The package is under development. The [tutorial](docs/src/tutorial.md)
+and offline examples use generated inputs; no observational datasets are bundled.
 
 ## Try the notebook
 
@@ -278,11 +273,6 @@ Pkg.test("Phenology")
 Run live integrations separately with `include("test/retrieve.jl")` in the
 isolated environment above, or `julia --project=. test/retrieve.jl` in an
 instantiated development checkout.
-KMA is skipped without an API key. Ordinary CI and documentation builds do not
-contact data providers; the manual **Live data adapters** workflow does.
-Retrieved data are not saved by these checks.
-
-Restricted historical inputs and research results are not package assets.
-See the [release checklist](docs/src/release-checklist.md) for dated test results,
-license selection, and clean-CI gates. CI checks the Cropbox 0.4.2 lower bound
-and the latest compatible release.
+KMA is skipped without an API key. Only the opt-in live suite contacts data
+providers; it does not save retrieved data. Package tests and documentation
+examples run without contacting providers.

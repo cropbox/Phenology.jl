@@ -219,7 +219,7 @@ records can change; record an access date when citing downloaded data.
 
 Offline tests use fabricated responses to verify schema, missingness, remarks,
 leap years, and error handling. Numerical UN/PF fixtures are synthetic model
-trajectories, not weather or event datasets. Ordinary CI and Documenter stay
+trajectories, not weather or event datasets. Package tests and Documenter stay
 independent of public-service availability.
 
 In the [prepared checkout environment](https://github.com/tomyun/Phenology.jl#install-and-run-from-a-checkout),
@@ -232,5 +232,4 @@ include("test/retrieve.jl")
 This opt-in suite downloads actual data, verifies a GD crossing independently,
 runs the JMA + NASA calibration/validation example, and checks its evaluation
 arithmetic. KMA is explicitly skipped without a key. A failed public request
-fails the test; no response cache or performance claim is substituted. The
-manual **Live data adapters** CI workflow runs the same suite.
+fails the test; no response cache or performance claim is substituted.

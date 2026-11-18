@@ -129,21 +129,13 @@ Phenology.jl/
 ├── test/                       API, input, workflow and equation checks
 │   └── fixtures/              Synthetic independent-reference trajectories
 ├── examples/                   Offline workflows + opt-in live retrieve.jl
-├── docs/
-│   ├── src/                   Documenter pages and rendered SVG diagrams
-│   └── diagrams/              Editable diagram sources and renderer
-└── .github/workflows/          Offline CI, docs build, manual live-data checks
+└── docs/
+    ├── src/                   Documenter pages and rendered SVG diagrams
+    └── diagrams/              Editable diagram sources and renderer
 ```
 
-Local `paper/`, `research/`, `data/`, `output/`, and `tmp/` directories,
-environment manifests, and `docs/build/` are excluded from the GitHub tree and
-its package history. They may exist in a development checkout but are not
-required to install, test, or document the package. Documentation CI builds
-the site without deploying it to GitHub Pages.
-
-Adjacent historical workspaces and their restricted data are not runtime
-dependencies or distributable fixtures. Offline examples and reference fixtures
-use generated inputs or synthetic trajectories with documented provenance.
+Offline examples and reference fixtures use generated inputs or synthetic
+trajectories with documented provenance.
 The live example and integration suite retrieve public inputs at runtime and
 retain them only in memory. There are no observation datasets or third-party
 source archives in the distribution. Ignoring a path is not a substitute for

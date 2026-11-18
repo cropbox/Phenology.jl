@@ -114,7 +114,7 @@ include("models.jl")
 end
 
 # Run functional checks first so a test-tool/dependency failure does not hide
-# model regressions. The complete Aqua gate still runs; failures still fail CI.
+# model regressions.
 @testset "package quality" begin
     Aqua.test_all(Phenology)
 end

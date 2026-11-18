@@ -59,8 +59,8 @@ already stopped; it combines reachability and the calendar horizon.
 
 ## Code layout
 
-Use the same conventions in source, tests, examples, notebook cells, documentation
-snippets, and Julia commands in CI. Keyword arguments, defaults, named tuples,
+Use the same conventions in source, tests, examples, notebook cells, and documentation
+snippets. Keyword arguments, defaults, named tuples,
 and DSL dependency bindings all use spaces around `=`: `step = 1u"d"`,
 `config = (Tb = 5, Rd = 100)`. Use a space after commas, including type parameters
 such as `Union{Missing, Float64}`. Keep unit literals intact (`1u"d"`).
@@ -193,4 +193,4 @@ documented in their model files.
 4. Test analytical responses, transition dates, invalid inputs, and non-reach.
 5. Record the primary reference, deviations, and reference resolution.
 
-See [research notes](notes.md) for empirical validation and private-data policy.
+Use generated inputs for examples and tests; do not commit observations or fitted research results.

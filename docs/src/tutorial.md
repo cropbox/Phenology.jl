@@ -666,7 +666,7 @@ Its seed, fitting budget, reach counts, and held-out RMSE are visible in
 [`examples/retrieve.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/retrieve.jl).
 
 This is a separate workflow: do not combine its years with the synthetic
-training split above. Downloads are not executed by Documenter or ordinary CI,
+training split above. Downloads are not executed by Documenter or the default tests,
 and availability or provider revisions can change the result. The adapter
 does not remove missing or excluded observations for you. Review JMA's nominal
 year, standard/substitute species, and station history before interpreting dates.

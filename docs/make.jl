@@ -23,11 +23,6 @@ makedocs(
             "Model pool" => "models.md",
             "Reference" => "reference.md",
         ],
-        "Development" => [
-            "Design" => "design.md",
-            "Release preparation" => "release-checklist.md",
-            "Landscape and roadmap" => "model-landscape.md",
-            "Research notes" => "notes.md",
-        ],
+        "Design" => "design.md",
     ],
 )

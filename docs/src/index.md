@@ -69,18 +69,13 @@ uncovered model starts can also prevent an event.
 - [Design](design.md) — how a model file is built and where the Cropbox
   boundary lies
 - [Reference](reference.md) — generated docstrings
-- [Landscape and roadmap](model-landscape.md) — model families not yet
-  implemented, and why
-- [Research notes](notes.md) — status, experiment designs, data policy
-- [Release preparation](release-checklist.md) — distribution gates and verification map
 
 For a first pass, follow the [tutorial](tutorial.md) in order. Use the interface
 guide when adapting your own tables, and the model pool/reference when choosing
-a formulation or fitting parameters. The development pages document design
-decisions and research plans; they are not prerequisites for using the package.
+a formulation or fitting parameters.
 
-Nine standalone scripts in `examples/` provide the same workflows outside the
-documentation. Eight use generated data; `examples/retrieve.jl` is a separate,
+The standalone scripts in `examples/` provide the same workflows outside the
+documentation. Nine use generated data; `examples/retrieve.jl` is a separate,
 opt-in live workflow using JMA observations and NASA POWER temperature. The
 [README's example list](https://github.com/tomyun/Phenology.jl/blob/main/README.md#models-and-examples)
 links each script and explains how to run it.

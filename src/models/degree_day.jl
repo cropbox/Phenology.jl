@@ -28,7 +28,7 @@ For degree-day interpretation and limitations, see
     forcing_rate(T, Tb) => max(T - Tb, 0u"K") ~ track(u"K")
     forcing(forcing_rate)                     ~ accumulate(when = started, u"K*d")
 
-    match(started, parameters_valid, F = forcing, Rd) => begin
+    reached(started, parameters_valid, F = forcing, Rd) => begin
         started && parameters_valid && F >= Rd
     end ~ flag
 end

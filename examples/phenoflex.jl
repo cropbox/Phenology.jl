@@ -12,13 +12,13 @@ s = configure(PF, 2020)
 estimated = estimate(
     PF, s;
     config = (weather = met,),
-    target = [:time, :doy, :match],
+    target = [:time, :doy, :reached],
 )
 trajectory = simulate(
     PF, s;
     config = (weather = met,),
     index = :time,
-    target = [:precursor, :chilling, :forcing, :match],
+    target = [:precursor, :chilling, :forcing, :reached],
 )
 
 println(estimated)

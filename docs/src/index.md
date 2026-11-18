@@ -27,7 +27,8 @@ estimate(GD, 2020; config = (weather = met, Ds = 0, Tb = 5, Rd = 100))
 
 `estimate` returns one ordinary Cropbox result row per season. Integer years use
 the default season window; [`configure`](@ref) makes another window explicit. The
-result here is `year = 2020`, `doy = 21 d`, and `match = true`: starting on 1 January,
+result here is `year = 2020`, `dos = 113 d`, and `reached = true`: the season
+starts on 1 October, while GD's heat accumulation starts on 1 January. The
 10 °C weather contributes 5 degree-days per day above the 5 °C base, reaching
 100 degree-days after 20 intervals at the 21 January boundary. The
 [tutorial](tutorial.md) explains that timing convention and grows this example
@@ -39,19 +40,21 @@ into a trajectory, calibration--validation split, and multi-model ensemble.
   call, with `key` only for providers that require authentication.
 - [`resample`](@ref) separates temperature support from its update interval.
 - [`configure`](@ref) defines a prediction window and model-specific clock step.
-- [`estimate`](@ref) returns terminal `year`, `doy`, and `match` rows.
+- [`estimate`](@ref) returns terminal `year`, `dos`, and `reached` rows.
 - [`simulate`](@ref) exposes model states at the configured step using
   Cropbox's engine.
 - [`calibrate`](@ref) returns only fitted model parameters.
+- [`normalize`](@ref) selects and converts observations to the same `dos`
+  coordinate used for calibration, evaluation, and comparison plots.
 - Cropbox `evaluate` and `visualize` operate on the result tables.
 
 ## Unreached events stay explicit
 
-A season whose event is never reached carries `doy = NaN` and `match = false`.
+A season whose event is never reached carries `dos = NaN` and `reached = false`.
 No horizon date or day-of-year sentinel is ever substituted. Report reach
 coverage next to any metric: the unfiltered metric is also `NaN` if any
 prediction is non-reached. A reached-only metric requires explicit filtering by
-`match` and must be accompanied by its coverage. Non-reach describes the model
+`reached` and must be accompanied by its coverage. Non-reach describes the model
 run, not an observed biological absence; invalid parameter combinations and
 uncovered model starts can also prevent an event.
 

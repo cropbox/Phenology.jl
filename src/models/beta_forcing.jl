@@ -39,7 +39,7 @@ The fixed lower cardinal and unit maximum rate are the `BF` simplification in
         all(isfinite, (Ds, Tn, To, Tx, Rg)) && Tn < To < Tx && Rg >= 0
     end ~ preserve::bool
 
-    match(started, parameters_valid, F = forcing, Rg) => begin
+    reached(started, parameters_valid, F = forcing, Rg) => begin
         started && parameters_valid && F >= Rg
     end ~ flag
 end

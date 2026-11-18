@@ -20,17 +20,17 @@ function test_degree_day(weather; step = 1, timezone = tz"UTC")
     crossing = findfirst(>=(parameters.Rd), heat)
     @test !isnothing(crossing)
     result = estimate(GD, season;
-        config = parameters, target = [:date, :doy, :match])
+        config = parameters, target = [:date, :doy, :reached])
     @test nrow(result) == 1
-    @test only(result.match) == !isnothing(crossing)
+    @test only(result.reached) == !isnothing(crossing)
     if !isnothing(crossing)
         @test only(result.date) == weather.date[crossing]
         @test only(result.doy) == dayofyear(weather.date[crossing]) * u"d"
     end
 
     unreached = estimate(GD, season; config = (; parameters..., Rd = 1e9))
-    @test !only(unreached.match)
-    @test isnan(Cropbox.deunitfy(only(unreached.doy), u"d"))
+    @test !only(unreached.reached)
+    @test isnan(Cropbox.deunitfy(only(unreached.dos), u"d"))
 end
 
 @testset "NASA POWER live retrieval → resampling → prediction" begin
@@ -61,10 +61,10 @@ end
     @test all(row -> row.doy == dayofyear(Date(row.year,
         div(row.monthday, 100), rem(row.monthday, 100))), eachrow(result.recorded))
     @test result.estimated.year == [2019, 2020]
-    @test all(result.estimated.match)
+    @test all(result.estimated.reached)
     @test isfinite(Cropbox.deunitfy(result.rmse, u"d"))
-    errors = Cropbox.deunitfy.(result.estimated.doy, u"d") .-
-        Cropbox.deunitfy.(result.observations.doy[4:5], u"d")
+    heldout = normalize(result.observations, 2019:2020)
+    errors = Cropbox.deunitfy.(result.estimated.dos - heldout.dos, u"d")
     @test Cropbox.deunitfy(result.rmse, u"d") ≈ sqrt(sum(abs2, errors) / 2)
     # Service revisions or optimizer versions may change the fit; no archived
     # observation values or performance threshold are embedded in this test.

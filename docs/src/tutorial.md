@@ -40,7 +40,7 @@ met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
 config = (weather = met, Ds = 0, Tb = 5, Rd = 100)
 
 event = estimate(GD, 2020; config)
-@assert only(event.doy) == 21u"d" && only(event.match) # hide
+@assert only(event.dos) == 113u"d" && only(event.reached) # hide
 event
 ```
 
@@ -50,9 +50,11 @@ Here `GD` is the degree-day model. `Ds = 0` starts accumulation on 1 January;
 day supplies `max(10 - 5, 0) = 5` degree-days. Twenty intervals reach 100,
 so the event is recorded at the **21 January boundary**, not 20 January.
 
-The output has `year` (season identity), `doy` (day of year with day units),
-and `match` (whether the event was reached). It is not a table of all daily
-states. An unreached event has `match = false` and `doy = NaN` day; it is never
+The output has `year` (season identity), `dos` (day of season with day units),
+and `reached` (whether the event was reached). It is not a table of all daily
+states. Here the season starts on 1 October, so 21 January is `dos = 113`.
+Request `target = [:doy, :dos, :reached]` to also see the calendar day of year.
+An unreached event has `reached = false` and `dos = NaN` day; it is never
 replaced by the last day of the simulation.
 
 Pass a range for one terminal row per year:
@@ -70,7 +72,9 @@ estimate(GD, s; config)
 ```
 
 `configure` sets the simulation window, whereas `Ds` sets this model's
-biological start. The two runs agree because both windows cover 1 January.
+biological start. Both windows cover 1 January, so the actual event remains
+21 January. Its coordinate is now `dos = 21` because the season origin changed.
+Use the same season configuration when comparing observations and predictions.
 The weather table must cover every boundary through 31 May even if the event
 occurs earlier. See [`examples/estimate.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/estimate.jl).
 
@@ -78,7 +82,7 @@ For contrast, a requirement of 10,000 K·day cannot be reached in this window:
 
 ```@example tutorial
 unreached = estimate(GD, s; config = (weather = met, Ds = 0, Tb = 5, Rd = 10_000))
-@assert !only(unreached.match) && isnan(only(unreached.doy)) # hide
+@assert !only(unreached.reached) && isnan(only(unreached.dos)) # hide
 unreached
 ```
 
@@ -180,17 +184,17 @@ trajectory through the Cropbox `simulate` generic (daily in this example):
 trajectory = simulate(
     GD, s;
     config,
-    target = [:T, :forcing_rate, :forcing, :forcing_requirement, :match],
+    target = [:T, :forcing_rate, :forcing, :forcing_requirement, :reached],
 )
 first(trajectory, 5)
 ```
 
 The first row has zero accumulated forcing. Each subsequent day adds 5 K·day;
-the final row reaches 100 and sets `match = true`. Simulation stops at that
+the final row reaches 100 and sets `reached = true`. Simulation stops at that
 event by default, so its trajectory need not extend to the configured horizon.
 
 ```@example tutorial
-@assert last(trajectory.forcing) == 100u"K*d" && last(trajectory.match) # hide
+@assert last(trajectory.forcing) == 100u"K*d" && last(trajectory.reached) # hide
 last(trajectory, 2)
 ```
 
@@ -244,18 +248,18 @@ input = TemperatureInput => (; weather = met)
 fixed = GD => (Ds = 0, Tb = 5)
 
 recorded = estimate(GD, 2010:2021; config = (input, fixed, GD => (Rd = 120,)))
-observations = select(recorded, :year, :doy)
-@assert all(recorded.match) # hide
+observations = select(recorded, :year, :dos)
+@assert all(recorded.reached) # hide
 
 train, valid = 2010:2016, 2017:2021
-heldout = subset(observations, :year => ByRow(in(valid)))
+heldout = normalize(observations, valid)
 observations
 ```
 
 For measured data, replace `observations` with one row per year for **one
-site, cultivar, and event stage**. Numeric DOY is accepted for fitting; use
-day-valued observations for table-based `evaluate` so their units match
-`estimate`. Our generated observations already have those units.
+site, cultivar, and event stage**. `normalize` selects the requested years,
+checks coverage and season windows, and converts numeric DOY or actual dates
+to the day-valued `dos` used by `estimate` and table-based `evaluate`.
 
 ### Fit on training years only
 
@@ -287,22 +291,22 @@ estimated
 ```
 
 ```@example tutorial
-@assert estimated.year == heldout.year && all(estimated.match) # hide
+@assert estimated.year == heldout.year && all(estimated.reached) # hide
 rmse = evaluate(
     heldout, estimated;
-    index = :year, target = :doy, metric = :rmse,
+    index = :year, target = :dos, metric = :rmse,
 )
-(reached = count(estimated.match), requested = nrow(estimated), rmse = rmse)
+(reached = count(estimated.reached), requested = nrow(estimated), rmse = rmse)
 ```
 
 Observations require one finite, unique event row for every calibration `year`.
-This daily spring example uses same-year `doy`; `date`, `time`, and
-`event_day` are also accepted.
-Its events occur at midnight in UTC, where `doy == event_day`. Do not reuse
-the default DOY-only output as observations for a cross-year or subdaily run;
-request `time` or `event_day` as in the examples below.
-Other years are ignored during fitting; curate the held-out observations
-separately before evaluation.
+This daily spring example uses `dos`; `date`, `time`, and same-year `doy`
+are also accepted. The same
+normalization works for cross-year and subdaily events below. Other years are
+ignored during fitting; `normalize(observations, valid)` applies the shared
+checks to the validation cohort. For synthetic observations from default
+estimates, use `normalize(recorded, years)`. Select `target = :dos` only
+when the table contains additional date coordinates.
 An unfiltered metric becomes `NaN` when any event is non-reached; always report
 both reached and requested counts. Cropbox's table evaluation joins on `year`
 and removes Julia `missing` values: verify that the scored cohort still covers
@@ -317,8 +321,8 @@ contains neither the old weather nor fixed values.
 ### Events across New Year
 
 For winter events, `year` still identifies the season. Supply actual dates
-for calibration and use `event_day` for validation: January 1 of that season
-year is 1, the preceding December 31 is 0. Calendar `doy` is retained for
+for calibration and use `dos` for validation: the configured season start
+is 1, with no reset on January 1. Calendar `doy` is available for
 display, not for subtracting December from January.
 
 This weather-free `FixedDelay` example isolates date handling from temperature
@@ -333,57 +337,52 @@ observations = DataFrame(year = 2019:2021, date = Date.(2018:2020, 12, 30))
 fitted = calibrate(FixedDelay, seasons[1:2], observations;
     parameters = (De = (0, 6),), optim = (MaxSteps = 50, TraceMode = :silent))
 predicted = estimate(FixedDelay, seasons[3]; config = fitted,
-    target = [:date, :event_day, :match])
+    target = [:date, :dos, :reached])
 predicted
 ```
 
-Native Cropbox table evaluation compares the columns supplied to it. Convert
-the selected held-out observations explicitly; calibration alone performs
-this normalization internally:
+Native Cropbox table evaluation compares the columns supplied to it. Use the
+same normalization as calibration, now with the held-out season:
 
 ```@example winter
-heldout = subset(observations, :year => ByRow(==(2021)))
-scored = transform(heldout,
-    [:date, :year] =>
-        ByRow((date, year) ->
-            Cropbox.unitfy(ZonedDateTime(DateTime(date), zone) -
-                ZonedDateTime(year, 1, 1, zone) + 1u"d", u"d")) => :event_day)
-rmse = evaluate(scored, predicted; index = :year, target = :event_day)
-@assert rmse == 0u"d" && only(predicted.event_day) == -1u"d" # hide
-(reached = count(predicted.match), requested = nrow(predicted), rmse = rmse)
+scored = normalize(observations, seasons[3])
+rmse = evaluate(scored, predicted; index = :year, target = :dos)
+@assert rmse == 0u"d" && only(predicted.dos) == 2u"d" # hide
+(reached = count(predicted.reached), requested = nrow(predicted), rmse = rmse)
 ```
 
-Use the same `zone` passed to `configure` for each validation cohort and check
-that every observation is inside its window before calling `evaluate`.
-Bare `Date` subtraction would count civil days, not elapsed time. For example,
-New York's midnight after the spring DST transition is one elapsed hour earlier
-than its civil DOY coordinate:
+Pass the same season configurations used for prediction: `normalize` uses
+their timezones and checks their windows. Bare `Date` subtraction would count
+civil days, not elapsed time. For example,
+New York's March 9 midnight is 47 elapsed hours after March 7 midnight,
+so its coordinate is `3u"d" - 1u"hr"`, not three civil days:
 
 ```@example event_time
-using Cropbox, Dates, TimeZones
+using Cropbox, DataFrames, Dates, Phenology, TimeZones
 
 zone = tz"America/New_York"
-origin = ZonedDateTime(2020, 1, 1, zone)
-time = ZonedDateTime(2020, 3, 9, zone)
-event_day = Cropbox.unitfy(time - origin + 1u"d", u"d")
-@assert event_day ≈ 69u"d" - 1u"hr" # hide
+season = configure(FixedDelay, 2020; start = (3, 7), stop = (3, 10),
+    step = 1u"hr", timezone = zone)
+observed = normalize(DataFrame(year = [2020], date = [Date(2020, 3, 9)]), season)
+@assert only(observed.dos) ≈ 3u"d" - 1u"hr" # hide
+observed
 ```
 
 Use the same coordinate for an ensemble. Two illustrative parameter sets
-predict December 30 and January 2; their coordinates are `-1` and `2`:
+predict December 30 and January 2. Both seasons start on December 29, so
+their coordinates are `2` and `5`:
 
 ```@example winter
-members = estimate((FixedDelay => (De = 1,), FixedDelay => (De = 4,)), seasons[3];
-    target = [:event_day, :match])
+members = estimate((FixedDelay => (De = 1,), FixedDelay => (De = 4,)), seasons[3])
 ensemble = combine(groupby(members, :year),
-    :event_day => mean => :event_day, :match => all => :match)
-@assert only(ensemble.event_day) == 0.5u"d" && only(ensemble.match) # hide
+    :dos => mean => :dos, :reached => all => :reached)
+@assert only(ensemble.dos) == 3.5u"d" && only(ensemble.reached) # hide
 ensemble
 ```
 
-The mean `0.5` lies between December 31 and January 1. It is a summary, not a
+The mean `3.5` lies between December 31 and January 1. It is a summary, not a
 simulated event; do not silently round it to a date. Unreached members still
-propagate `NaN`. `event_day` also preserves subdaily timing; request `:time`
+propagate `NaN`. `dos` also preserves subdaily timing; request `:time`
 alongside it for the timestamp. The [interface guide](interfaces.md#Event-dates-and-year-boundaries)
 specifies the coordinate and observation contracts.
 
@@ -398,20 +397,20 @@ No separate hourly model, integration loop, or manual `/24` conversion is used.
 using Cropbox, DataFrames, Dates, Phenology
 
 start, stop = DateTime(2019, 12, 31), DateTime(2020, 1, 3)
-observed = DataFrame(year = [2020], event_day = [1u"d" + 6u"hr" + 15u"minute"])
+observed = DataFrame(year = [2020], dos = [2u"d" + 6u"hr" + 15u"minute"])
 results = map((30u"minute", 1u"hr", 6u"hr", 1u"d")) do step
     times = collect(start:convert(Second, step):stop)
     met = DataFrame(date = times, temperature = fill(24.0, length(times)))
     season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step)
     prediction = estimate(GD, season;
         config = (weather = met, Ds = -1, Tb = 0, Rd = 30.25),
-        target = [:time, :event_day, :match])
+        target = [:time, :dos, :reached])
     prediction.step = [step]
-    prediction.rmse = [evaluate(observed, prediction; index = :year, target = :event_day)]
+    prediction.rmse = [evaluate(observed, prediction; index = :year, target = :dos)]
     prediction
 end
 comparison = vcat(results...)
-@assert all(comparison.match) # hide
+@assert all(comparison.reached) # hide
 @assert comparison.rmse ≈ [15u"minute", 45u"minute", 5u"hr" + 45u"minute", 17u"hr" + 45u"minute"] # hide
 comparison
 ```
@@ -436,7 +435,7 @@ input = (weather = met, Ds = -1, Tb = 0)
 fitted = calibrate(GD, season, observations; config = input,
     parameters = (Rd = (29.5, 30.5),), optim = (MaxSteps = 50, TraceMode = :silent))
 prediction = estimate(GD, season; config = (input, fitted),
-    target = [:time, :event_day, :match])
+    target = [:time, :dos, :reached])
 @assert only(prediction.time) == ZonedDateTime(2020, 1, 1, 6, 15, tz"UTC") # hide
 prediction
 ```
@@ -499,22 +498,22 @@ using Statistics
 
 ensemble = combine(
     groupby(members, :year),
-    :doy => mean => :doy,
-    :match => all => :match,
+    :dos => mean => :dos,
+    :reached => all => :reached,
 )
 ensemble
 ```
 
 ```@example tutorial
 scores = combine(groupby(members, :model)) do member
-    (; reached = count(member.match), requested = nrow(member),
-        rmse = evaluate(heldout, member; index = :year, target = :doy, metric = :rmse))
+    (; reached = count(member.reached), requested = nrow(member),
+        rmse = evaluate(heldout, member; index = :year, target = :dos, metric = :rmse))
 end
 push!(
     scores,
-    (; model = :Mean, reached = count(ensemble.match),
+    (; model = :Mean, reached = count(ensemble.reached),
         requested = nrow(ensemble),
-        rmse = evaluate(heldout, ensemble; index = :year, target = :doy, metric = :rmse))
+        rmse = evaluate(heldout, ensemble; index = :year, target = :dos, metric = :rmse))
 )
 scores
 ```
@@ -523,10 +522,9 @@ Cropbox evaluates each grouped view directly; no copy or separate evaluation
 wrapper is needed. Group with DataFrames before calling `evaluate` rather than
 passing `group = :model` to it: that keyword is not a grouping interface for evaluation.
 
-Here all events occur at midnight in UTC within the season's calendar year,
-so `doy == event_day`;
-otherwise use the continuous coordinate as in the winter example above.
-The arithmetic mean may have a fractional DOY even though member events occur
+The continuous coordinate works for spring and winter events alike, provided
+all members use the same season origin.
+The arithmetic mean may have a fractional event day even though member events occur
 on whole days. It is a summary of member dates, not another model's simulated
 event boundary or an uncertainty interval. If any member fails to reach the
 event, this explicit mean propagates `NaN` and `all` returns `false`. Available-
@@ -561,12 +559,12 @@ hourly_season = configure(PF, 2020)
 estimate(
     PF, hourly_season;
     config = (weather = hourly,),
-    target = [:time, :doy, :match],
+    target = [:time, :doy, :reached],
 )
 ```
 
 Use the same `hourly_season` in `simulate` to inspect precursor, chill, overlap,
-and heat states. The default terminal projection is `year`, `doy`, and `match`;
+and heat states. The default terminal projection is `year`, `dos`, and `reached`;
 requesting `time` as above preserves the within-day event boundary. The
 complete script is
 [`examples/phenoflex.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/phenoflex.jl).
@@ -581,7 +579,7 @@ For a subdaily trajectory, retain the full timestamp in the index:
 hourly_trajectory = simulate(
     PF, hourly_season;
     config = (weather = hourly,), index = :time,
-    target = [:precursor, :chilling, :forcing, :match],
+    target = [:precursor, :chilling, :forcing, :reached],
 )
 last(hourly_trajectory, 3)
 ```
@@ -637,7 +635,7 @@ terms still govern their use and redistribution.
 - `maxgap` is a hard interpolation limit: longer gaps remain `missing`.
   `source_step` should be supplied whenever the intended source cadence is not
   identifiable from the observed timestamps alone.
-- A valid season may still produce `match = false`. This is an unreached model
+- A valid season may still produce `reached = false`. This is an unreached model
   event, not evidence of biological non-occurrence; an invalid parameter
   combination or a model start outside the season can also cause it.
 - `PhenoFlex` is reference-tested hourly. The other current systems have daily

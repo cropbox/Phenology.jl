@@ -29,7 +29,7 @@ claimed as the origin of this exact notebook variant.
     forcing_rate(T, Tb, To) => max(min(T, To) - Tb, 0u"K") ~ track(u"K")
 
     forcing(forcing_rate) ~ accumulate(when = started, u"K*d")
-    match(started, parameters_valid, F = forcing, Rg) => begin
+    reached(started, parameters_valid, F = forcing, Rg) => begin
         started && parameters_valid && F >= Rg
     end ~ flag
 end

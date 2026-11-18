@@ -24,7 +24,7 @@ weather DataFrame is sufficient. `FixedDelay` does not need weather at all.
 | Shared systems | `src/systems.jl` | `PhenologyModel`, `TemperatureInput`, and strict forcing checks |
 | Model configuration | `src/configure.jl` | Model-dispatched season defaults, parameter scoping, and season/configuration composition; PF's hourly override lives in its model file |
 | Scientific definitions | `src/models/` | Model-local equations, parameters, phases, event rules, and references |
-| Event workflow | `src/workflow.jl` | Terminal predictions and season-aware `simulate` / `calibrate` methods |
+| Event workflow | `src/workflow.jl` | Terminal predictions, shared observation `normalize`, and season-aware `simulate` / `calibrate` methods |
 | Execution and analysis | Cropbox | DSL runtime, configuration, simulation, optimization, metrics, and plots |
 
 `configure`, `simulate`, and `calibrate` are the **same generic functions as in Cropbox**,
@@ -63,6 +63,11 @@ parameters only**, not training weather, fixed parameters, season definitions,
 or experiment metadata. Validation explicitly recomposes
 `config = (input, fixed, fitted)`. A domain-transfer experiment replaces `input`
 and selects new seasons; the fit itself does not hide that change.
+
+`normalize(observations, valid)` uses those same season windows and timezones
+to select and check held-out observations, returning `year`/`dos` for
+Cropbox evaluation and plotting. Calibration calls the same normalization
+internally on its training seasons.
 
 Experiment design remains user code: select sites, cultivars, event stages,
 training years, validation years, optimization budgets, and ensemble weights

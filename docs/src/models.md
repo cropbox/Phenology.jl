@@ -2,7 +2,7 @@
 
 Every model is readable from one source file. Its `@system` block contains the
 parameters, start rule, temperature response, accumulated state, phase
-transitions, and terminal `match` condition. Only season/start handling,
+transitions, and terminal `reached` condition. Only season/start handling,
 common event reporting, and temperature input are shared.
 
 Let ``T_j`` denote the temperature assigned to ``[t_j,t_j+\Delta t)``. A

@@ -28,7 +28,7 @@ parameterization used by `phenor` and `pyPhenology`.
     forcing_rate(T, b, c) => 1 / (1 + exp(b * (T - c))) / 1u"d" ~ track(u"d^-1")
     forcing(forcing_rate)                                       ~ accumulate(when = started)
 
-    match(parameters_valid, started, F = forcing, Fr) => begin
+    reached(parameters_valid, started, F = forcing, Fr) => begin
         parameters_valid && started && F >= Fr
     end ~ flag
 end

@@ -74,7 +74,7 @@ not `chillR`'s subvector-index offset.
     end ~ flag
     forcing(forcing_rate) ~ accumulate(when = forcing_active)
 
-    match(
+    reached(
         parameters_valid,
         cutoff_valid,
         release_by_cutoff,

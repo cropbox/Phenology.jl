@@ -14,16 +14,16 @@
         est = estimate(
             model, s;
             config = (input(met), parameters),
-            target = [:date, :doy, :match],
+            target = [:date, :doy, :reached],
         )
         @test only(est.date) == Date(2020, 1, 3)
-        @test only(est.match)
+        @test only(est.reached)
     end
 
     trajectory = simulate(
         GD;
         config = (s, input(met), GD => (Ds = 0, Tb = 5, Rd = 10)),
-        target = [:T, :forcing_rate, :forcing, :match],
+        target = [:T, :forcing_rate, :forcing, :reached],
         index = :date,
         stop = :stop,
         verbose = false,
@@ -38,7 +38,7 @@
         MPTS => (Ds = 0, Tb = 5, Dn = -1, Rd = 10),
     )
         @test !only(estimate(first(parameters), s;
-            config = (input(met), parameters)).match)
+            config = (input(met), parameters)).reached)
     end
 end
 
@@ -54,7 +54,7 @@ end
     @test Cropbox.deunitfy.(trajectory.forcing, u"K*d") == [0, 0, 0, 10, 5, 0]
     @test trajectory.window_ready == [false, false, false, true, true, true]
     @test !only(estimate(TP, season;
-        config = (weather = met, Ds = -1, Tb = 5, Dn = 2, Rd = 1)).match)
+        config = (weather = met, Ds = -1, Tb = 5, Dn = 2, Rd = 1)).reached)
 
     # A matching forcing grid is not enough: TP's published window is daily.
     for (interval, step) in ((Hour(6), 6u"hr"), (Day(2), 2u"d"))
@@ -168,7 +168,7 @@ end
         MPTS => (Ds = 0, Tb = 5, Dn = 1, Rd = 15),
     )
         est = estimate(MPTS, warm; config = (input(met_warm), parameters),
-            target = [:date, :match])
+            target = [:date, :reached])
         @test only(est.date) == Date(2020, 1, 4)
     end
 end
@@ -200,9 +200,9 @@ end
     )
     for (model, parameters, expected) in fixtures
         est = estimate(model, s; config = (input(met), parameters),
-            target = [:date, :match])
+            target = [:date, :reached])
         @test only(est.date) == expected
-        @test only(est.match)
+        @test only(est.reached)
     end
 
     # A Symbol-keyed section still works; an unknown parameter still errors.
@@ -211,7 +211,7 @@ end
         config = (input(met), :BetaSequential => (
             To = 5, Tnd = 5, Txd = 5, Tb = 5, St = 0, Rc = 2, Rf = 1,
         )),
-        target = [:date, :match],
+        target = [:date, :reached],
     )
     @test only(symbol_keyed.date) == Date(2020, 10, 7)
     # A Symbol-keyed section silently accepts a name that does not exist, which
@@ -219,7 +219,7 @@ end
     @test !only(estimate(
         SM, s;
         config = (input(met), :BetaSequential => (unknown_parameter = 1,)),
-    ).match)
+    ).reached)
     @test_throws ErrorException estimate(
         SM, s; config = (input(met), (unknown_parameter = 1,)),
     )
@@ -232,7 +232,7 @@ end
         AM => (Tb = 5, Tc = 5, Fa = 0, Fb = NaN, Fr = 0),
     )
         @test !only(estimate(first(parameters), s;
-            config = (input(met), parameters)).match)
+            config = (input(met), parameters)).reached)
     end
 
     stable_am = simulate(
@@ -248,26 +248,26 @@ end
     cf_states = simulate(
         CF;
         config = (s, input(met), CF => (Tc = 5, Rc = -10, Rd = 10)),
-        target = [:dormancy_released, :budbreak, :match],
+        target = [:dormancy_released, :budbreak, :reached],
         index = :date,
         stop = :stop,
         verbose = false,
     )
     @test cf_states.date[findfirst(cf_states.dormancy_released)] == Date(2020, 10, 3)
     @test cf_states.date[findfirst(cf_states.budbreak)] == Date(2021, 1, 3)
-    @test cf_states.date[findfirst(cf_states.match)] == Date(2021, 1, 5)
+    @test cf_states.date[findfirst(cf_states.reached)] == Date(2021, 1, 5)
 
     two_stage_states = simulate(
         TwoStageChillingForcing;
         config = (s, input(met), TwoStageChillingForcing => (Tc = 5, Rc = -10, Rf = 10)),
-        target = [:dormancy_released, :match],
+        target = [:dormancy_released, :reached],
         index = :date,
         stop = :stop,
         verbose = false,
     )
     @test two_stage_states.date[findfirst(two_stage_states.dormancy_released)] ==
         Date(2020, 10, 3)
-    @test two_stage_states.date[findfirst(two_stage_states.match)] == Date(2021, 1, 3)
+    @test two_stage_states.date[findfirst(two_stage_states.reached)] == Date(2021, 1, 3)
 
     sm_states = simulate(
         SM;
@@ -397,7 +397,7 @@ function unified_golden(scenario)
         chilling_at_cutoff = parse.(Float64, getindex.(selected, 8)),
         forcing_requirement = parse.(Float64, getindex.(selected, 9)),
         dormancy_released = getindex.(selected, 10) .== "true",
-        match = getindex.(selected, 11) .== "true",
+        reached = getindex.(selected, 11) .== "true",
         release_interval = parse.(Int, getindex.(selected, 12)),
         event_interval = parse.(Int, getindex.(selected, 13)),
         w = parse.(Float64, getindex.(selected, 14)),
@@ -424,7 +424,7 @@ end
             target = [
                 :chilling_rate, :forcing_rate, :chilling,
                 :forcing, :chilling_at_cutoff,
-                :forcing_requirement, :dormancy_released, :match,
+                :forcing_requirement, :dormancy_released, :reached,
             ],
         )
 
@@ -442,7 +442,7 @@ end
         @test trajectory.forcing_requirement ≈
             reference.forcing_requirement atol = 1e-14
         @test trajectory.dormancy_released == reference.dormancy_released
-        @test trajectory.match == reference.match
+        @test trajectory.reached == reference.reached
 
         release = only(unique(reference.release_interval))
         event = only(unique(reference.event_interval))
@@ -451,8 +451,8 @@ end
         @test trajectory.date[end] == Date(2020, 1, 1) + Day(event)
 
         estimated = estimate(UN, s; config = (weather = met, fixed..., w = w))
-        @test only(estimated.match)
-        @test Cropbox.deunitfy(only(estimated.doy), u"d") == 1 + event
+        @test only(estimated.reached)
+        @test Cropbox.deunitfy(only(estimated.dos), u"d") == 1 + event
     end
 
     # Exact equality reaches both requirements. The second daily interval
@@ -467,7 +467,7 @@ end
         index = :date,
         target = [
             :chilling_at_cutoff, :forcing_requirement,
-            :forcing, :dormancy_released, :match,
+            :forcing, :dormancy_released, :reached,
         ],
     )
     @test equality.date[end] == Date(2020, 1, 3)
@@ -475,7 +475,7 @@ end
     @test equality.forcing_requirement[end] ≈ 0.5
     @test equality.forcing[end] ≈ 0.5
     @test equality.dormancy_released[end]
-    @test equality.match[end]
+    @test equality.reached[end]
 
     # Reaching C* only after tc is an invalid realization of the full model,
     # even though the latent dormancy-release state can later turn true.
@@ -483,11 +483,11 @@ end
         UN, s;
         config = (weather = met, fixed..., w = 0.5, Cr = 3.445),
         index = :date,
-        target = [:release_by_cutoff, :dormancy_released, :match],
+        target = [:release_by_cutoff, :dormancy_released, :reached],
     )
     @test all(.!late_release.release_by_cutoff)
     @test any(late_release.dormancy_released)
-    @test all(.!late_release.match)
+    @test all(.!late_release.reached)
 
     for parameters in (
         (fixed..., w = 0),
@@ -496,7 +496,7 @@ end
         (fixed..., w = 5, tc = 0),
         (fixed..., w = 5, tc = 31),
     )
-        @test !only(estimate(UN, s; config = (weather = met, parameters...)).match)
+        @test !only(estimate(UN, s; config = (weather = met, parameters...)).reached)
     end
 
     # Smoke the package's terminal-row calibration adapter on the same public
@@ -511,8 +511,8 @@ end
     @test fitted isa Cropbox.Config
     @test !haskey(fitted, :TemperatureInput)
     calibrated = estimate(UN, s; config = (input(met), fixed, fitted))
-    @test only(calibrated.match)
-    @test Cropbox.deunitfy(only(calibrated.doy), u"d") == 15
+    @test only(calibrated.reached)
+    @test Cropbox.deunitfy(only(calibrated.dos), u"d") == 15
 end
 
 function phenoflex_golden(scenario)
@@ -544,7 +544,7 @@ end
         PF, s;
         config = (weather = met, yc = 1, zc = 2),
         index = :time,
-        target = [:precursor, :chilling, :forcing, :match],
+        target = [:precursor, :chilling, :forcing, :reached],
     )
     reference = phenoflex_golden("hourly_transition")
     n = nrow(trajectory)
@@ -555,11 +555,11 @@ end
         reference.forcing[1:n] atol = 1e-12
     @test only(unique(reference.bloomindex)) == 55
     @test trajectory.time[end] == ZonedDateTime(2020, 1, 3, 6, tz"UTC")
-    @test trajectory.match[end]
+    @test trajectory.reached[end]
 
     estimated = estimate(PF, s; config = (weather = met, yc = 1, zc = 2))
-    @test only(estimated.match)
-    @test Cropbox.deunitfy(only(estimated.doy), u"d") == 3
+    @test only(estimated.reached)
+    @test only(estimated.dos) == 3u"d" + 6u"hr"
     @test estimate(PF, s; config = (
         weather = met, overlap_midpoint = 1, forcing_requirement = 2,
     )) == estimated
@@ -596,6 +596,6 @@ end
     @test_throws ArgumentError simulate(
         PF, s;
         config = (weather = incomplete,),
-        target = :match,
+        target = :reached,
     )
 end

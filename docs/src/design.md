@@ -38,12 +38,20 @@ abbreviations (`GD`, `SM`, `PF`, etc.) remain short aliases, not separate models
 | `*_midpoint` | midpoint of a logistic transition |
 | `*_location` | location parameter, not necessarily an optimum |
 
-Descriptive parameter names carry their physical meaning; short DSL aliases
-keep equations readable. For example, `forcing_midpoint: Tb` distinguishes
+Preserve the source paper's parameter and state symbols wherever they apply.
+Descriptive names or DSL aliases can clarify meaning without replacing the
+scientific notation or forcing different models into one parameter vocabulary.
+For example, `forcing_midpoint: Tb` distinguishes
 a logistic inflection from the hard threshold `base_temperature: Tb`.
 Both names address the same parameter within that model. PF's `yc` is
 `overlap_midpoint`, because it controls a soft transition rather than a hard
 chilling requirement.
+
+The shared event interface uses `day_of_year: doy`, `day_of_season: dos`, and
+`reached`. Boolean names describe meaning: `started` and `reached` denote event
+boundaries, while `active`, `valid`, and ongoing phase names describe current
+conditions. `stop` is an execution predicate, not a claim that execution has
+already stopped; it combines reachability and the calendar horizon.
 
 ## Code layout
 
@@ -94,13 +102,19 @@ code alone would invite a misleading interpretation.
 | equations and scientific interpretation | Phenology model files |
 | external data retrieval and time transformation | `retrieve`, `resample` |
 | season configuration and terminal projection | `configure`, `estimate` |
-| event-calibration observation checks and non-reach loss | Phenology `calibrate` method |
+| observation selection and event-coordinate conversion | `normalize`, shared by calibration and validation |
+| event-calibration non-reach loss | Phenology `calibrate` method |
 | execution, optimizer, metrics, plots, configuration, sweeps | Cropbox |
 
 A helper must add a stable phenological operation, not rename an existing
 Cropbox function. Tables are DataFrames and configurations are Cropbox
 `Config` values. Ensemble aggregation and experimental design remain ordinary
 analysis code.
+
+`normalize` exposes the observation conversion already needed by calibration;
+it adds no evaluation engine or result type. Native Cropbox table operations
+consume its `year`/`dos` output directly. An explicit coordinate choice
+is required when several date columns are present; no precedence is inferred.
 
 `configure(Model, year)` is a model-specific method of `Cropbox.configure`,
 not a second configuration type or merger. It supplies the common season
@@ -135,7 +149,7 @@ Validation recomposes `config = (input, fixed, fitted)`, making a change of
 weather or domain explicit.
 
 Malformed forcing raises an input error. Invalid parameter combinations or
-unreached events produce `match = false`, `doy = NaN`; they never become a
+unreached events produce `reached = false`, `dos = NaN`; they never become a
 fabricated horizon date. Report coverage with metrics. Calibration uses a
 finite non-reach penalty strictly greater than every fitted season's elapsed
 duration. Observations must lie within those closed windows. Both checks run
@@ -146,13 +160,16 @@ before optimization; out-of-window events are not folded into another year.
 A row at `t` acts over the interval beginning there. The integrated response
 appears at the next boundary; the terminal forcing row is still required by
 the closed simulation grid. `time` preserves the full `Calendar.time`, while
-`date` and calendar `doy` are civil-date projections. `event_day` is a Cropbox
-`track(u"d")` state derived from `time` relative to January 1 at local midnight
-= 1 day. It retains fractional days and does not reset at New Year.
+`date` and calendar `doy` are civil-date projections. `dos` is a Cropbox
+`track(u"d")` state derived from `time` relative to `Calendar.init` = 1 day.
+It retains fractional days and does not reset at New Year. The coordinate is
+independent of model-specific biological start rules. All compared predictions
+and observations for a season must use the same origin.
 The DSL handles unit conversion; there is no second integration loop or
 hard-coded hours-to-days factor. Calibration uses this coordinate, as should
-cross-year or subdaily validation and ensemble means. Neither coordinate substitutes the horizon for an
-unreached event. See [event-date conventions](interfaces.md#Event-dates-and-year-boundaries).
+cross-year or subdaily validation and ensemble means. Neither coordinate
+substitutes the horizon for an unreached event. See
+[event-date conventions](interfaces.md#Event-dates-and-year-boundaries).
 
 Resolution belongs to the forcing and season, not to a second model type.
 `resample` separates represented support from model update interval, and

@@ -17,12 +17,12 @@ members = estimate(
 )
 ensemble = combine(
     groupby(members, :year),
-    :doy => mean => :doy,
-    :match => all => :match,
+    :dos => mean => :dos,
+    :reached => all => :reached,
 )
-figure = visualize(members, :year, :doy; group = :model,
-    kind = :scatterline, names = ["GD", "DTS"], ylab = "Event DOY")
-visualize!(figure, ensemble, :year, :doy; kind = :scatterline, name = "Mean")
+figure = visualize(members, :year, :dos; group = :model,
+    kind = :scatterline, names = ["GD", "DTS"], ylab = "Day of season")
+visualize!(figure, ensemble, :year, :dos; kind = :scatterline, name = "Mean")
 
 println(members)
 println(ensemble)

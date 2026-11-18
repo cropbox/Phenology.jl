@@ -52,6 +52,10 @@ be passed to plain `Cropbox.simulate` as readily as to [`estimate`](@ref).
 Use `PhenologyModel` for a shared, daily configuration. Explicit configurations
 are used unchanged by the event workflow, regardless of the selected model's
 default step. Biological start rules and parameter defaults stay in the model.
+`Calendar.init` is also the origin of `day_of_season` (`dos`), where the
+initial boundary is 1 day. `year` labels the season's ending year; it does
+not set this coordinate's origin. Share the same season bounds across models
+when comparing or averaging their `dos` predictions.
 
 ```julia
 seasons = configure.(GD, 1990:2021)

@@ -47,7 +47,7 @@ coefficient. The private notebook incorrectly used `Tc` for forcing, leaving
 
     forcing_rate(T, Tb) => max(T - Tb, 0u"K") ~ track(u"K")
     forcing(forcing_rate)                     ~ accumulate(when = forcing_started, u"K*d")
-    match(parameters_valid, forcing_started, F = forcing, Rf = forcing_requirement) => begin
+    reached(parameters_valid, forcing_started, F = forcing, Rf = forcing_requirement) => begin
         parameters_valid && forcing_started && F >= Rf
     end ~ flag
 end

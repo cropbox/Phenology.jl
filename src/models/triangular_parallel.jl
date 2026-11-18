@@ -53,7 +53,7 @@ compared by [Fu et al. (2012)](https://doi.org/10.1016/j.ecolmodel.2012.01.010).
     effective_forcing_rate(w = forcing_weight, r = forcing_rate) => w * r ~ track(u"K")
     forcing(effective_forcing_rate)                                       ~ accumulate(when = started, u"K*d")
 
-    match(parameters_valid, started, F = forcing, Fr) => begin
+    reached(parameters_valid, started, F = forcing, Fr) => begin
         parameters_valid && started && F >= Fr
     end ~ flag
 end

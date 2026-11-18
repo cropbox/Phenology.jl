@@ -32,7 +32,7 @@ The response and floor follow `SF` in
     end ~ track(u"d^-1")
     forcing(forcing_rate) ~ accumulate(when = started)
 
-    match(started, parameters_valid, F = forcing, Rd) => begin
+    reached(started, parameters_valid, F = forcing, Rd) => begin
         started && parameters_valid && F >= Rd
     end ~ flag
 end

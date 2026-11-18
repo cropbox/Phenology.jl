@@ -63,7 +63,7 @@ it is a reconstruction, not a reproduction of those archived predictions.
     effective_forcing_rate(w = forcing_weight, r = forcing_rate) => w * r ~ track(u"d^-1")
     forcing(effective_forcing_rate)                                       ~ accumulate(when = started)
 
-    match(parameters_valid, started, F = forcing, Rf) => begin
+    reached(parameters_valid, started, F = forcing, Rf) => begin
         parameters_valid && started && F >= Rf
     end ~ flag
 end

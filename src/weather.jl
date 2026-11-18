@@ -10,31 +10,27 @@ function _milliseconds(value, name)
     milliseconds
 end
 
-function _timestamps(table, date_column = :date, time_column = :time)
+function _timestamps(table)
     columns = propertynames(table)
-    date_column in columns || throw(ArgumentError(
-        "temperature data must contain a $(repr(date_column)) column",
+    :date in columns || :time in columns || throw(ArgumentError(
+        "temperature data must contain :date (Date) or :time (DateTime/ZonedDateTime)",
     ))
-    dates = table[!, date_column]
-    any(ismissing, dates) && throw(ArgumentError("temperature data contains a missing date"))
-
-    if all(date -> date isa Date, dates)
-        time_column in columns || return DateTime.(dates), :date
-        times = table[!, time_column]
-        all(time -> time isa Time, times) || throw(ArgumentError(
-            "every $(repr(time_column)) value must be a Dates.Time",
+    if :date in columns
+        any(ismissing, table.date) && throw(ArgumentError("temperature data contains a missing date"))
+        all(date -> date isa Date, table.date) || throw(ArgumentError(
+            "every :date value must be a Date; put full timestamps in :time",
         ))
-        return DateTime.(dates, times), :split
     end
-    style = all(date -> date isa DateTime, dates) ? :datetime :
-        all(date -> date isa ZonedDateTime, dates) ? :zoned : nothing
-    isnothing(style) && throw(ArgumentError(
-        "$(repr(date_column)) values must consistently be Date, DateTime, or ZonedDateTime",
+    :time in columns || return DateTime.(table.date)
+
+    times = table.time
+    any(ismissing, times) && throw(ArgumentError("temperature data contains a missing time"))
+    all(time -> time isa DateTime, times) || all(time -> time isa ZonedDateTime, times) ||
+        throw(ArgumentError(":time values must consistently be DateTime or ZonedDateTime"))
+    :date in columns && table.date != Date.(times) && throw(ArgumentError(
+        "temperature :date must equal Date.(time) when both columns are supplied",
     ))
-    time_column in columns && throw(ArgumentError(
-        "a $(repr(time_column)) column cannot accompany timestamps in $(repr(date_column))",
-    ))
-    collect(dates), style
+    collect(times)
 end
 
 function _celsius(value, label)
@@ -54,14 +50,13 @@ function _celsius(value, label)
     temperature, missing
 end
 
-function _weather_table(timestamps, temperature, reasons; split = false, metadata...)
-    table = DataFrame(;
-        date = split ? Date.(timestamps) : timestamps,
+function _weather_table(timestamps, temperature, reasons; metadata...)
+    coordinate = eltype(timestamps) <: Date ? :date : :time
+    DataFrame(;
+        coordinate => timestamps,
         temperature = Vector{Union{Missing, Float64}}(temperature),
         status = ifelse.(ismissing.(temperature), :missing, :present),
         source_status = Vector{Union{Missing, Symbol}}(reasons),
         metadata...,
     )
-    split && insertcols!(table, 2, :time => Time.(timestamps))
-    table
 end

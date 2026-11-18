@@ -16,7 +16,7 @@
 <path fill="#eef5fc" stroke="#acc6da" d="M322.05,-937.78C322.05,-937.78 12,-937.78 12,-937.78 6,-937.78 0,-931.78 0,-925.78 0,-925.78 0,-866.74 0,-866.74 0,-860.74 6,-854.74 12,-854.74 12,-854.74 322.05,-854.74 322.05,-854.74 328.05,-854.74 334.05,-860.74 334.05,-866.74 334.05,-866.74 334.05,-925.78 334.05,-925.78 334.05,-931.78 328.05,-937.78 322.05,-937.78"/>
 <text xml:space="preserve" text-anchor="middle" x="167.02" y="-912.96" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#172c3c">WEATHER TABLE</text>
 <text xml:space="preserve" text-anchor="middle" x="167.02" y="-897.96" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#172c3c">User data or retrieve(NASAPower / KMAASOS; ...)</text>
-<text xml:space="preserve" text-anchor="middle" x="167.02" y="-882.96" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#172c3c">date, optional time, temperature</text>
+<text xml:space="preserve" text-anchor="middle" x="167.02" y="-882.96" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#172c3c">date (Date) or time (full timestamp) + temperature</text>
 <text xml:space="preserve" text-anchor="middle" x="167.02" y="-867.96" font-family="Helvetica,sans-Serif" font-size="14.00" fill="#172c3c">Optional resample(...) preprocessing</text>
 </g>
 <!-- observations -->

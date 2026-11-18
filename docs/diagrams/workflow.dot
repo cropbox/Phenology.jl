@@ -8,7 +8,7 @@ digraph workflow {
   edge [color="#647887", arrowsize=0.7, fontname="Helvetica", fontsize=11,
         fontcolor="#425D6C"];
 
-  weather [label="WEATHER TABLE\nUser data or retrieve(NASAPower / KMAASOS; ...)\ndate, optional time, temperature\nOptional resample(...) preprocessing", fillcolor="#EEF5FC", color="#ACC6DA"];
+  weather [label="WEATHER TABLE\nUser data or retrieve(NASAPower / KMAASOS; ...)\ndate (Date) or time (full timestamp) + temperature\nOptional resample(...) preprocessing", fillcolor="#EEF5FC", color="#ACC6DA"];
   observations [label="OBSERVATION TABLE\nUser data or retrieve(JMAPhenology; ...)\nSelect quality + cohort; check nominal years\nyear + one of date / time / doy / dos\nOne site / species / stage per fit"];
   design [label="USER-DEFINED EXPERIMENT\nModel, fixed values, fitting bounds\nTraining and validation seasons\nOptimizer seed, budget, loss penalty"];
   {rank=same; weather; observations; design;}

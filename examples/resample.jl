@@ -3,7 +3,7 @@ using Cropbox, DataFrames, Dates, Phenology
 
 timestamps = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 1, 23))
 hourly = DataFrame(
-    date = timestamps,
+    time = timestamps,
     temperature = Float64.(hour.(timestamps)),
 )
 

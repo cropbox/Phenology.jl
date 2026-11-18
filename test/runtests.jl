@@ -16,8 +16,7 @@ weather(start, stop; temperature = 10.0) = DataFrame(
 hourly_weather(start, stop; temperature = 10.0) = begin
     timestamps = collect(start:Hour(1):stop)
     DataFrame(
-        date = Date.(timestamps),
-        time = Time.(timestamps),
+        time = timestamps,
         temperature = fill(temperature, length(timestamps)),
     )
 end
@@ -84,12 +83,12 @@ end
     @test only(sigmoid.dos) == 3u"d"
 
     renamed_columns = rename(met, :date => :day)
-    @test estimate(GD, s; config = (weather = renamed_columns, date_column = :day, Rd = 10)) ==
+    @test estimate(GD, s; config = (weather = rename(renamed_columns, :day => :date), Rd = 10)) ==
         estimate(GD, s; config = (weather = met, Rd = 10))
-    @test_throws r":day column" simulate(GD, s; config = (weather = met, date_column = :day))
-    @test_throws r":date values must consistently" resample(
+    @test_throws r"must contain :date.*or :time" simulate(GD, s; config = (weather = renamed_columns,))
+    @test_throws r":date value must be a Date" resample(
         DataFrame(date = [1, 2], temperature = [10.0, 10.0]), Day(1))
-    @test_throws r":time value must be a Dates.Time" resample(
+    @test_throws r":time values must consistently be DateTime or ZonedDateTime" resample(
         DataFrame(date = met.date, time = fill(0, nrow(met)), temperature = met.temperature), Hour(1))
 
     # Input validation must still run when the event is reached at initialization.

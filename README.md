@@ -89,6 +89,11 @@ met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
 estimate(GD, 2020:2021; config = (weather = met, Ds = 0, Tb = 5, Rd = 100))
 ```
 
+Weather uses `date::Date` for local midnight, or full `time::DateTime`/
+`ZonedDateTime` timestamps, with the same meanings as model output. If both
+columns are supplied, `date` must equal `Date.(time)`. Use DataFrames `rename`
+for other column names; a bare `Time` of day is not a timestamp.
+
 The result has one row per season: `year`, day-valued `dos`, and Boolean
 `reached`. An unreached event has `reached = false` and `dos = NaN`, never a substituted
 horizon date. Report reach coverage alongside error metrics; an ordinary mean
@@ -213,6 +218,10 @@ filled = resample(gappy, Hour(6);
     source_step = Hour(1), interpolate = :linear, maxgap = Hour(2))
 subdaily = resample(daily, Day(1); update = Hour(6), upsample = :linear)
 ```
+
+NASA POWER returns `date::Date`; KMA returns `time::ZonedDateTime` in
+fixed KST (`UTC+09:00`). Resampling keeps full timestamps and their timezone, even for
+daily means. Date-only input becomes `time` when upsampled within the day.
 
 `support` (the second argument) defines averaging blocks; `update` defines the
 output interval. Missing values propagate unless reconstruction is explicitly

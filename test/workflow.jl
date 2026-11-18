@@ -48,7 +48,7 @@
     seasons = configure.(PhenologyModel, [2020, 2021]; start = (1, 1), stop = (3, 1))
     est = estimate(GD, seasons; config = (input(long), (Ds = 0, Tb = 5, Rd = 100)))
     @test est.year == [2020, 2021]
-    @test all(est.match)
+    @test all(est.reached)
 
     # Integer years are the short spelling for the default season window.
     default_weather = weather(Date(2019, 10, 1), Date(2021, 5, 31))
@@ -60,16 +60,17 @@
     ))
     @test by_year == by_season
     @test simulate(GD, 2020; config = (weather = default_weather, Tb = 5, Rd = 100),
-        target = [:forcing, :match]) ==
+        target = [:forcing, :reached]) ==
         simulate(GD, configure(GD, 2020);
         config = (weather = default_weather, Tb = 5, Rd = 100),
-        target = [:forcing, :match])
+        target = [:forcing, :reached])
 
     # A supplied configuration takes precedence over base parameters and
     # is not mutated while the workflow merges it.
     custom = @config(configure(GD, 2020), GD => (Rd = 20,))
     before = deepcopy(custom)
-    explicit = estimate(GD, custom; config = (weather = default_weather, Tb = 5, Rd = 10))
+    explicit = estimate(GD, custom; config = (weather = default_weather, Tb = 5, Rd = 10),
+        target = [:doy, :reached])
     @test only(explicit.doy) == 5u"d"
     @test custom == before
     @test_throws ArgumentError estimate(GD, Int[]; config = input(default_weather))
@@ -96,7 +97,7 @@
     @test_throws ArgumentError simulate(
         GD, configure(PhenologyModel, 2020);
         config = (Clock => (step = 12u"hr",), input(default_weather)),
-        target = :match,
+        target = :reached,
     )
 
     # Resolution belongs to the season and forcing, not to a duplicate model.
@@ -105,11 +106,11 @@
         GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 2), step = 1u"hr");
         config = (input(subdaily_met), (Ds = 0, Tb = 5, Rd = 5)),
         index = :time,
-        target = [:forcing, :match],
+        target = [:forcing, :reached],
     )
     @test nrow(subdaily) == 25
     @test subdaily.time[2] - subdaily.time[1] == Hour(1)
-    @test only(last(subdaily, 1).match)
+    @test only(last(subdaily, 1).reached)
 
     # A timestamp column is equivalent to separate Date and Time columns.
     timestamp_met = DataFrame(
@@ -120,7 +121,7 @@
         GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 2), step = 1u"hr");
         config = (weather = timestamp_met, Ds = 0, Tb = 5, Rd = 5),
         index = :time,
-        target = :match,
+        target = :reached,
     )
     @test timestamped.time == subdaily.time
 
@@ -154,7 +155,7 @@
     @test_throws ArgumentError simulate(
         GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 2), step = 7u"hr");
         config = (weather = timestamp_met, Ds = 0, Tb = 5, Rd = 5),
-        target = :match,
+        target = :reached,
     )
 end
 
@@ -162,7 +163,7 @@ end
     daily = weather(Date(2019, 10, 1), Date(2020, 5, 31))
     hourly = hourly_weather(DateTime(2019, 10, 1), DateTime(2020, 5, 31))
     parameters = (yc = 1, zc = 2)
-    targets = [:time, :doy, :match]
+    targets = [:time, :doy, :reached]
     pf = configure(PF, 2020)
     original = configure(PhenologyModel, 2020; step = 1u"hr")
     @test pf == original
@@ -171,11 +172,11 @@ end
     @test by_year == estimate(PF, pf; config = (weather = hourly, parameters...), target = targets)
     @test by_year == estimate(PF, original;
         config = (weather = hourly, parameters...), target = targets)
-    @test only(by_year.match)
+    @test only(by_year.reached)
     trajectory = simulate(PF, 2020; config = (weather = hourly, parameters...),
-        index = :time, target = [:precursor, :chilling, :forcing, :match])
+        index = :time, target = [:precursor, :chilling, :forcing, :reached])
     @test trajectory == simulate(PF, pf; config = (weather = hourly, parameters...),
-        index = :time, target = [:precursor, :chilling, :forcing, :match])
+        index = :time, target = [:precursor, :chilling, :forcing, :reached])
     @test trajectory.time[2] - trajectory.time[1] == Hour(1)
 
     # An explicit daily config is valid for PF and must never become hourly.
@@ -221,13 +222,13 @@ end
     met = weather(Date(2020, 1, 1), Date(2020, 1, 10))
 
     reached = estimate(GD, s; config = (input(met), (Ds = 0, Tb = 5, Rd = 10)))
-    @test only(reached.match)
-    @test Cropbox.deunitfy(only(reached.doy), u"d") == 3
+    @test only(reached.reached)
+    @test Cropbox.deunitfy(only(reached.dos), u"d") == 3
 
     missed = estimate(GD, s; config = (input(met), (Ds = 0, Tb = 5, Rd = 10_000)))
-    @test !only(missed.match)
-    # NaN, never the horizon day of year and never a substituted date.
-    @test isnan(Cropbox.deunitfy(only(missed.doy), u"d"))
+    @test !only(missed.reached)
+    # NaN, never the horizon day of season and never a substituted date.
+    @test isnan(Cropbox.deunitfy(only(missed.dos), u"d"))
 
     # The terminal date is required as input but its [d, d+1) interval is not
     # integrated beyond the closed simulation horizon.
@@ -235,16 +236,16 @@ end
     edge_weather = weather(Date(2020, 1, 1), Date(2020, 1, 3))
     @test only(estimate(GD, edge_season; config = (
         input(edge_weather), (Ds = 0, Tb = 5, Rd = 10),
-    )).match)
+    )).reached)
     @test !only(estimate(GD, edge_season; config = (
         input(edge_weather), (Ds = 0, Tb = 5, Rd = 15),
-    )).match)
+    )).reached)
 
     # A metric over a non-reached season is loud rather than quietly smaller.
-    obs = DataFrame(year = [2020], doy = [3.0u"d"])
-    @test evaluate(obs, reached; index = :year, target = :doy, metric = :rmse) == 0u"d"
+    obs = DataFrame(year = [2020], dos = [3.0u"d"])
+    @test evaluate(obs, reached; index = :year, target = :dos, metric = :rmse) == 0u"d"
     @test isnan(Cropbox.deunitfy(
-        evaluate(obs, missed; index = :year, target = :doy, metric = :rmse), u"d",
+        evaluate(obs, missed; index = :year, target = :dos, metric = :rmse), u"d",
     ))
 
     # Invalid parameters degrade to non-occurrence, not to a confident date.
@@ -252,7 +253,7 @@ end
         (Ds = 0, Tb = NaN, Rd = 10),
         (Ds = 0, Tb = 5, Rd = -1),
     )
-        @test !only(estimate(GD, s; config = (input(met), config)).match)
+        @test !only(estimate(GD, s; config = (input(met), config)).reached)
     end
 
     # Malformed forcing is an input error, distinct from biological non-reach.
@@ -269,12 +270,12 @@ end
         @test_throws ArgumentError simulate(
             GD, s;
             config = (weather = invalid, Ds = 0, Tb = 5, Rd = 10),
-            target = :match,
+            target = :reached,
         )
     end
 
     kelvin = DataFrame(date = complete_dates, temperature = fill(283.15u"K", 10))
-    @test only(estimate(GD, s; config = (weather = kelvin, Ds = 0, Tb = 5, Rd = 10)).match)
+    @test only(estimate(GD, s; config = (weather = kelvin, Ds = 0, Tb = 5, Rd = 10)).reached)
 
     # A season starting after the model's own start rule accumulates nothing.
     inert = simulate(
@@ -284,14 +285,14 @@ end
             input(weather(Date(2021, 1, 1), Date(2021, 1, 2))),
             TwoStageChillingForcing => (Tc = 5, Rc = 0, Rf = 0),
         ),
-        target = [:start_covered, :started, :match],
+        target = [:start_covered, :started, :reached],
         index = :date,
         stop = :stop,
         verbose = false,
     )
     @test all(.!inert.start_covered)
     @test all(.!inert.started)
-    @test all(.!inert.match)
+    @test all(.!inert.reached)
 end
 
 @testset "short trajectory API" begin
@@ -299,10 +300,10 @@ end
     trajectory = simulate(
         GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 5));
         config = (weather = met, Ds = 0, Tb = 5, Rd = 10),
-        target = [:forcing, :match],
+        target = [:forcing, :reached],
     )
     @test trajectory.date == collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 3))
-    @test only(trajectory.match[end:end])
+    @test only(trajectory.reached[end:end])
 end
 
 @testset "bare parameters are scoped to the model" begin
@@ -310,7 +311,7 @@ end
     met = weather(Date(2020, 1, 1), Date(2020, 1, 10))
     scoped = estimate(GD, s; config = (input(met), GD => (Ds = 0, Tb = 5, Rd = 10)))
     bare = estimate(GD, s; config = (input(met), (Ds = 0, Tb = 5, Rd = 10)))
-    @test bare.doy == scoped.doy
+    @test bare.dos == scoped.dos
     @test_throws ErrorException estimate(
         GD, s; config = (input(met), (unknown_parameter = 1,)),
     )
@@ -325,7 +326,7 @@ end
     )
     @test propertynames(stacked)[1] == :model
     @test stacked.model == [:DegreeDay, :FixedDelay]
-    @test all(stacked.match)
+    @test all(stacked.reached)
 
     defaults = estimate(
         (GD, GDD),
@@ -337,82 +338,123 @@ end
         )
     )
     @test defaults.model == [:DegreeDay, :CappedDegreeDay]
-    @test all(defaults.match)
+    @test all(defaults.reached)
 
     @test_throws ArgumentError estimate((), s; config = input(met))
     @test_throws ArgumentError estimate((GD, :not_a_model), s; config = input(met))
 
-    # A plain mean over doy propagates NaN, keeping ensembles honest.
+    # A plain mean over dos propagates NaN, keeping ensembles honest.
     mixed = estimate(
         [GD => (Ds = 0, Tb = 5, Rd = 10), GD => (Ds = 0, Tb = 5, Rd = 10_000)], s;
         config = input(met),
     )
-    doys = Cropbox.deunitfy.(mixed.doy, u"d")
-    @test isnan(sum(doys) / length(doys))
+    days = Cropbox.deunitfy.(mixed.dos, u"d")
+    @test isnan(sum(days) / length(days))
 end
 
 @testset "event dates across year boundaries" begin
-    target = [:date, :doy, :event_day, :match]
+    target = [:date, :doy, :dos, :reached]
     winter = configure(FixedDelay, 2020; start = (12, 29), stop = (1, 5))
     for (delay, date, doy, day) in (
-        (0, Date(2019, 12, 29), 363, -2),
-        (1, Date(2019, 12, 30), 364, -1),
-        (2, Date(2019, 12, 31), 365, 0),
-        (3, Date(2020, 1, 1), 1, 1),
-        (4, Date(2020, 1, 2), 2, 2),
-        (7, Date(2020, 1, 5), 5, 5),
+        (0, Date(2019, 12, 29), 363, 1),
+        (1, Date(2019, 12, 30), 364, 2),
+        (2, Date(2019, 12, 31), 365, 3),
+        (3, Date(2020, 1, 1), 1, 4),
+        (4, Date(2020, 1, 2), 2, 5),
+        (7, Date(2020, 1, 5), 5, 8),
     )
         event = only(eachrow(estimate(FixedDelay, winter; config = (De = delay,), target)))
-        @test event.year == 2020 && event.match
-        @test (event.date, event.doy, event.event_day) == (date, doy * u"d", day * u"d")
+        @test event.year == 2020 && event.reached
+        @test (event.date, event.doy, event.dos) == (date, doy * u"d", day * u"d")
     end
     @test propertynames(estimate(FixedDelay, winter; config = (De = 1,))) ==
-        [:year, :doy, :event_day, :match]
+        [:year, :dos, :reached]
 
     # Calendar DOYs are 362 days apart; the actual events are only three days apart.
     early = estimate(FixedDelay, winter; config = (De = 1,), target)
     late = estimate(FixedDelay, winter; config = (De = 4,), target)
-    @test evaluate(early, late; index = :year, target = :event_day) == 3u"d"
-    @test Phenology._eventloss(366u"d")(early.event_day, late.event_day) == 9
+    @test evaluate(early, late; index = :year, target = :dos) == 3u"d"
+    @test Phenology._eventloss(366u"d")(early.dos, late.dos) == 9
     members = estimate((FixedDelay => (De = 1,), FixedDelay => (De = 4,)), winter;
-        target = [:event_day, :match])
+        target = [:dos, :reached])
     ensemble = combine(groupby(members, :year),
-        :event_day => (days -> sum(days) / length(days)) => :event_day,
-        :match => all => :match)
-    @test only(ensemble.event_day) == 0.5u"d"
-    @test only(ensemble.match)
+        :dos => (days -> sum(days) / length(days)) => :dos,
+        :reached => all => :reached)
+    @test only(ensemble.dos) == 3.5u"d"
+    @test only(ensemble.reached)
 
     missed = estimate(FixedDelay, winter; config = (De = 8,), target)
-    @test !only(missed.match)
+    @test !only(missed.reached)
     @test only(missed.date) == Date(2020, 1, 5)
-    @test isnan(only(missed.doy)) && isnan(only(missed.event_day))
-    @test isnan(evaluate(late, missed; index = :year, target = :event_day))
-    @test Phenology._eventloss(366u"d")(late.event_day, missed.event_day) == 366^2
-    @test isnan(sum(vcat(late.event_day, missed.event_day)) / 2)
-    trajectory = simulate(FixedDelay, winter; config = (De = 4,), target = [:event_day, :match])
-    @test all(isnan, trajectory.event_day[1:(end - 1)])
-    @test last(trajectory.event_day) == 2u"d"
+    @test isnan(only(missed.doy)) && isnan(only(missed.dos))
+    @test isnan(evaluate(late, missed; index = :year, target = :dos))
+    @test Phenology._eventloss(366u"d")(late.dos, missed.dos) == 366^2
+    @test isnan(sum(vcat(late.dos, missed.dos)) / 2)
+    trajectory = simulate(FixedDelay, winter; config = (De = 4,), target = [:dos, :reached])
+    @test all(isnan, trajectory.dos[1:(end - 1)])
+    @test last(trajectory.dos) == 5u"d"
 
     for (year, day, delay) in ((2020, 61, 2), (2021, 60, 1))
         season = configure(FixedDelay, year; start = (2, 28), stop = (3, 2))
         event = only(eachrow(estimate(FixedDelay, season; config = (De = delay,), target)))
         @test event.date == Date(year, 3, 1)
-        @test event.event_day == event.doy == day * u"d"
+        @test event.doy == day * u"d"
+        @test event.dos == (delay + 1) * u"d"
     end
     leap_winter = configure(FixedDelay, 2021; start = (12, 29), stop = (1, 5))
     leap_event = only(eachrow(estimate(FixedDelay, leap_winter; config = (De = 2,), target)))
-    @test (leap_event.date, leap_event.doy, leap_event.event_day) ==
-        (Date(2020, 12, 31), 366u"d", 0u"d")
+    @test (leap_event.date, leap_event.doy, leap_event.dos) ==
+        (Date(2020, 12, 31), 366u"d", 3u"d")
 
-    # DOY remains a civil-date label; event_day retains the clock boundary.
+    # DOY remains a civil-date label; dos retains the clock boundary.
     hourly = configure(GD, 2020; start = (12, 31), stop = (1, 2), step = 1u"hr")
     met = hourly_weather(DateTime(2019, 12, 31), DateTime(2020, 1, 2))
     event = only(eachrow(estimate(GD, hourly;
         config = (weather = met, Ds = -1, Tb = 5, Rd = 6.25), target = [:time, target...])))
-    @test event.match && event.date == Date(2020, 1, 1)
+    @test event.reached && event.date == Date(2020, 1, 1)
     @test Time(event.time) != Time(0)
     @test event.doy == 1u"d"
-    @test event.event_day ≈ event.time - ZonedDateTime(2020, 1, 1, tz"UTC") + 1u"d"
+    @test event.dos ≈ event.time - ZonedDateTime(2019, 12, 31, tz"UTC") + 1u"d"
+end
+
+@testset "season-day names and origin" begin
+    season = configure(FixedDelay, 2020; start = (12, 29), stop = (1, 5))
+    target = [:doy, :day_of_year, :dos, :day_of_season, :reached]
+    predicted = estimate(FixedDelay, season; config = (De = 2,), target)
+    @test predicted.doy == predicted.day_of_year == [365]u"d"
+    @test predicted.dos == predicted.day_of_season == [3]u"d"
+    expected = DataFrame(year = [2020], dos = [3]u"d")
+    for coordinate in (:dos, :day_of_season)
+        @test normalize(select(predicted, :year, coordinate), season) == expected
+        @test normalize(predicted, season; target = coordinate) == expected
+    end
+    @test normalize(DataFrame(year = [2020], day_of_year = [1]), season).dos == [4]u"d"
+
+    model = Cropbox.instance(FixedDelay; config = @config(season, FixedDelay => (De = 2,)))
+    @test all(name -> hasproperty(model, name), target)
+    @test !hasproperty(model, :match)
+    @test !hasproperty(model, :event_day)
+    @test !hasproperty(model, :year_start)
+
+    # The coordinate is not limited to a calendar year, even in a full leap season.
+    leap = configure(FixedDelay, 2020; start = (12, 31), stop = (12, 31))
+    event = estimate(FixedDelay, leap; config = (De = 366,), target = [:time, :dos, :reached])
+    @test only(event.time) == ZonedDateTime(2020, 12, 31, tz"UTC")
+    @test only(event.dos) == 367u"d"
+    @test normalize(select(event, :year, :time), leap).dos == event.dos
+
+    # Changing the execution origin does not change GD's biological January start.
+    met = weather(Date(2019, 10, 1), Date(2020, 1, 5))
+    observations = DataFrame(year = [2020], date = [Date(2020, 1, 3)])
+    events = map(((10, 1), (12, 1))) do start
+        s = configure(GD, 2020; start, stop = (1, 5))
+        p = estimate(GD, s; config = (weather = met, Ds = 0, Tb = 5, Rd = 10),
+            target = [:time, :dos, :reached])
+        @test evaluate(normalize(observations, s), p; index = :year, target = :dos) == 0u"d"
+        p
+    end
+    @test events[1].time == events[2].time
+    @test only(events[1].dos - events[2].dos) == 61u"d"
 end
 
 @testset "Cropbox clock and unitful event errors" begin
@@ -420,12 +462,12 @@ end
     observed = DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 6, 15)])
     scored = transform(
         observed,
-        [:time, :year] =>
-            ByRow((time, year) ->
+        :time =>
+            ByRow(time ->
                 Cropbox.unitfy(ZonedDateTime(time, tz"UTC") -
-                    ZonedDateTime(year, 1, 1, tz"UTC") + 1u"d", u"d")) => :event_day
+                    ZonedDateTime(first_time, tz"UTC") + 1u"d", u"d")) => :dos
     )
-    target = [:time, :date, :doy, :event_day, :match]
+    target = [:time, :date, :doy, :dos, :reached]
     for (interval, step, expected_time) in (
         (Minute(30), 30u"minute", DateTime(2020, 1, 1, 6, 30)),
         (Hour(1), 1u"hr", DateTime(2020, 1, 1, 7)),
@@ -437,18 +479,18 @@ end
         season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step)
         config = (weather = met, Ds = -1, Tb = 0, Rd = 30.25)
         predicted = estimate(GD, season; config, target)
-        @test only(predicted.match)
+        @test only(predicted.reached)
         @test only(predicted.time) == ZonedDateTime(expected_time, tz"UTC")
         @test only(predicted.doy) == dayofyear(expected_time) * u"d"
 
         training = normalize(observed, [season])
-        @test training.year == scored.year && only(training.event_day) ≈ only(scored.event_day)
-        error = evaluate(scored, predicted; index = :year, target = :event_day)
+        @test training.year == scored.year && only(training.dos) ≈ only(scored.dos)
+        error = evaluate(scored, predicted; index = :year, target = :dos)
         @test error ≈ expected_time - only(observed.time)
-        @test Phenology._eventloss(366u"d")(predicted.event_day, scored.event_day) ≈
+        @test Phenology._eventloss(366u"d")(predicted.dos, scored.dos) ≈
             abs2(Cropbox.deunitfy(error, u"d"))
-        hours = transform(scored, :event_day => ByRow(t -> Cropbox.unitfy(t, u"hr")) => :event_day)
-        @test evaluate(hours, predicted; index = :year, target = :event_day) ≈ error
+        hours = transform(scored, :dos => ByRow(t -> Cropbox.unitfy(t, u"hr")) => :dos)
+        @test evaluate(hours, predicted; index = :year, target = :dos) ≈ error
 
         # The adapter must not introduce a second simulation or integration path.
         native = Cropbox.simulate(GD;
@@ -475,22 +517,22 @@ end
     @test only(predicted.time) == ZonedDateTime(2020, 3, 9, 1, tz"America/New_York")
     midnight = DataFrame(
         year = [2020],
-        event_day = [Cropbox.unitfy(
+        dos = [Cropbox.unitfy(
             ZonedDateTime(2020, 3, 9, tz"America/New_York") -
-                ZonedDateTime(2020, 1, 1, tz"America/New_York") + 1u"d", u"d")]
+                ZonedDateTime(2020, 3, 7, tz"America/New_York") + 1u"d", u"d")]
     )
     dated = normalize(DataFrame(year = [2020], date = [Date(2020, 3, 9)]), [dst])
-    @test dated.year == midnight.year && only(dated.event_day) ≈ only(midnight.event_day)
+    @test dated.year == midnight.year && only(dated.dos) ≈ only(midnight.dos)
     doy = normalize(DataFrame(year = [2020], doy = [69]), [dst])
-    @test midnight.year == doy.year && only(midnight.event_day) ≈ only(doy.event_day)
-    @test only(midnight.event_day) ≈ 69u"d" - 1u"hr"
-    @test evaluate(midnight, predicted; index = :year, target = :event_day) ≈ 1u"hr"
+    @test midnight.year == doy.year && only(midnight.dos) ≈ only(doy.dos)
+    @test only(midnight.dos) ≈ 3u"d" - 1u"hr"
+    @test evaluate(midnight, predicted; index = :year, target = :dos) ≈ 1u"hr"
     for endpoint in (Date(2020, 3, 7), Date(2020, 3, 10))
         instant = ZonedDateTime(DateTime(endpoint), tz"America/New_York")
-        day = float(Cropbox.unitfy(instant - ZonedDateTime(2020, 1, 1, tz"America/New_York") + 1u"d", u"d"))
-        for (coordinate, value) in (:date => endpoint, :time => instant, :event_day => day)
+        day = float(Cropbox.unitfy(instant - ZonedDateTime(2020, 3, 7, tz"America/New_York") + 1u"d", u"d"))
+        for (coordinate, value) in (:date => endpoint, :time => instant, :dos => day)
             @test only(normalize(
-                DataFrame(:year => [2020], coordinate => [value]), [dst]).event_day) ≈ day
+                DataFrame(:year => [2020], coordinate => [value]), [dst]).dos) ≈ day
         end
     end
 end
@@ -498,7 +540,7 @@ end
 @testset "public observation normalization" begin
     observations = DataFrame(year = [2021, 2020], date = [Date(2021, 3, 1), Date(2020, 3, 1)])
     seasons = configure.(GD, 2020:2021)
-    expected = DataFrame(year = [2021, 2020], event_day = [60, 61]u"d")
+    expected = DataFrame(year = [2021, 2020], dos = [152, 153]u"d")
     before = deepcopy(observations)
     for selection in (seasons, Tuple(seasons), 2020:2021, (2020, 2021))
         @test normalize(observations, selection) == expected
@@ -508,7 +550,7 @@ end
     @test normalize(@view(observations[:, :]), seasons) == expected
     @test normalize(expected, seasons) == expected
     @test observations == before
-    @test propertynames(normalize(observations, seasons)) == [:year, :event_day]
+    @test propertynames(normalize(observations, seasons)) == [:year, :dos]
     @test_throws ArgumentError normalize(observations, ())
     @test_throws ArgumentError normalize(observations, [:not_a_season])
     @test_throws r"unique years" normalize(observations, [seasons[1], seasons[1]])
@@ -517,12 +559,12 @@ end
 
     # Multiple date representations are accepted only with an explicit choice.
     repeated = DataFrame(year = [2020], date = [Date(2019, 12, 31)],
-        time = [DateTime(2019, 12, 31, 12)], doy = [366], event_day = [0.5])
+        time = [DateTime(2019, 12, 31, 12)], doy = [366], dos = [92.5])
     original = deepcopy(repeated)
     @test_throws r"select the intended coordinate with target" normalize(repeated, 2020)
-    @test only(normalize(repeated, 2020; target = :date).event_day) == 0u"d"
-    @test only(normalize(repeated, 2020; target = :time).event_day) == 0.5u"d"
-    @test normalize(repeated, 2020; target = :time) == normalize(repeated, 2020; target = :event_day)
+    @test only(normalize(repeated, 2020; target = :date).dos) == 92u"d"
+    @test only(normalize(repeated, 2020; target = :time).dos) == 92.5u"d"
+    @test normalize(repeated, 2020; target = :time) == normalize(repeated, 2020; target = :dos)
     @test_throws r"outside season" normalize(repeated, 2020; target = :doy)
     for target in (:temperature, :missing, [:time], "time")
         @test_throws r"target must name" normalize(repeated, 2020; target)
@@ -547,26 +589,27 @@ end
     @test raw_fit == normalized_fit
     predicted = estimate(FixedDelay, winter[3]; config = raw_fit)
     @test evaluate(normalize(recorded, winter[3]), predicted;
-        index = :year, target = :event_day) == 0u"d"
-    @test normalize(predicted, winter[3]; target = :event_day) ==
+        index = :year, target = :dos) == 0u"d"
+    @test normalize(predicted, winter[3]) ==
         normalize(recorded, winter[3])
-    @test_throws r"exactly one" calibrate(FixedDelay, winter[3], predicted;
-        parameters = (De = (0, 6),), optim = (MaxSteps = 1, TraceMode = :silent))
+    replay_fit = calibrate(FixedDelay, winter[3], predicted;
+        parameters = (De = (0.6, 1.4),), optim = (MaxSteps = 1, TraceMode = :silent))
+    @test Cropbox.option(replay_fit, :FixedDelay, :De) == 1u"d"
     missed = estimate(FixedDelay, winter[3]; config = (De = 10,))
-    @test isnan(only(missed.event_day)) && !only(missed.match)
-    @test_throws r"match=true" normalize(missed, winter[3]; target = :event_day)
+    @test isnan(only(missed.dos)) && !only(missed.reached)
+    @test_throws r"reached=true" normalize(missed, winter[3]; target = :dos)
 end
 
 @testset "observation date coordinates" begin
     seasons = configure.(FixedDelay, 2020:2021)
     for observations in (
         DataFrame(year = [2020, 2021], date = [Date(2019, 12, 30), Date(2020, 12, 31)]),
-        DataFrame(year = [2020, 2021], event_day = [-1, 0]),
-        DataFrame(year = [2020, 2021], event_day = [-24, 0]u"hr"),
+        DataFrame(year = [2020, 2021], dos = [91, 92]),
+        DataFrame(year = [2020, 2021], dos = [2184, 2208]u"hr"),
     )
         before = deepcopy(observations)
         @test normalize(observations, seasons) ==
-            DataFrame(year = [2020, 2021], event_day = [-1, 0]u"d")
+            DataFrame(year = [2020, 2021], dos = [91, 92]u"d")
         @test observations == before
     end
     spring = DataFrame(year = [2020, 2021], date = [Date(2020, 3, 1), Date(2021, 3, 1)])
@@ -575,12 +618,12 @@ end
         normalize(legacy, seasons)
     leap_year = configure(FixedDelay, 2020; start = (1, 1), stop = (12, 31))
     @test only(normalize(
-        DataFrame(year = [2020], doy = [366]), [leap_year]).event_day) == 366u"d"
+        DataFrame(year = [2020], doy = [366]), [leap_year]).dos) == 366u"d"
     @test_throws ArgumentError normalize(
         DataFrame(year = [2021], doy = [366]), seasons[2:2])
     @test only(normalize(
-        DataFrame(year = [2020], event_day = [0.5]), seasons[1:1]).event_day) == 0.5u"d"
-    for coordinate in (:doy, :event_day), invalid in (missing, NaN, Inf, "1", 1u"K")
+        DataFrame(year = [2020], dos = [1.5]), seasons[1:1]).dos) == 1.5u"d"
+    for coordinate in (:doy, :dos), invalid in (missing, NaN, Inf, "1", 1u"K")
         @test_throws ArgumentError normalize(
             DataFrame(:year => [2020], coordinate => [invalid]), seasons[1:1])
     end
@@ -595,7 +638,7 @@ end
         ZonedDateTime(2019, 12, 31, 3, tz"UTC"),
     )
         observations = DataFrame(year = [2020], time = [time])
-        @test only(normalize(observations, [zoned]).event_day) == 12u"hr"
+        @test only(normalize(observations, [zoned]).dos) == 92u"d" + 12u"hr"
         @test only(observations.time) == time
     end
     for invalid in (missing, Date(2020, 1, 1), "2020-01-01T12:00", 1)
@@ -605,22 +648,22 @@ end
     for observations in (DataFrame(year = [2020]),
         DataFrame(date = [Date(2020, 1, 1)]),
         DataFrame(year = [2020], date = [Date(2020, 1, 1)], doy = [1]),
-        DataFrame(year = [2020], doy = [1], event_day = [1]),
+        DataFrame(year = [2020], doy = [1], dos = [1]),
         DataFrame(year = [2020], date = [Date(2020, 1, 1)], time = [DateTime(2020, 1, 1)]))
         @test_throws ArgumentError normalize(observations, seasons[1:1])
     end
 
-    # Terminal dates with match=false are not observations; held-out gaps stay irrelevant.
+    # Terminal dates with reached=false are not observations; held-out gaps stay irrelevant.
     extended = DataFrame(year = [2020, 2021, 2022, 2022],
         date = [Date(2019, 12, 30), Date(2020, 12, 31), missing, missing],
-        match = [true, true, false, missing])
+        reached = [true, true, false, missing])
     before = deepcopy(extended)
     @test normalize(extended, seasons) ==
-        DataFrame(year = [2020, 2021], event_day = [-1, 0]u"d")
+        DataFrame(year = [2020, 2021], dos = [91, 92]u"d")
     @test isequal(extended, before)
     for invalid in (false, missing, 1)
         @test_throws ArgumentError normalize(
-            DataFrame(year = [2020], date = [Date(2020, 1, 1)], match = [invalid]), seasons[1:1])
+            DataFrame(year = [2020], date = [Date(2020, 1, 1)], reached = [invalid]), seasons[1:1])
     end
 end
 
@@ -632,29 +675,30 @@ end
         :time => DateTime(2019, 12, 28, 23, 59, 59),
         :time => DateTime(2020, 1, 5, 0, 0, 1),
         :doy => 6, :doy => 300, :doy => 364, :doy => 365, :doy => 366,
-        :event_day => -2u"d" - 1u"s", :event_day => 5u"d" + 1u"s",
+        :dos => 1u"d" - 1u"s", :dos => 8u"d" + 1u"s",
+        :dos => 0, :dos => -1,
     )
         @test_throws r"outside season" normalize(
             DataFrame(:year => [2020], coordinate => [invalid]), [season])
     end
-    for (date, day) in ((Date(2019, 12, 29), -2), (Date(2020, 1, 5), 5))
+    for (date, day) in ((Date(2019, 12, 29), 1), (Date(2020, 1, 5), 8))
         instant = ZonedDateTime(DateTime(date), tz"UTC")
         for (coordinate, value) in (
             :date => date, :time => DateTime(date),
-            :time => astimezone(instant, tz"Asia/Seoul"), :event_day => day * u"d",
+            :time => astimezone(instant, tz"Asia/Seoul"), :dos => day * u"d",
         )
             @test only(normalize(
-                DataFrame(:year => [2020], coordinate => [value]), [season]).event_day) == day * u"d"
+                DataFrame(:year => [2020], coordinate => [value]), [season]).dos) == day * u"d"
         end
     end
     # Calendar DOY alone is not a lossless observation coordinate.
-    displayed = estimate(FixedDelay, season; config = (De = 1,), target = [:doy, :match])
+    displayed = estimate(FixedDelay, season; config = (De = 1,), target = [:doy, :reached])
     @test_throws r"outside season" calibrate(FixedDelay, season, displayed;
         parameters = (De = (0, 7),), optim = (MaxSteps = 1, TraceMode = :silent))
-    recorded = estimate(FixedDelay, season; config = (De = 1,), target = [:time, :event_day, :match])
+    recorded = estimate(FixedDelay, season; config = (De = 1,), target = [:time, :dos, :reached])
     @test normalize(select(recorded, :year, :time), [season]) ==
-        select(recorded, :year, :event_day)
-    for coordinate in (:date, :time, :doy, :event_day)
+        select(recorded, :year, :dos)
+    for coordinate in (:date, :time, :doy, :dos)
         @test_throws Regex("observation $coordinate for year 2020 is missing") normalize(
             DataFrame(:year => [2020], coordinate => [missing]), [season])
     end
@@ -674,7 +718,7 @@ end
     repeated = [
         only(normalize(
             DataFrame(year = [2020],
-                time = [ZonedDateTime(DateTime(2020, 11, 1, 1, 30), zone, occurrence)]), [fall]).event_day)
+                time = [ZonedDateTime(DateTime(2020, 11, 1, 1, 30), zone, occurrence)]), [fall]).dos)
         for occurrence in 1:2
     ]
     @test repeated[2] - repeated[1] ≈ 1u"hr"
@@ -691,11 +735,11 @@ end
     hourly = configure(GD, 2020; start = (1, 1), stop = (1, 3), step = 1u"hr")
     midnight = normalize(DataFrame(year = [2020], date = [Date(2020, 1, 1)]), [hourly])
     noon = normalize(DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 12)]), [hourly])
-    @test only(noon.event_day - midnight.event_day) == 12u"hr"
+    @test only(noon.dos - midnight.dos) == 12u"hr"
     met = hourly_weather(DateTime(2020, 1, 1), DateTime(2020, 1, 3); temperature = 24.0)
-    predicted = estimate(GD, hourly; config = (weather = met, Ds = 0, Tb = 0, Rd = 12), target = [:event_day, :match])
-    @test evaluate(midnight, predicted; index = :year, target = :event_day) == 12u"hr"
-    @test evaluate(noon, predicted; index = :year, target = :event_day) == 0u"d"
+    predicted = estimate(GD, hourly; config = (weather = met, Ds = 0, Tb = 0, Rd = 12), target = [:dos, :reached])
+    @test evaluate(midnight, predicted; index = :year, target = :dos) == 12u"hr"
+    @test evaluate(noon, predicted; index = :year, target = :dos) == 0u"d"
 end
 
 @testset "nonreach penalty dominates in-window errors" begin
@@ -719,8 +763,8 @@ end
     end
     fitted = calibrate(FixedDelay, leap, observations;
         parameters = (De = (0, 2),), optim = (MaxSteps = 50, TraceMode = :silent))
-    predicted = estimate(FixedDelay, leap; config = fitted, target = [:date, :match])
-    @test only(predicted.match)
+    predicted = estimate(FixedDelay, leap; config = fitted, target = [:date, :reached])
+    @test only(predicted.reached)
     @test only(predicted.date) == only(observations.date)
 end
 
@@ -733,30 +777,30 @@ end
     for observations in (
         DataFrame(year = [2020], time = [DateTime(instant)]),
         DataFrame(year = [2020], time = [astimezone(instant, tz"Asia/Seoul")]),
-        DataFrame(year = [2020], event_day = [1u"d" + 6u"hr" + 15u"minute"]),
+        DataFrame(year = [2020], dos = [2u"d" + 6u"hr" + 15u"minute"]),
     )
         fitted = calibrate(GD, season, observations; config,
             parameters = (Rd = (29.5, 30.5),), optim = (MaxSteps = 50, TraceMode = :silent))
-        prediction = estimate(GD, season; config = (config, fitted), target = [:time, :event_day, :match])
-        @test only(prediction.match)
+        prediction = estimate(GD, season; config = (config, fitted), target = [:time, :dos, :reached])
+        @test only(prediction.reached)
         @test only(prediction.time) == instant
-        @test only(prediction.event_day) ≈ 1u"d" + 6u"hr" + 15u"minute"
+        @test only(prediction.dos) ≈ 2u"d" + 6u"hr" + 15u"minute"
     end
 end
 
 @testset "Cropbox visualization of phenology tables" begin
     met = weather(Date(2019, 10, 1), Date(2021, 5, 31))
     trajectory = simulate(GD, 2020; config = (weather = met, Ds = 0, Tb = 5, Rd = 20),
-        target = [:forcing, :forcing_requirement, :match])
+        target = [:forcing, :forcing_requirement, :reached])
     members = estimate((GD => (Rd = 20,), DTS => (Rd = 10,)), 2020:2021;
         config = input(met))
     member = first(groupby(members, :model))
-    observations = reverse(select(member, :year, :doy))
+    observations = reverse(select(member, :year, :dos))
     before = deepcopy((trajectory, members, observations))
 
-    @test evaluate(observations, member; index = :year, target = :doy) == 0u"d"
+    @test evaluate(observations, member; index = :year, target = :dos) == 0u"d"
     @test_logs (:warn, r"partial observation matching") evaluate(
-        observations, member[1:1, :]; index = :year, target = :doy)
+        observations, member[1:1, :]; index = :year, target = :dos)
 
     for backend in (:UnicodePlots, :Makie)
         @testset "$backend" begin
@@ -765,14 +809,14 @@ end
             @test figure isa Cropbox.Plot
             @test visualize!(figure, last(trajectory.date), last(trajectory.forcing),
                 "Event"; align = :right) === figure
-            @test visualize(trajectory, :date, :match; kind = :step, backend) isa Cropbox.Plot
-            @test visualize(members, :year, :doy; group = :model,
+            @test visualize(trajectory, :date, :reached; kind = :step, backend) isa Cropbox.Plot
+            @test visualize(members, :year, :dos; group = :model,
                 kind = :scatterline, backend) isa Cropbox.Plot
-            @test visualize(observations, members, :doy;
+            @test visualize(observations, members, :dos;
                 index = :year, group = :model, backend) isa Cropbox.Plot
-            @test visualize(member, :year, :doy; backend) isa Cropbox.Plot
-            winter_events = DataFrame(year = 2020:2021, event_day = [-1, 2]u"d")
-            @test visualize(winter_events, :year, :event_day;
+            @test visualize(member, :year, :dos; backend) isa Cropbox.Plot
+            winter_events = DataFrame(year = 2020:2021, dos = [2, 5]u"d")
+            @test visualize(winter_events, :year, :dos;
                 kind = :scatterline, backend) isa Cropbox.Plot
 
             # Automatic bounds must not remove non-reach or connect across it.
@@ -805,7 +849,7 @@ end
     # The reported value is the one the model ran, after its `round` modifier,
     # not the optimizer's continuous coordinate.
     @test Cropbox.option(fitted, :FixedDelay, :De) == 3u"d"
-    @test estimate(FixedDelay, seasons; config = fitted).doy == fill(4.0u"d", 2)
+    @test estimate(FixedDelay, seasons; config = fitted).dos == fill(4.0u"d", 2)
 
     # Only training rows are fitted/validated; held-out gaps and duplicate
     # records cannot change a fit, and the caller's observation table is intact.
@@ -816,7 +860,7 @@ end
     )
     before = deepcopy(extended)
     selected = normalize(extended, seasons)
-    @test selected == DataFrame(year = [2020, 2021], event_day = [4.0, 4.0]u"d")
+    @test selected == DataFrame(year = [2020, 2021], dos = [4.0, 4.0]u"d")
     @test isequal(extended, before)
     fit_with_holdout = calibrate(FixedDelay, seasons, extended;
         parameters = (De = (-5, 8),), optim = (MaxSteps = 50, TraceMode = :silent))
@@ -854,9 +898,9 @@ end
     )
     @test Cropbox.option(leap_fit, :FixedDelay, :De) == 91u"d"
     leap_prediction = estimate(FixedDelay, preceding; config = leap_fit,
-        target = [:date, :doy, :event_day, :match])
+        target = [:date, :doy, :dos, :reached])
     @test only(leap_prediction.date) == Date(2020, 12, 31)
-    @test only(leap_prediction.event_day) == 0u"d"
+    @test only(leap_prediction.dos) == 92u"d"
     @test only(leap_prediction.doy) == 366u"d"
 
     # Restrict candidates to December 29-31: December 31 is closest to January 2.
@@ -864,7 +908,7 @@ end
     winter = configure(FixedDelay, 2020; start = (12, 29), stop = (1, 5))
     for observations in (DataFrame(year = [2020], doy = [2]),
         DataFrame(year = [2020], date = [Date(2020, 1, 2)]),
-        DataFrame(year = [2020], event_day = [2]u"d"))
+        DataFrame(year = [2020], dos = [5]u"d"))
         fit = calibrate(FixedDelay, winter, observations;
             parameters = (De = (0, 2),), optim = (MaxSteps = 50, TraceMode = :silent))
         @test Cropbox.option(fit, :FixedDelay, :De) == 2u"d"
@@ -888,7 +932,7 @@ end
         FixedDelay, seasons, observations;
         parameters = (De = (-5, 8),), metric = (a, b) -> 0,
     )
-    for keyword in ((pareto = true,), (snatch = :match,), (long = true,))
+    for keyword in ((pareto = true,), (snatch = :reached,), (long = true,))
         @test_throws ArgumentError calibrate(
             FixedDelay, seasons, observations;
             parameters = (De = (-5, 8),), keyword...,

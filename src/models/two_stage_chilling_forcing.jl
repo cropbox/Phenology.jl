@@ -39,7 +39,7 @@ lineage, not claims of equation-level identity with their daily-extrema models.
     dormancy_released(started, C = chilling, Rc) => started && C <= Rc              ~ flag(once)
 
     forcing(forcing_rate) ~ accumulate(when = dormancy_released, u"K*d")
-    match(parameters_valid, dormancy_released, F = forcing, Rf) => begin
+    reached(parameters_valid, dormancy_released, F = forcing, Rf) => begin
         parameters_valid && dormancy_released && F >= Rf
     end ~ flag
 end

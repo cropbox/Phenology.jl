@@ -47,9 +47,9 @@ not implement Cesaraccio's daily-extrema single-triangle calculation.
         dormancy_released && Q >= -Rc
     end ~ flag(once)
 
-    developing(budbreak, match) => (budbreak && !match) ~ flag
-    development(forcing_rate)                           ~ accumulate(when = developing, u"K*d")
-    match(parameters_valid, budbreak, D = development, Rd) => begin
+    developing(budbreak, reached) => (budbreak && !reached) ~ flag
+    development(forcing_rate)                               ~ accumulate(when = developing, u"K*d")
+    reached(parameters_valid, budbreak, D = development, Rd) => begin
         parameters_valid && budbreak && D >= Rd
     end ~ flag
 end

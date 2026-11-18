@@ -177,8 +177,8 @@ for offline interpolation and upsampling examples.
 
 !!! note "Unavailable data and an unreached event are different"
     Retrieved weather or observations use Julia `missing` for unavailable
-    values. A model run with valid weather can instead return `match = false`
-    and a `NaN` day of year. Do not convert either into a substituted event
+    values. A model run with valid weather can instead return `reached = false`
+    and a `NaN` day of season. Do not convert either into a substituted event
     date. Review observation coverage before evaluation: Cropbox's table
     metric joins matching years and removes `missing` values, whereas an
     unreached model's `NaN` propagates into the metric.

@@ -20,7 +20,7 @@ input = TemperatureInput => (; weather = met)
 
 trajectory = simulate(GD, 2020;
     config = (input, GD => (Ds = 0, Tb = 5, Rd = 120)),
-    target = [:forcing, :forcing_requirement, :match])
+    target = [:forcing, :forcing_requirement, :reached])
 figure = visualize(trajectory, :date, [:forcing, :forcing_requirement];
     kind = :line, names = ["Accumulated", "Required"], xlab = "Date", ylab = "Forcing")
 visualize!(figure, last(trajectory.date), last(trajectory.forcing), "Event"; align = :right)
@@ -34,7 +34,7 @@ date and accumulation, not a second hard-coded threshold.
 
 ## Members and an explicit ensemble
 
-`estimate` returns a long table with `model`, `year`, `doy`, `event_day`, and `match`.
+`estimate` returns a long table with `model`, `year`, `dos`, and `reached`.
 Cropbox groups this table directly; no pivot is needed. Here parameters are
 specified, not fitted; all weather is synthetic.
 
@@ -42,13 +42,13 @@ specified, not fitted; all weather is synthetic.
 members = estimate(
     (GD => (Ds = 0, Tb = 5, Rd = 120), DTS => (Ds = 0, Ts = 10, Ea = 20, Rd = 60)),
     2016:2021; config = input)
-@assert all(members.match) # hide
+@assert all(members.reached) # hide
 ensemble = combine(groupby(members, :year),
-    :event_day => mean => :event_day, :match => all => :match)
-figure = visualize(members, :year, :event_day; group = :model,
+    :dos => mean => :dos, :reached => all => :reached)
+figure = visualize(members, :year, :dos; group = :model,
     kind = :scatterline, names = ["GD", "DTS"],
-    xlab = "Year", ylab = "Event day")
-visualize!(figure, ensemble, :year, :event_day; kind = :scatterline, name = "Mean")
+    xlab = "Year", ylab = "Day of season")
+visualize!(figure, ensemble, :year, :dos; kind = :scatterline, name = "Mean")
 ```
 
 The first call computes axes from all members; their mean stays within that
@@ -57,7 +57,8 @@ uncertainty interval. It propagates `NaN`
 when any member is unreached. Calibration and learned weights belong to the
 training cohort, never to held-out plotting or scoring.
 
-`event_day` avoids a calendar discontinuity between December and January.
+`dos` avoids a calendar discontinuity between December and January. All members
+must use the same season origin.
 Convert observations with `normalize` before a parity plot or evaluation;
 the same code then works for spring, winter, and subdaily events, as in the
 [winter example](tutorial.md#Events-across-New-Year).
@@ -72,18 +73,17 @@ observations and predictions from the [tutorial](tutorial.md).
 ```@example plots
 predicted = subset(members, :model => ByRow(==(:DegreeDay)))
 observations = DataFrame(year = predicted.year,
-    doy = predicted.doy .+ [-2, 1, 0, 2, -1, 1]u"d")
+    dos = predicted.dos .+ [-2, 1, 0, 2, -1, 1]u"d")
 observed = normalize(observations, 2016:2021)
 @assert allunique(observations.year) # hide
 @assert all(m -> allunique(m.year) && Set(m.year) == Set(observations.year), groupby(members, :model)) # hide
-figure = visualize(observed, members, :event_day; index = :year, group = :model,
-    names = ["GD", "DTS"], xlim = (70, 110), ylim = (70, 110),
-    xlab = "Observed event day", ylab = "Predicted event day")
+figure = visualize(observed, members, :dos; index = :year, group = :model,
+    names = ["GD", "DTS"],
+    xlab = "Observed day of season", ylab = "Predicted day of season")
 ```
 
 Cropbox matches season keys, not row positions, and supplies equal axes and a
-1:1 reference. The optional limits above leave a margin around this example's
-points; they do not change the data or units. For one model, pass its
+1:1 reference, with limits derived from both tables. For one model, pass its
 prediction table and omit `group`.
 This is an observation–prediction scatter plot, not a time-series overlay.
 
@@ -96,31 +96,31 @@ it does not have a `group` interface. Use the grouped-view evaluation in the
 
 ## Non-reach and presentation
 
-Keep the original estimates and their `match` flags. Do not replace an
+Keep the original estimates and their `reached` flags. Do not replace an
 unreached date with the simulation horizon or silently draw a line through it.
 Automatic bounds ignore non-finite values without removing them from the
 series. Keep `NaN` rows so a line breaks at an unreached season:
 
 ```@example plots
 partly_reached = copy(predicted)
-partly_reached.doy[3] = NaN * u"d"
-partly_reached.match[3] = false
-visualize(partly_reached, :year, :doy; kind = :scatterline,
-    xlab = "Year", ylab = "Event DOY", name = "GD")
+partly_reached.dos[3] = NaN * u"d"
+partly_reached.reached[3] = false
+visualize(partly_reached, :year, :dos; kind = :scatterline,
+    xlab = "Year", ylab = "Day of season", name = "GD")
 ```
 
 If **every** event is unreached, supply bounds on both axes for a portable
-empty panel: preserve the requested years and the calendar DOY range.
+empty panel: preserve the requested years and choose limits covering the season.
 
 ```@example plots
 unreached = estimate(GD, 2016:2021; config = (input, GD => (Rd = 100_000,)))
-(reached = count(unreached.match), requested = nrow(unreached))
+(reached = count(unreached.reached), requested = nrow(unreached))
 ```
 
 ```@example plots
-visualize(unreached, :year, :doy; kind = :scatter,
-    xlim = extrema(unreached.year), ylim = (1, 366),
-    xlab = "Year", ylab = "Event DOY", name = "No reached events")
+visualize(unreached, :year, :dos; kind = :scatter,
+    xlim = extrema(unreached.year), ylim = (1, 244),
+    xlab = "Year", ylab = "Day of season", name = "No reached events")
 ```
 
 The empty panel is intentional. A reached-only parity plot or error metric

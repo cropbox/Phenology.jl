@@ -23,8 +23,9 @@ The current package contract is:
   historical research inputs remain outside the public fixture contract.
 - The public interface provides ten verbs, three source tags, two shared
   systems, and 19 concrete models. `normalize` shares the calibration
-  observation conversion with validation; default estimates now include
-  `event_day`. No new wrapper types, submodules, or runtime dependencies
+  observation conversion with validation; default estimates contain
+  `year`, `dos`, and `reached`. `dos` counts from the configured season start,
+  with the initial boundary equal to 1 day. No new wrapper types, submodules, or runtime dependencies
   are needed for these changes.
 
 ## Gates before distribution

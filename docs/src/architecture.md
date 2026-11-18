@@ -65,7 +65,7 @@ or experiment metadata. Validation explicitly recomposes
 and selects new seasons; the fit itself does not hide that change.
 
 `normalize(observations, valid)` uses those same season windows and timezones
-to select and check held-out observations, returning `year`/`event_day` for
+to select and check held-out observations, returning `year`/`dos` for
 Cropbox evaluation and plotting. Calibration calls the same normalization
 internally on its training seasons.
 

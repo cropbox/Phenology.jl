@@ -19,6 +19,6 @@ pool = (
 summary = estimate(pool, s; config = input)
 
 println(summary)
-println("\nreached $(count(summary.match))/$(nrow(summary)) with documented defaults")
+println("\nreached $(count(summary.reached))/$(nrow(summary)) with documented defaults")
 
 summary

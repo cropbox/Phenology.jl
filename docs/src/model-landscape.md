@@ -346,7 +346,7 @@ column name.
 
 ## Event graphs and model composition
 
-A single terminal `match` remains useful, but multi-stage systems should expose
+A single terminal `reached` remains useful, but multi-stage systems should expose
 named internal states and events. A perennial reproductive graph can begin as:
 
 ```text

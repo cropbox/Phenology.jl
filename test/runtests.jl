@@ -68,12 +68,12 @@ end
     met = weather(Date(2020, 1, 1), Date(2020, 1, 3))
     s = configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 3))
     short = simulate(GDD, s; config = (weather = met, Ds = 0, Tb = 5, To = 8, Rg = 6),
-        target = [:forcing_rate, :forcing, :match])
+        target = [:forcing_rate, :forcing, :reached])
     descriptive = simulate(CappedDegreeDay, s;
         config = (
             weather = met, start_delay = 0, base_temperature = 5,
             ceiling_temperature = 8, forcing_requirement = 6,
-        ), target = [:forcing_rate, :forcing, :match])
+        ), target = [:forcing_rate, :forcing, :reached])
     @test short == descriptive
     @test short.forcing_rate == fill(3u"K", 3)
     @test short.forcing == [0, 3, 6]u"K*d"
@@ -81,7 +81,7 @@ end
     sigmoid = estimate(SF, s; config = (
         weather = met, forcing_midpoint = 10, forcing_slope = 0, forcing_requirement = 1,
     ))
-    @test only(sigmoid.doy) == 3u"d"
+    @test only(sigmoid.dos) == 3u"d"
 
     renamed_columns = rename(met, :date => :day)
     @test estimate(GD, s; config = (weather = renamed_columns, date_column = :day, Rd = 10)) ==

@@ -16,7 +16,7 @@ the [reference](reference.md) contains full docstrings and the
 | `estimate((ModelA => fitA, ModelB => fitB), seasons; ...)` | Stacked rows with an additional `model` column | Same `estimate` function; not an ensemble mean |
 | `simulate(Model, one_season; ...)` | State trajectory up to the event or horizon by default | Phenology method on `Cropbox.simulate` |
 | `calibrate(Model, seasons, observations; ...)` | Fitted model parameters as a `Cropbox.Config` | Phenology checks and event loss; Cropbox optimizer |
-| `normalize(observations, seasons; target = nothing)` | Selected, validated `year`/`event_day` observations | Phenology; same conversion used by `calibrate` |
+| `normalize(observations, seasons; target = nothing)` | Selected, validated `year`/`dos` observations | Phenology; same conversion used by `calibrate` |
 | `evaluate(observed, estimated; ...)` | Requested metric | Cropbox re-export |
 | `visualize(table, x, y; ...)` | Figure | Cropbox re-export |
 | `visualize!(figure, table, x, y; ...)` | Existing figure with another series | Cropbox re-export |
@@ -104,9 +104,9 @@ time: varying extra metadata columns are rejected rather than averaged.
 | Weather supplied to a model | `date`: `Date`, `DateTime`, or `ZonedDateTime`; optional separate `time::Time` only with `Date`; `temperature`: numeric Celsius or temperature quantities | Exactly one finite, valid temperature per clock boundary throughout the requested season, including its terminal boundary |
 | Retrieved / resampled weather | `date`, optional `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | `missing` remains explicit; constant source metadata is retained |
 | Retrieved JMA observations | `year`, numeric `doy`, original integer `monthday`, `status`, integer `source_status`, `source`, `station`, `item` | One row per requested nominal year; missing and statistically excluded records are retained; select quality and calendar conventions before fitting |
-| Calibration observations | Integer `year` and exactly one of `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year `doy`, or continuous `event_day`; numeric coordinates accept days or time quantities | Exactly one event per requested training year; other years are ignored; missing/non-occurrence training observations are not supported by this loss |
-| Normalized observations | `year`, day-valued `event_day` | One observed event per requested season, retaining observation row order; no metadata or other coordinate columns |
-| Single-model estimates | Default: `year`, day-valued `doy` and `event_day`, Boolean `match` | One row per supplied season; unreached event gives `match = false` and `NaN` day in both day coordinates |
+| Calibration observations | Integer `year` and exactly one of `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year `doy`, or continuous `dos`; numeric coordinates accept days or time quantities | Exactly one event per requested training year; other years are ignored; missing/non-occurrence training observations are not supported by this loss |
+| Normalized observations | `year`, day-valued `dos` | One observed event per requested season, retaining observation row order; no metadata or other coordinate columns |
+| Single-model estimates | Default: `year`, day-valued `dos`, Boolean `reached` | One row per supplied season; unreached event gives `reached = false` and `dos = NaN`; request `doy`, `date`, or `time` explicitly if needed |
 | Multi-model estimates | Above, plus `model::Symbol` | Canonical model name, not alias; fit/configuration identifiers are not added automatically |
 | Trajectory | Default index `date`, plus selected `target` columns | One row per recorded clock boundary until the stopping condition |
 
@@ -141,36 +141,42 @@ and converts retrieved DOY without modifying the source table.
 
 `year` identifies the **season**, not necessarily the event's calendar year.
 `doy` retains its ordinary calendar meaning and resets on January 1. Use the
-continuous `event_day` coordinate for cross-year and subdaily errors and
-ensemble means. It is elapsed time, expressed in days, from January 1 at
-midnight in the season's timezone, plus one day:
+continuous `dos` coordinate for cross-year and subdaily errors and
+ensemble means. The descriptive model-state names are `day_of_year` and
+`day_of_season`, with aliases `doy` and `dos`. The latter is elapsed time,
+expressed in days, from the season's initial clock boundary, plus one day:
 
 ```julia
-origin = ZonedDateTime(year, 1, 1, timezone)
-event_day = Cropbox.unitfy(time - origin + 1u"d", u"d")
+dos = Cropbox.unitfy(time - season_start_time + 1u"d", u"d")
 ```
 
-Here `time` is a `ZonedDateTime`, and `timezone` is the season's timezone.
-The model expresses this with Cropbox `preserve` and `track` states; it does
-not count samples or divide by an assumed number of steps per day.
-For midnight boundaries in UTC or another fixed-offset timezone:
+Here `time` and `season_start_time` are zoned instants. The model takes its
+origin directly from `Calendar.init` in a Cropbox `track(u"d")` state; it does
+not count samples or divide by an assumed number of steps per day. This is
+the execution season's start, not a model's biological `start_date`, and not
+January 1 of the season's `year`. That year labels the season's ending year.
+For seasons starting on December 29 of the preceding year, at midnight in UTC:
 
-| Season `year` | Actual event `date` | `doy` | `event_day` |
+| Season `year` | Actual event `date` | `doy` | `dos` |
 |---|---|---|---|
-| 2020 | 2019-12-30 | 364 | -1 |
-| 2020 | 2019-12-31 | 365 | 0 |
-| 2020 | 2020-01-01 | 1 | 1 |
-| 2020 | 2020-01-02 | 2 | 2 |
-| 2021 | 2020-12-31 | 366 | 0 |
+| 2020 | 2019-12-30 | 364 | 2 |
+| 2020 | 2019-12-31 | 365 | 3 |
+| 2020 | 2020-01-01 | 1 | 4 |
+| 2020 | 2020-01-02 | 2 | 5 |
+| 2021 | 2020-12-31 | 366 | 3 |
 
 December 30 and January 2 are three days apart, not 362. Their mean coordinate
-is `0.5`, not DOY 183. Date arithmetic accounts for leap years; this is not a
-circular DOY distance. At midnight within the season's calendar year,
-`event_day == doy` in a fixed-offset timezone. At noon it is half a day larger.
+is `3.5`, not DOY 183. Date arithmetic accounts for leap years; this is not a
+circular DOY distance. `dos` equals `doy` at midnight only when the season
+starts on January 1 in a fixed-offset timezone. At noon it is half a day larger.
 An elapsed day is always 24 hours: across daylight-saving changes the
 coordinate follows actual elapsed time, not the count of civil dates.
 Do not compute this coordinate by subtracting bare `Date` values in a DST
 timezone: attach the season's timezone before subtracting the timestamps.
+Values are not capped at 365 or 366: a full leap-year season can end at
+`dos = 367`. Comparisons and ensemble means require the same origin for every
+member of a given season. Pass shared configurations to `estimate` and
+`normalize`; changing the origin changes the coordinate, not the actual event.
 
 Calibration accepts exactly one coordinate column alongside `year`:
 
@@ -179,29 +185,25 @@ Calibration accepts exactly one coordinate column alongside `year`:
   `ZonedDateTime` representing the instant in any timezone. Use a zoned
   timestamp to disambiguate a repeated local time at a DST transition.
 - `doy`: finite days in 1–365 (1–366 for a leap `year`), interpreted **within
-  that calendar year**. A preceding-year event must use `date` or `event_day`;
+  that calendar year**. A preceding-year event must use `date` or `dos`;
   its year is never guessed from DOY. An integer labels local midnight;
   a fractional part adds that fraction of an elapsed day.
-- `event_day`: finite numeric days or time quantities; zero, negative,
-  and fractional values are allowed. For example, January 1 at 06:00 is
-  `1.25u"d"` or `30u"hr"`.
+- `dos`: finite numeric days or time quantities, at least 1 day and within
+  the configured season. Six hours after the season starts is `1.25u"d"`
+  or `30u"hr"`. Fractional values are retained.
+
+`day_of_year` and `day_of_season` are also accepted observation column names.
 
 Every selected observation must lie within its season's closed `[init, last]`
 window, including the exact terminal instant. A valid calendar DOY can still
 be outside that window: `doy = 365` in season 2020 (2019-10-01 to 2020-05-31) means
 2020-12-30, not an inferred date in December 2019, and is rejected.
-Use the actual `date`, `time`, or continuous `event_day` for a preceding-year
+Use the actual `date`, `time`, or continuous `dos` for a preceding-year
 event, including records whose data provider uses a nominal season year.
-
-Earlier unreleased code accepted DOY 1–366 without checking the calendar year
-or season window. Rejecting DOY 366 in non-leap years and out-of-window events
-is an intentional compatibility change.
 
 Predictions retain their full clock boundary during calibration. A date-only
 observation does not imply noon or an interval-censored event; specify
 `time = DateTime(year, month, day, 12)` when noon is the intended convention.
-Subdaily fits therefore need not reproduce earlier fits that discarded the
-predicted time of day. Daily midnight runs in fixed-offset zones are unchanged.
 
 This is a timestamp convention, not an assumption about when an observer
 visited the plant or an interval-censored loss. In contrast,
@@ -218,32 +220,30 @@ If a table contains multiple coordinate columns, select the intended one with
 `normalize(observations, seasons; target = :date)`, or select that column before
 calibration. No precedence or consistency is inferred: the explicit `target`
 chooses the interpretation and other coordinate columns are ignored.
-Normalization returns only `year` and `event_day` without modifying the input.
-If `match` is supplied, every selected row must have `match = true`. A terminal
+Normalization returns only `year` and `dos` without modifying the input.
+If `reached` is supplied, every selected row must have `reached = true`. A terminal
 `date` from an unreached simulation is **not** an observed event.
 
-`estimate` includes `event_day` by default alongside the existing `doy` and
-`match` columns. Use it with Cropbox `evaluate`, `visualize`, and DataFrames
+`estimate` returns `year`, `dos`, and `reached` by default. Use `dos` with
+Cropbox `evaluate`, `visualize`, and DataFrames
 aggregation. Native table evaluation still performs no phenological date
 conversion; prepare the observations once:
 
 ```julia
 heldout = normalize(observations, valid)
 predicted = estimate(Model, valid; config = (input, fixed, fitted))
-evaluate(heldout, predicted; index = :year, target = :event_day)
-visualize(heldout, predicted, :event_day; index = :year)
+evaluate(heldout, predicted; index = :year, target = :dos)
+visualize(heldout, predicted, :dos; index = :year)
 ```
 
 Pass the same season configurations to both functions, especially for custom
 windows or timezones. Integer years use the default `configure` window and UTC.
 See the executable [winter example](tutorial.md#Events-across-New-Year) and
 [timestep comparison](tutorial.md#Subdaily-timing-and-update-intervals).
-For synthetic observations made from default estimates, choose the lossless
-coordinate explicitly: `normalize(predicted, valid; target = :event_day)`.
-
-Adding `event_day` changes the default table schema, not existing `doy` values
-or model trajectories. Request `target = [:doy, :match]` for the earlier
-three-column projection; it is not suitable for cross-year or subdaily errors.
+Default estimates can be used directly as synthetic observations:
+`normalize(predicted, valid)`. If additional coordinates were requested,
+select one explicitly, for example `target = :dos`. Calendar-only output
+(`target = [:doy, :reached]`) is for display, not cross-year or subdaily errors.
 
 ## Seasons, configuration, and time
 
@@ -280,7 +280,7 @@ acts on `[t, t + step)`; the integrated response appears at the next boundary.
 The terminal row is required, but its next interval is not integrated beyond
 the horizon. `doy` is the civil day of year, **not a fractional day or elapsed
 season duration**. `year` labels the season. For subdaily timing, request
-`target = [:time, :event_day, :match]` and check `match` before treating the terminal
+`target = [:time, :dos, :reached]` and check `reached` before treating the terminal
 `time` as an event. `simulate` uses `index = :date` by default; select
 `index = :time` to distinguish multiple boundaries within one day.
 
@@ -309,14 +309,14 @@ when using a fit; they are deliberately absent from `fitted`.
 ## Calibration, outputs, and failure handling
 
 ```julia
-estimate(Model, seasons; config = (), target = [:doy, :event_day, :match], verbose = false)
+estimate(Model, seasons; config = (), target = [:dos, :reached], verbose = false)
 simulate(Model, one_season; config = (), index = :date, stop = :stop, verbose = false)
 calibrate(Model, seasons, observations;
     parameters, config = (), penalty = nothing, optim = (MaxSteps = 100,))
 heldout = normalize(observations, valid)
-evaluate(heldout, predicted; index = :year, target = :event_day, metric = :rmse)
-figure = visualize(predicted, :year, :event_day; kind = :scatterline)
-visualize!(figure, heldout, :year, :event_day; kind = :scatter)
+evaluate(heldout, predicted; index = :year, target = :dos, metric = :rmse)
+figure = visualize(predicted, :year, :dos; kind = :scatterline)
+visualize!(figure, heldout, :year, :dos; kind = :scatter)
 ```
 
 The [visualization guide](visualization.md) gives executable accumulation,
@@ -324,7 +324,7 @@ multi-model, and observation–prediction plots, including non-reach handling
 using the minimum supported Cropbox 0.4.2. Grouped long-table plots and
 observation–prediction comparisons need no plotting-specific data wrapper.
 
-The calibration adapter owns the year index, continuous `event_day` target,
+The calibration adapter owns the year index, continuous `dos` target,
 terminal sampling, and calibration loss. `estimate` likewise owns the terminal index/sampling
 contract. These are not freely overrideable Cropbox keywords: use native
 Cropbox calls for a different sampling or objective design. Optimizer options
@@ -347,13 +347,13 @@ Three states must stay separate:
 
 1. **Malformed forcing**: missing values, duplicates, off-grid timestamps, or
    invalid temperatures raise an input error.
-2. **Unreached model event**: `match = false`, `doy = event_day = NaN` day. This may also reflect
+2. **Unreached model event**: `reached = false`, `doy = dos = NaN` day. This may also reflect
    an invalid parameter combination or an uncovered model start; the result
    is not proof that a biological event did not occur.
 3. **Unavailable observation**: not supported by this calibration adapter;
    curate the observation cohort before fitting rather than assigning a date.
 
-Report `count(predicted.match)` and the requested count alongside metrics.
+Report `count(predicted.reached)` and the requested count alongside metrics.
 An unfiltered metric or ordinary ensemble mean propagates a non-reached
 `NaN`. Reached-only scoring and available-member averaging require explicit
 selection and a coverage report; neither is silently enabled by the package.

@@ -2,7 +2,7 @@
 using Cropbox, DataFrames, Dates, Phenology
 
 start, stop = DateTime(2019, 12, 31), DateTime(2020, 1, 3)
-observed = DataFrame(year = [2020], event_day = [1u"d" + 6u"hr" + 15u"minute"])
+observed = DataFrame(year = [2020], dos = [2u"d" + 6u"hr" + 15u"minute"])
 
 results = map((30u"minute", 1u"hr", 6u"hr", 1u"d")) do step
     times = collect(start:convert(Second, step):stop)
@@ -10,13 +10,13 @@ results = map((30u"minute", 1u"hr", 6u"hr", 1u"d")) do step
     season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step)
     prediction = estimate(GD, season;
         config = (weather = met, Ds = -1, Tb = 0, Rd = 30.25),
-        target = [:time, :event_day, :match])
+        target = [:time, :dos, :reached])
     prediction.step = [step]
-    prediction.rmse = [evaluate(observed, prediction; index = :year, target = :event_day)]
+    prediction.rmse = [evaluate(observed, prediction; index = :year, target = :dos)]
     prediction
 end
 comparison = vcat(results...)
-@assert all(comparison.match)
+@assert all(comparison.reached)
 @assert comparison.rmse ≈ [15u"minute", 45u"minute", 5u"hr" + 45u"minute", 17u"hr" + 45u"minute"]
 println(comparison)
 

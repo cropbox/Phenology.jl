@@ -12,7 +12,7 @@ input = TemperatureInput => (; weather = met)
 fixed = GD => (Ds = 0, Tb = 5)
 truth = GD => (Rd = 120,)
 recorded = estimate(GD, years; config = (input, fixed, truth))
-observations = DataFrame(year = recorded.year, doy = recorded.doy)
+observations = select(recorded, :year, :dos)
 
 train, valid = 2010:2016, 2017:2021
 Random.seed!(42)
@@ -24,8 +24,8 @@ fitted = calibrate(
 )
 estimated = estimate(GD, valid; config = (input, fixed, fitted))
 heldout = normalize(observations, valid)
-rmse = evaluate(heldout, estimated; index = :year, target = :event_day, metric = :rmse)
+rmse = evaluate(heldout, estimated; index = :year, target = :dos, metric = :rmse)
 
 println("fitted: ", fitted[:DegreeDay])
-println("validation: reached $(count(estimated.match))/$(nrow(estimated)), RMSE $rmse")
+println("validation: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")
 (; fitted, estimated, rmse)

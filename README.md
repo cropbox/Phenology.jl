@@ -89,21 +89,21 @@ met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
 estimate(GD, 2020:2021; config = (weather = met, Ds = 0, Tb = 5, Rd = 100))
 ```
 
-The result has one row per season: `year`, day-valued `doy` and `event_day`, and
-Boolean `match`. An unreached event has `match = false` and both day coordinates
-equal to `NaN`, never a substituted
+The result has one row per season: `year`, day-valued `dos`, and Boolean
+`reached`. An unreached event has `reached = false` and `dos = NaN`, never a substituted
 horizon date. Report reach coverage alongside error metrics; an ordinary mean
 or unfiltered metric propagates `NaN`.
 
-Use `event_day` for scoring or averaging, including events across New Year
-or at subdaily steps. It retains elapsed time from January 1
-at midnight in the season's timezone = 1 day, including fractions of a day;
-`doy` retains its calendar meaning. Cropbox handles the clock and unit
+Use `dos` for scoring or averaging, including events across New Year
+or at subdaily steps. `day_of_season` (`dos`) is elapsed time from the configured
+season start, plus one day, including fractions of a day. All compared models
+must share that origin. `day_of_year` (`doy`) retains its calendar meaning and
+can be requested with `target = [:doy, :dos, :reached]`. Cropbox handles the clock and unit
 conversion at any configured step; see the [timestep example](examples/timestep.jl).
 See [event-date conventions](docs/src/interfaces.md#Event-dates-and-year-boundaries).
 `doy` is a display coordinate, not a lossless observation format. When using
-predictions as synthetic observations, select `event_day` explicitly with
-`normalize(predicted, seasons; target = :event_day)`.
+default predictions as synthetic observations, use `normalize(predicted, seasons)`.
+Select `target = :dos` explicitly if other date coordinates were also requested.
 
 Integer years use 1 October of the preceding year through 31 May. For another
 window or time step, pass a configuration instead:
@@ -126,7 +126,7 @@ See the [interface guide](docs/src/interfaces.md) for time and input contracts.
 | `estimate(Model, seasons; ...)` | One terminal row per season |
 | `simulate(Model, season; ...)` | Internal-state trajectory |
 | `calibrate(Model, seasons, observations; ...)` | Fitted model parameters |
-| `normalize(observations, seasons; ...)` | Selected, validated observations on the `event_day` coordinate |
+| `normalize(observations, seasons; ...)` | Selected, validated observations on the `dos` coordinate |
 | `evaluate(observed, estimated; ...)` | Cropbox error metric |
 | `visualize(table, x, y; ...)` / `visualize!(figure, ...)` | Cropbox plots |
 
@@ -152,12 +152,12 @@ fitted = calibrate(GD, train, observations;
     config = (input, fixed), parameters = (Rd = (50, 300),))
 estimated = estimate(GD, valid; config = (input, fixed, fitted))
 heldout = normalize(observations, valid)
-rmse = evaluate(heldout, estimated; index = :year, target = :event_day)
+rmse = evaluate(heldout, estimated; index = :year, target = :dos)
 ```
 
 Here `train` and `valid` select seasons. Each training year needs one observed
 event, supplied as `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year
-`doy`, or continuous `event_day`
+`doy`, or continuous `dos`
 (one coordinate column). Calibration compares continuous event days;
 observations outside `train` are not used in fitting. Date-only observations
 mean local midnight; use `time` to specify noon or another reference time.

@@ -129,7 +129,7 @@ trees*, and the authors' `chillR::PhenoFlex` recurrence.
     effective_forcing_rate(r = forcing_rate, w = forcing_weight) => r * w ~ track
     forcing(effective_forcing_rate)                                       ~ accumulate(u"hr")
 
-    match(parameters_valid, F = forcing, zc) => begin
+    reached(parameters_valid, F = forcing, zc) => begin
         parameters_valid && F >= zc
     end ~ flag
 end

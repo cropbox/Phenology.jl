@@ -20,7 +20,7 @@ window and step. A bare parameter tuple is scoped to `Model`, as in
 
 ```julia
 simulate(GD, 2020; config = (weather = met, Tb = 5, Rd = 100),
-    target = [:T, :forcing, :match])
+    target = [:T, :forcing, :reached])
 ```
 """
 function simulate(
@@ -38,7 +38,7 @@ function simulate(
 end
 
 """
-    estimate(Model, seasons_or_years; config = (), target = [:doy, :event_day, :match],
+    estimate(Model, seasons_or_years; config = (), target = [:dos, :reached],
              verbose = false, kwargs...) -> DataFrame
 
 Return one terminal row per season, indexed by `year`. Accepts a
@@ -50,15 +50,16 @@ A bare parameter tuple is scoped to the model:
 `config = (weather = met, Tb = 5, Rd = 100)`. Results go directly to Cropbox
 `evaluate` and `visualize`.
 
-The default output includes both `doy`, the event's calendar day of year,
-and `event_day`, the continuous coordinate for errors and ensemble means:
-January 1 at midnight in the season's timezone is 1 day. This elapsed-time
-coordinate retains fractions of a day; changing the clock step does not
-change its unit. `doy` alone discards both the year and time of day. Use
-[`normalize`](@ref) to put observations on the same coordinate before scoring.
-Both day coordinates are `NaN` when `match = false`; report reach coverage
-with any error metric. Add `:time` to `target` for a subdaily boundary, or
-`:date` for its civil date; neither denotes an event when `match = false`.
+The default output is `year`, `dos`, and `reached`. `dos` (alias of
+`day_of_season`) is elapsed time from the season's `Calendar.init`, plus one
+day. It retains fractions of a day; changing the clock step does not change
+its unit. Use the same season origins for observations, predictions, and
+ensemble members. [`normalize`](@ref) puts observations on this coordinate.
+
+Add `:doy` (`day_of_year`) to `target` for the calendar day of year, `:time`
+for the full clock boundary, or `:date` for its civil date. Both day coordinates
+are `NaN` when `reached = false`; `time` and `date` then identify the horizon,
+not an event. Report reach coverage with any error metric.
 
 The terminal-row contract owns `configs`, `parameters`, `index`, `stop`,
 `snap`, `snatch`, and `long`. Use `simulate` for sweeps or other projections.
@@ -67,7 +68,7 @@ function estimate(
     S::Type{<:PhenologyModel},
     seasons;
     config = (),
-    target = [:doy, :event_day, :match],
+    target = [:dos, :reached],
     verbose = false,
     kwargs...,
 )
@@ -98,9 +99,10 @@ or `Model => fitted_parameters` pairs; `config` supplies shared inputs.
 estimate((CF => fit_cf, DTS => fit_dts), years; config = input)
 ```
 
-Form ensembles with ordinary table operations on `event_day`, including when
-events cross a year boundary. A plain mean propagates non-reach
-(`NaN`); excluding members requires an explicit policy.
+Form ensembles with ordinary table operations on `dos`, using the same
+season origin for all members, including when events cross a year boundary.
+A plain mean propagates non-reach (`NaN`); excluding members requires an
+explicit policy.
 """
 function estimate(models::Union{AbstractVector, Tuple}, seasons; config = (), kwargs...)
     isempty(models) && throw(ArgumentError("at least one model is required"))
@@ -151,7 +153,7 @@ end
     normalize(observations, seasons_or_years; target = nothing) -> DataFrame
 
 Select one observation per requested season and return `year` and unitful
-`event_day` columns for Cropbox `evaluate` and `visualize`. This is the same
+`dos` columns for Cropbox `evaluate` and `visualize`. This is the same
 conversion used by [`calibrate`](@ref); it does not modify the input table.
 Pass the configurations used for prediction to retain their windows and
 timezones. Integer years use `configure(PhenologyModel, year)` defaults.
@@ -161,17 +163,19 @@ Observations need integer season `year` identifiers and one coordinate:
 - `date`: the actual event `Date`, interpreted at local midnight;
 - `time`: a local `DateTime` or an explicit `ZonedDateTime`;
 - `doy`: days within that calendar `year` (1–365, or 1–366 in leap years);
-- `event_day`: elapsed days from January 1 at local midnight of `year`, plus
-  one day. Zero, negative, and fractional values are valid.
+- `dos`: elapsed time from the configured season start, plus one day.
+  Fractional values are valid; an in-season event is at least 1 day.
+
+The descriptive names `day_of_year` and `day_of_season` are also accepted.
 
 Numeric coordinates accept plain numbers in days or time quantities. With
 multiple coordinate columns, choose one explicitly, e.g. `target = :time`;
 the other columns are ignored, not cross-checked. The output contains only
-`year` and `event_day`, in the selected observations' row order.
+`year` and `dos`, in the selected observations' row order.
 
 Each requested season needs exactly one finite event inside its closed
 `[init, last]` window. Missing or duplicate requested observations are errors;
-rows outside the requested years are ignored. If present, `match` must be
+rows outside the requested years are ignored. If present, `reached` must be
 `true` for every selected row: an unreached prediction is not an observation.
 Select a single site/cultivar/stage cohort before normalizing.
 
@@ -182,26 +186,27 @@ not civil-day subtraction or the number of model steps.
 
 ```julia
 heldout = normalize(observations, valid)
-evaluate(heldout, estimated; index = :year, target = :event_day)
+evaluate(heldout, estimated; index = :year, target = :dos)
 ```
 """
 function normalize(observations::AbstractDataFrame, seasons; target = nothing)
     configs = _seasonconfigs(PhenologyModel, seasons, ())
     columns = propertynames(observations)
     :year in columns || throw(ArgumentError("observations must contain a year column"))
-    coordinates = filter(in(columns), (:date, :time, :doy, :event_day))
-    coordinate = if isnothing(target)
+    coordinates = filter(in(columns), (:date, :time, :doy, :dos, :day_of_year, :day_of_season))
+    column = if isnothing(target)
         length(coordinates) == 1 || throw(ArgumentError(
-            "observations must contain exactly one of date, time, doy, or event_day; " *
+            "observations must contain exactly one date, time, doy/day_of_year, or dos/day_of_season column; " *
             "select the intended coordinate with target",
         ))
         only(coordinates)
     else
         target in coordinates || throw(ArgumentError(
-            "target must name an existing date, time, doy, or event_day column",
+            "target must name an existing date, time, doy/day_of_year, or dos/day_of_season column",
         ))
         target
     end
+    coordinate = column == :day_of_year ? :doy : column == :day_of_season ? :dos : column
 
     all(year -> year isa Integer, observations.year) || throw(ArgumentError(
         "every observation year must be an integer",
@@ -225,13 +230,13 @@ function normalize(observations::AbstractDataFrame, seasons; target = nothing)
         "observations are missing requested years $(join(missing_years, ", "))",
     ))
 
-    if :match in columns
-        all(value -> value === true, selected.match) || throw(ArgumentError(
-            "observations with a match column must have match=true",
+    if :reached in columns
+        all(value -> value === true, selected.reached) || throw(ArgumentError(
+            "observations with a reached column must have reached=true",
         ))
     end
-    event_days = map(eachrow(selected)) do row
-        year, day = row.year, row[coordinate]
+    season_days = map(eachrow(selected)) do row
+        year, day = row.year, row[column]
         ismissing(day) && throw(ArgumentError(
             "observation $coordinate for year $year is missing",
         ))
@@ -257,7 +262,7 @@ function normalize(observations::AbstractDataFrame, seasons; target = nothing)
             if coordinate == :doy
                 1 <= value <= Dates.daysinyear(year) || throw(ArgumentError(
                     "observation doy for year $year must be between 1 and $(Dates.daysinyear(year)); " *
-                    "use date or event_day for an event outside that calendar year",
+                    "use date or dos for an event outside that calendar year",
                 ))
                 whole = floor(Int, value)
                 day = Date(year, 1, 1) + Day(whole - 1)
@@ -268,8 +273,7 @@ function normalize(observations::AbstractDataFrame, seasons; target = nothing)
         first_time = Cropbox.option(byyear[year], :Calendar, :init)
         last_time = Cropbox.option(byyear[year], :Calendar, :last)
         zone = TimeZones.timezone(first_time)
-        origin = ZonedDateTime(year, 1, 1, zone)
-        event_day = if coordinate == :event_day
+        dos = if coordinate == :dos
             value * u"d"
         else
             time = try
@@ -282,19 +286,18 @@ function normalize(observations::AbstractDataFrame, seasons; target = nothing)
                 ))
             end
             # DOY labels civil dates; elapsed days can differ across a DST transition.
-            float(Cropbox.unitfy(time - origin + (1 + fraction) * u"d", u"d"))
+            float(Cropbox.unitfy(time - first_time + (1 + fraction) * u"d", u"d"))
         end
         # Match the floating observation coordinate so DST endpoints remain inclusive.
-        lower = float(Cropbox.unitfy(first_time - origin + 1u"d", u"d"))
-        upper = float(Cropbox.unitfy(last_time - origin + 1u"d", u"d"))
-        lower <= event_day <= upper || throw(ArgumentError(
+        upper = float(Cropbox.unitfy(last_time - first_time + 1u"d", u"d"))
+        1u"d" <= dos <= upper || throw(ArgumentError(
             "observation $coordinate for year $year is outside season [$first_time, $last_time]; " *
-            "check the season year and use date, time, or event_day for cross-year events",
+            "check the season year and use date, time, or dos for cross-year events",
         ))
-        event_day
+        dos
     end
 
-    DataFrame(year = years, event_day = event_days)
+    DataFrame(year = years, dos = season_days)
 end
 
 function _fittedconfig(S, config, fitted)
@@ -310,13 +313,13 @@ end
     calibrate(Model, seasons_or_years, observations; parameters, config = (),
               penalty = nothing, kwargs...) -> Cropbox.Config
 
-Fit event-day parameters with Cropbox's optimizer. Observations follow the
-[`normalize`](@ref) contract: integer season `year` identifiers and exactly one
-of `date`, `time`, `doy`, or `event_day`. To select from multiple coordinate
-columns, normalize the table with an explicit `target` first.
+Fit event timing with Cropbox's optimizer on the season-day coordinate.
+Observations follow the [`normalize`](@ref) contract: integer season `year`
+identifiers and exactly one of `date`, `time`, `doy`, or `dos`. To select from
+multiple coordinate columns, normalize the table with an explicit `target` first.
 
 Normalization selects the fitted years, checks complete observation coverage
-and season windows, and converts to continuous `event_day` without rounding
+and season windows, and converts to continuous `dos` without rounding
 predictions to civil dates. Use the same operation on held-out observations
 before native Cropbox evaluation. Input tables are not modified.
 
@@ -359,7 +362,7 @@ function calibrate(
         training,
         configs;
         index = :year,
-        target = :event_day,
+        target = :dos,
         parameters = _modelconfig(S, parameters; purpose = "calibration parameters"),
         metric = _eventloss(penalty, configs),
         stop = :stop,

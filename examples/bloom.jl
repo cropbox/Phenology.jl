@@ -20,7 +20,7 @@ input = TemperatureInput => (; weather = met)
 # Synthetic observations check the workflow, not biological predictive skill.
 truth = ThreeStageChillingForcing => (Tc = 5, Rc = -120, Rd = 180)
 recorded = estimate(CF, years; config = (input, truth))
-observations = DataFrame(year = recorded.year, doy = recorded.doy)
+observations = select(recorded, :year, :dos)
 
 train, test = 1990:2010, 2011:2021
 
@@ -35,8 +35,8 @@ println("fitted: ", fitted[:ThreeStageChillingForcing])
 
 estimated = estimate(CF, test; config = (input, fitted))
 heldout = normalize(observations, test)
-rmse = evaluate(heldout, estimated; index = :year, target = :event_day, metric = :rmse)
-println("held out: reached $(count(estimated.match))/$(nrow(estimated)), RMSE $rmse")
+rmse = evaluate(heldout, estimated; index = :year, target = :dos, metric = :rmse)
+println("held out: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")
 
 # A mean propagates NaN: one unreached member leaves the ensemble unreached.
 Random.seed!(43)
@@ -47,18 +47,18 @@ fitted_dts = calibrate(
     optim = (MaxSteps = 150, TraceMode = :silent),
 )
 stacked = estimate((CF => fitted, DTS => fitted_dts), test; config = input)
-ensemble = combine(groupby(stacked, :year), :event_day => mean => :event_day, :match => all => :match)
+ensemble = combine(groupby(stacked, :year), :dos => mean => :dos, :reached => all => :reached)
 ensemble_rmse = evaluate(
-    heldout, ensemble; index = :year, target = :event_day, metric = :rmse,
+    heldout, ensemble; index = :year, target = :dos, metric = :rmse,
 )
-println("ensemble: reached $(count(ensemble.match))/$(nrow(ensemble)), RMSE $ensemble_rmse")
+println("ensemble: reached $(count(ensemble.reached))/$(nrow(ensemble)), RMSE $ensemble_rmse")
 
 comparison = innerjoin(
-    select(heldout, :year, :event_day => :observed),
-    select(estimated, :year, :event_day => :estimated); on = :year, validate = (true, true),
+    select(heldout, :year, :dos => :observed),
+    select(estimated, :year, :dos => :estimated); on = :year, validate = (true, true),
 )
 figure = visualize(comparison, :year, [:observed, :estimated];
-    names = ["Observed", "Model"], kind = :scatterline, ylab = "Event day")
+    names = ["Observed", "Model"], kind = :scatterline, ylab = "Day of season")
 
 trajectory = simulate(
     CF, 2015;
@@ -68,7 +68,7 @@ trajectory = simulate(
         :chilling,
         :quiescence,
         :development,
-        :match,
+        :reached,
     ],
 )
 println("2015 trajectory: $(nrow(trajectory)) rows")

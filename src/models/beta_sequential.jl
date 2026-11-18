@@ -54,7 +54,7 @@ Their triangular-chilling variants are represented separately by
     dormancy_released(started, C = chilling, Rc) => started && C >= Rc              ~ flag(once)
 
     forcing(forcing_rate) ~ accumulate(when = dormancy_released)
-    match(parameters_valid, dormancy_released, F = forcing, Rf) => begin
+    reached(parameters_valid, dormancy_released, F = forcing, Rf) => begin
         parameters_valid && dormancy_released && F >= Rf
     end ~ flag
 end

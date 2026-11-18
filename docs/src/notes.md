@@ -163,7 +163,7 @@ adaptation question and must be reported separately.
 For every model × calibration design × target domain, report
 
 - RMSE and MAE on all predictions, where a non-reach makes the unfiltered
-  metric `NaN`; if a reached-only metric is also reported, filter by `match`;
+  metric `NaN`; if a reached-only metric is also reported, filter by `reached`;
 - attempted, reached, and non-reached season counts alongside either metric;
 - prediction bias and the distribution of event dates;
 - parameter estimates across repeated fits, without treating them as identified

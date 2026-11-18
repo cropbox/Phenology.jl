@@ -48,7 +48,7 @@ Sequential structures were compared by
     dormancy_released(started, C = chilling, Cr) => started && C >= Cr              ~ flag(once)
 
     forcing(forcing_rate) ~ accumulate(when = dormancy_released, u"K*d")
-    match(parameters_valid, dormancy_released, F = forcing, Fr) => begin
+    reached(parameters_valid, dormancy_released, F = forcing, Fr) => begin
         parameters_valid && dormancy_released && F >= Fr
     end ~ flag
 end

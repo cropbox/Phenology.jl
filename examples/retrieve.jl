@@ -23,8 +23,8 @@ fitted = calibrate(GD, train, observations;
     optim = (MaxSteps = 40, TraceMode = :silent))
 estimated = estimate(GD, valid; config = (input, fixed, fitted))
 heldout = normalize(observations, valid)
-rmse = evaluate(heldout, estimated; index = :year, target = :event_day, metric = :rmse)
+rmse = evaluate(heldout, estimated; index = :year, target = :dos, metric = :rmse)
 
 println("JMA observations: ", nrow(observations), "; fitting years: 2016–2018")
-println("validation 2019–2020: reached $(count(estimated.match))/$(nrow(estimated)), RMSE $rmse")
+println("validation 2019–2020: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")
 (; recorded, observations, met, fitted, estimated, rmse)

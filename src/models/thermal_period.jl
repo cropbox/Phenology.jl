@@ -52,7 +52,7 @@ not represented.
         end
     end ~ track(u"K*d")
 
-    match(started, parameters_valid, window_ready, F = forcing, Rd) => begin
+    reached(started, parameters_valid, window_ready, F = forcing, Rd) => begin
         started && parameters_valid && window_ready && F >= Rd
     end ~ flag
 end

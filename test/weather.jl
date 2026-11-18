@@ -100,7 +100,7 @@
         GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 2));
         config = (weather = daily, Ds = 0, Tb = 5, Rd = 1),
     )
-    @test only(estimated.match)
+    @test only(estimated.reached)
 
     daily_points = DataFrame(
         date = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 3)),

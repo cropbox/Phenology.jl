@@ -18,5 +18,5 @@ Unlike their mean-DOY baseline, it is anchored to each season's start.
         isfinite(De) && De >= 0u"d"
     end ~ preserve::bool
 
-    match(parameters_valid, D = elapsed, De) => parameters_valid && D >= De ~ flag
+    reached(parameters_valid, D = elapsed, De) => parameters_valid && D >= De ~ flag
 end

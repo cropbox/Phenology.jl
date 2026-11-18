@@ -122,8 +122,10 @@ finite temperature at every clock boundary in its season. Review gaps before
 fitting, and use `resample` only when a reconstruction policy is justified.
 Dropping missing weather rows does not repair the model's required grid.
 
-Both weather adapters return numeric Celsius `temperature`, `date`, `status`,
-and `source_status`. KMA also returns a separate `time::Time` column. A
+Both weather adapters return numeric Celsius `temperature`, `status`, and
+`source_status`. NASA POWER supplies `date::Date`; KMA supplies full
+`time::ZonedDateTime` timestamps in fixed KST (`UTC+09:00`). These have the same meanings
+as `date` and `time` in model output. A
 `status = :present` row has a usable numeric value, not a certification of
 measurement quality. A missing `source_status` means no gap reason was
 recorded; it does **not** mean the temperature is missing.
@@ -143,7 +145,8 @@ hourly = retrieve(KMAASOS;
 daily = resample(hourly, Day(1))
 ```
 
-The result contains 31 left-labelled daily rows. Each mean uses all 24 hours
+The result contains 31 left-labelled daily rows, with zoned midnight `time`
+values; resampling does not strip the timezone. Each mean uses all 24 hours
 of its day. One unavailable hour makes that day's temperature `missing`,
 rather than producing a mean from fewer hours. To fill short gaps explicitly,
 replace the last call with:
@@ -167,8 +170,12 @@ data to complete the final day's support block: stopping the above download
 at 31 January 00:00 would leave an incomplete block. Neither retrieval nor
 resampling extends the data to a later model endpoint.
 
-KMA's naive timestamps are KST; configure the season with a matching timezone
-(for example `timezone = tz"Asia/Seoul"` after `using TimeZones`). NASA POWER's
+KMA's `time` values retain KST; configure the season with a matching timezone
+(for example `timezone = tz"UTC+09:00"` after `using TimeZones`). The
+[API specifies KST](https://apihub.kma.go.kr/apiList.do?seqApi=2), which
+[KMA defines as UTC+9](https://bd.kma.go.kr/contest/faq_view.do); the adapter
+does not impose the historical daylight-saving rules of `Asia/Seoul` on
+those timestamps. NASA POWER's
 default `time_standard = :lst` is local solar time, not a civil timezone;
 `:utc` is the other implemented option. Source metadata does not configure
 or realign the model clock. See the [interface guide](interfaces.md) for the

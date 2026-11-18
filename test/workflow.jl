@@ -112,9 +112,10 @@
     @test subdaily.time[2] - subdaily.time[1] == Hour(1)
     @test only(last(subdaily, 1).reached)
 
-    # A timestamp column is equivalent to separate Date and Time columns.
+    # An optional civil-date projection must agree with the full timestamp.
     timestamp_met = DataFrame(
-        date = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2)),
+        date = Date.(subdaily_met.time),
+        time = subdaily_met.time,
         temperature = fill(10.0, 25),
     )
     timestamped = simulate(
@@ -127,7 +128,7 @@
 
     # The same timestamp schema is used in the driver and resampling.
     conflicting = copy(timestamp_met)
-    conflicting.time = fill(Time(0), nrow(conflicting))
+    conflicting.date[1] += Day(1)
     @test_throws ArgumentError resample(conflicting, Hour(1))
     @test_throws ArgumentError simulate(
         GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 2), step = 1u"hr");
@@ -139,7 +140,7 @@
         ZonedDateTime(2020, 1, 2, tz"Asia/Seoul"); step = Hour(6),
     )
     utc_weather = DataFrame(
-        date = astimezone.(local_times, Ref(tz"UTC")), temperature = fill(10.0, 5),
+        time = astimezone.(local_times, Ref(tz"UTC")), temperature = fill(10.0, 5),
     )
     local_run = simulate(
         GD,
@@ -475,7 +476,7 @@ end
         (Day(1), 1u"d", DateTime(2020, 1, 2)),
     )
         times = collect(first_time:interval:last_time)
-        met = DataFrame(date = times, temperature = fill(24.0, length(times)))
+        met = DataFrame(time = times, temperature = fill(24.0, length(times)))
         season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step)
         config = (weather = met, Ds = -1, Tb = 0, Rd = 30.25)
         predicted = estimate(GD, season; config, target)
@@ -770,7 +771,7 @@ end
 
 @testset "subdaily calibration uses the same Cropbox event coordinate" begin
     times = collect(DateTime(2019, 12, 31):Minute(15):DateTime(2020, 1, 2))
-    met = DataFrame(date = times, temperature = fill(24.0, length(times)))
+    met = DataFrame(time = times, temperature = fill(24.0, length(times)))
     season = configure(GD, 2020; start = (12, 31), stop = (1, 2), step = 15u"minute")
     config = (weather = met, Ds = -1, Tb = 0)
     instant = ZonedDateTime(2020, 1, 1, 6, 15, tz"UTC")

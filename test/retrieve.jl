@@ -7,7 +7,8 @@ function test_degree_day(weather; step = 1, timezone = tz"UTC")
     @test !any(ismissing, weather.temperature)
     @test all(isfinite, weather.temperature)
 
-    first_date, last_date = first(weather.date), last(weather.date)
+    dates = :time in propertynames(weather) ? Date.(weather.time) : weather.date
+    first_date, last_date = first(dates), last(dates)
     season = configure(GD, year(last_date);
         start = (month(first_date), day(first_date)),
         stop = (month(last_date), day(last_date)), step = step * u"d", timezone)
@@ -24,8 +25,8 @@ function test_degree_day(weather; step = 1, timezone = tz"UTC")
     @test nrow(result) == 1
     @test only(result.reached) == !isnothing(crossing)
     if !isnothing(crossing)
-        @test only(result.date) == weather.date[crossing]
-        @test only(result.doy) == dayofyear(weather.date[crossing]) * u"d"
+        @test only(result.date) == dates[crossing]
+        @test only(result.doy) == dayofyear(dates[crossing]) * u"d"
     end
 
     unreached = estimate(GD, season; config = (; parameters..., Rd = 1e9))
@@ -79,8 +80,8 @@ end
             station = 108, start = DateTime(2020, 7, 1),
             stop = DateTime(2020, 7, 2, 23))
         timestamps = collect(DateTime(2020, 7, 1):Hour(1):DateTime(2020, 7, 2, 23))
-        @test hourly.date == Date.(timestamps)
-        @test hourly.time == Time.(timestamps)
+        @test :date ∉ propertynames(hourly)
+        @test hourly.time == ZonedDateTime.(timestamps, Ref(tz"UTC+09:00"))
         @test all(==(:kma_asos), hourly.source)
         @test all(==(108), hourly.station)
         @test all(==(:kst), hourly.time_standard)
@@ -89,11 +90,12 @@ end
         @test !any(ismissing, hourly.temperature)
 
         daily = resample(hourly, Day(1))
-        @test daily.date == [Date(2020, 7, 1), Date(2020, 7, 2)]
+        @test daily.time == [ZonedDateTime(2020, 7, 1, tz"UTC+09:00"),
+            ZonedDateTime(2020, 7, 2, tz"UTC+09:00")]
         @test daily.temperature ≈ [
             sum(hourly.temperature[1:24]) / 24,
             sum(hourly.temperature[25:48]) / 24,
         ]
-        test_degree_day(daily; timezone = tz"Asia/Seoul")
+        test_degree_day(daily; timezone = tz"UTC+09:00")
     end
 end

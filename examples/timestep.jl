@@ -6,7 +6,7 @@ observed = DataFrame(year = [2020], dos = [2u"d" + 6u"hr" + 15u"minute"])
 
 results = map((30u"minute", 1u"hr", 6u"hr", 1u"d")) do step
     times = collect(start:convert(Second, step):stop)
-    met = DataFrame(date = times, temperature = fill(24.0, length(times)))
+    met = DataFrame(time = times, temperature = fill(24.0, length(times)))
     season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step)
     prediction = estimate(GD, season;
         config = (weather = met, Ds = -1, Tb = 0, Rd = 30.25),

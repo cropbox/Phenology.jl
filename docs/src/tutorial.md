@@ -91,13 +91,19 @@ observed absence. Missing weather would instead raise an error before simulation
 
 ## 2. Resample temperature support
 
+Weather has the same date/time meanings as model output: daily inputs use
+`date::Date`, and timestamped inputs use `time::DateTime` or `ZonedDateTime`.
+If both columns are present, `date` must equal `Date.(time)`. For a custom
+source schema, use DataFrames `rename(raw, :timestamp => :time)` before
+resampling or simulation; no model-specific column options are needed.
+
 Input support and model update are separate choices. With a regular hourly
 table, the default returns one mean per six-hour block:
 
 ```@example tutorial
 hours = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 1, 23))
 raw_hourly = DataFrame(
-    date = hours,
+    time = hours,
     temperature = Float64.(hour.(hours)),
 )
 
@@ -159,8 +165,13 @@ daily_points = DataFrame(
 six_hour_linear = resample(
     daily_points, Day(1); update = Hour(6), upsample = :linear,
 )
-six_hour_linear[:, [:date, :time, :temperature, :resample_status]]
+six_hour_linear[:, [:time, :temperature, :resample_status]]
 ```
+
+The finer grid now uses full `time` timestamps. Date-only input retains `date`
+when all output boundaries are midnight; timestamp input always retains `time`
+and its timezone, even when aggregated to daily means. Durations are elapsed
+time, so a 24-hour block crossing DST need not end at civil midnight.
 
 `:hold` uses only the current block; `:linear` and `:nearest` may use the next
 block. Even hold requires the entire averaging window, so a left-labelled
@@ -400,7 +411,7 @@ start, stop = DateTime(2019, 12, 31), DateTime(2020, 1, 3)
 observed = DataFrame(year = [2020], dos = [2u"d" + 6u"hr" + 15u"minute"])
 results = map((30u"minute", 1u"hr", 6u"hr", 1u"d")) do step
     times = collect(start:convert(Second, step):stop)
-    met = DataFrame(date = times, temperature = fill(24.0, length(times)))
+    met = DataFrame(time = times, temperature = fill(24.0, length(times)))
     season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step)
     prediction = estimate(GD, season;
         config = (weather = met, Ds = -1, Tb = 0, Rd = 30.25),
@@ -428,7 +439,7 @@ For calibration, the timestamp can be supplied directly:
 
 ```@example timestep
 times = collect(start:Minute(15):stop)
-met = DataFrame(date = times, temperature = fill(24.0, length(times)))
+met = DataFrame(time = times, temperature = fill(24.0, length(times)))
 season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step = 15u"minute")
 observations = DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 6, 15)])
 input = (weather = met, Ds = -1, Tb = 0)
@@ -551,7 +562,7 @@ uses hourly temperatures:
 ```@example tutorial
 hours = collect(DateTime(2019, 10, 1):Hour(1):DateTime(2020, 5, 31))
 hourly = DataFrame(
-    date = hours,
+    time = hours,
     temperature = ifelse.(hours .< DateTime(2020, 3, 1), 5.0, 20.0),
 )
 
@@ -626,8 +637,8 @@ terms still govern their use and redistribution.
   another finite, positive `step` in `configure(Model, year; ...)`; it must
   divide the season interval exactly.
 - Every requested clock time occurs once, with one finite temperature above
-  absolute zero. A daily table needs `date`; a subdaily table also needs `time`
-  (or a `DateTime`/`ZonedDateTime` in `date`). Missing, duplicated, or off-grid
+  absolute zero. Use `date::Date` for midnight, or a full
+  `time::DateTime`/`ZonedDateTime` timestamp. Missing, duplicated, or off-grid
   forcing is an input error.
 - `resample` requires complete, non-overlapping support blocks. It may
   regularize missing source timestamps with an explicit `interpolate` method

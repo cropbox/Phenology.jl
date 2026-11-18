@@ -59,7 +59,7 @@ end
     # A matching forcing grid is not enough: TP's published window is daily.
     for (interval, step) in ((Hour(6), 6u"hr"), (Day(2), 2u"d"))
         times = collect(DateTime(2020, 1, 1):interval:DateTime(2020, 1, 5))
-        input = DataFrame(date = times, temperature = fill(10.0, length(times)))
+        input = DataFrame(time = times, temperature = fill(10.0, length(times)))
         season = configure(TP, 2020; start = (1, 1), stop = (1, 5), step)
         @test_throws r"ThermalPeriod requires daily forcing" estimate(TP, season;
             config = (weather = input, Dn = 1, Rd = 5))
@@ -535,8 +535,7 @@ end
     timestamps = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 5))
     temperature = [fill(5.0, 49); fill(20.0, length(timestamps) - 49)]
     met = DataFrame(
-        date = Date.(timestamps),
-        time = Time.(timestamps),
+        time = timestamps,
         temperature = temperature,
     )
     s = configure(PF, 2020; start = (1, 1), stop = (1, 5))
@@ -567,8 +566,7 @@ end
     # All three GDH pieces are evaluated at the original hourly resolution.
     response_times = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2))
     response_met = DataFrame(
-        date = Date.(response_times),
-        time = Time.(response_times),
+        time = response_times,
         temperature = [3.0, 4.0, 25.0, 36.0, fill(37.0, 21)...],
     )
     response = simulate(

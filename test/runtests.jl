@@ -1,3 +1,27 @@
+# Run before importing the model into Main: Cropbox 0.4.2 looks up symbol-keyed
+# units there. A normal interactive import would mask the package-caller regression.
+module CalibrationCaller
+using Test, Cropbox, DataFrames, Dates, Phenology
+
+@testset "module-local calibration bounds" begin
+    s = configure(FixedDelay, 2020; start = (1, 1), stop = (1, 5))
+    observed = DataFrame(year = [2020], date = [Date(2020, 1, 3)])
+    fit(p) = calibrate(FixedDelay, s, observed; parameters = p, optim = (MaxSteps = 20, TraceMode = :silent))
+    for bounds in ((2u"d", 3u"d"), (48u"hr", 72u"hr"))
+        p = (De = bounds,)
+        for parameters in (p, FixedDelay => p, :FixedDelay => p, configure(:FixedDelay => p))
+            fitted = fit(parameters)
+            @test fitted[:FixedDelay][:De] == 2u"d"
+            predicted = estimate(FixedDelay, s; config = fitted)
+            @test only(predicted.reached) && only(predicted.dos) == 3u"d"
+        end
+    end
+    @test_throws ArgumentError fit((;))
+    @test_throws ArgumentError fit(:OtherModel => (De = (2, 3),))
+    @test_throws ArgumentError fit((FixedDelay => (De = (2, 3),), :OtherModel => (De = (2, 3),)))
+end
+end
+
 using Test
 using Aqua
 using Cropbox
@@ -5,7 +29,6 @@ using DataFrames
 using Dates
 import JSON
 using Phenology
-using Random
 using TimeZones
 
 weather(start, stop; temperature = 10.0) = DataFrame(

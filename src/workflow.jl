@@ -327,8 +327,9 @@ and season windows, and converts to continuous `dos` without rounding
 predictions to civil dates. Use the same operation on held-out observations
 before native Cropbox evaluation. Input tables are not modified.
 
-Bounds are explicit, e.g. `parameters = (Rd = (50, 300),)`. Bare tuples are
-scoped to `Model`. The result contains fitted values as actually applied,
+Bounds are for parameters of the selected model, e.g. `parameters = (Rd = (50, 300),)`.
+Plain numbers use the model's declared units; compatible quantities are converted.
+The result contains fitted values as actually applied,
 including whole-day rounding, but no weather or fixed parameters. Recompose
 them for validation with `config = (input, fixed, fitted)`.
 
@@ -361,13 +362,18 @@ function calibrate(
     )
     configs = _seasonconfigs(S, seasons, config)
     training = normalize(observations, configs)
+    bounds = _modelconfig(S, parameters; purpose = "calibration parameters")
+    length(bounds) == 1 && haskey(bounds, nameof(S)) && !isempty(bounds[nameof(S)]) ||
+        throw(ArgumentError("calibration parameters must be nonempty bounds for $S"))
+    # Config keys are symbols. Use the actual type for unit conversion, even outside Main.
+    bounds = configure(S => bounds[nameof(S)])
     fitted = Cropbox.calibrate(
         S,
         training,
         configs;
         index = :year,
         target = :dos,
-        parameters = _modelconfig(S, parameters; purpose = "calibration parameters"),
+        parameters = bounds,
         metric = _eventloss(penalty, configs),
         stop = :stop,
         snap = :stop,

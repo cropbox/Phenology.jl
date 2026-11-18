@@ -92,12 +92,11 @@ as observations. Future placeholder years remain missing, not non-occurrence.
 ### From retrieval to calibration
 
 `calibrate` accepts numeric days or day-valued quantities and requires one
-finite `doy` for every requested training `year`. For table-based Cropbox
-`evaluate` and plotting against unitful estimates, attach matching units once:
+finite event for every requested training `year`. For scoring JMA's `doy`
+against predicted `dos`, normalize the held-out observations on the same seasons:
 
 ```julia
-using Cropbox
-observations.doy = observations.doy .* u"d"
+heldout = normalize(observations, valid)
 ```
 
 Select a single station/item cohort, handle source remarks and missing years
@@ -107,8 +106,8 @@ does not mean a homogeneous species or observation protocol.
 
 The live [tutorial](tutorial.md) and `examples/retrieve.jl` pair Tokyo JMA
 full-bloom observations with NASA POWER temperature. They fit a single GD
-threshold on 2016–2018 and predict 2019–2020. The seed and short optimization
-budget are fixed to demonstrate the interface, not convergence or predictive
+threshold on 2016–2018 and predict 2019–2020. The short optimization
+budget demonstrates the interface, not convergence or predictive
 superiority. POWER is a gridded product, not the reference tree's measured
 microclimate; local solar time is not Japan's civil timezone. Station matching,
 forcing-day alignment, training design, and independent validation remain

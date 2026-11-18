@@ -569,6 +569,39 @@ combines fitting, validation, plotting, and an ensemble on noisy synthetic
 weather. [`examples/models.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/models.jl)
 runs the daily model pool with defaults as a smoke test, not a fair skill ranking.
 
+### Multiple fits of one model
+
+`model` identifies an equation system, not a particular fit. For repeated GD
+fits, add your own `member` label before stacking. This example contrasts the
+existing fit on all training years with a fit using only the early training
+years; neither uses the held-out observations:
+
+```@example tutorial
+early_fitted = calibrate(GD, 2010:2012, observations;
+    config = (input, fixed), parameters = (Rd = (60, 180),),
+    optim = (MaxSteps = 100, TraceMode = :silent))
+tables = map((:all_training => fitted, :early_training => early_fitted)) do (member, fit)
+    predicted = estimate(GD, valid; config = (input, fixed, fit))
+    insertcols!(predicted, 1, :member => member)
+end
+labeled = vcat(tables...)
+@assert nrow(unique(labeled, [:member, :year])) == nrow(labeled) # hide
+labeled
+```
+
+```@example tutorial
+combine(groupby(labeled, :member)) do member
+    (; reached = count(member.reached), requested = nrow(member),
+        rmse = evaluate(heldout, member; index = :year, target = :dos))
+end
+```
+
+`member` is ordinary caller-owned metadata, not another required package
+column. Keep one row per `(member, year)` and group by `member` when scoring or
+plotting these fits. Their mean still uses `groupby(labeled, :year)` with the
+same explicit non-reach policy above. Equal predictions remain distinct fits;
+their labels do not imply independent evidence or improved ensemble skill.
+
 ## 6. Run the hourly PhenoFlex recurrence
 
 Temporal resolution belongs to the forcing configuration, not to a second

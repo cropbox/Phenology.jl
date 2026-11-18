@@ -81,7 +81,14 @@ and source/update intervals must divide one another. The source must form
 complete blocks. Support cannot be finer than the source; use a finer `update`
 for reconstruction.
 
-Returns `date`, optional `time`, numeric Celsius `temperature`, and:
+Input uses `date::Date` or `time::DateTime`/`ZonedDateTime`, as in
+[`TemperatureInput`](@ref). Date-only input retains `date` when all output
+boundaries are midnight; a finer grid becomes `time::DateTime`. Timestamp
+input always returns `time`, preserving its timezone even for daily means.
+No civil-day grouping or timezone conversion is performed: support and update
+are elapsed durations, including across DST.
+
+Returns that coordinate, numeric Celsius `temperature`, and:
 
 - `status`: `:present` or `:missing`;
 - `source_status`: the original reason for any contributing source gap;
@@ -121,7 +128,7 @@ function resample(
         "at least two temperature rows are required to infer a time range",
     ))
 
-    timestamps, style = _timestamps(table)
+    timestamps = _timestamps(table)
     order = sortperm(timestamps)
     table = table[order, :]
     timestamps = timestamps[order]
@@ -219,17 +226,15 @@ function resample(
         (value, reason, :interpolated)
     end
 
-    split = style == :split || (
-        style == :date && any(!=(Time(0)), Time.(output_time))
-    )
-    dates = style == :date && !split ? Date.(output_time) : output_time
+    dates = :time ∉ propertynames(table) && all(==(Time(0)), Time.(output_time)) ?
+        Date.(output_time) : output_time
     output = _weather_table(
         dates, first.(values), getindex.(values, 2);
-        split, resample_status = getindex.(values, 3),
+        resample_status = getindex.(values, 3),
     )
 
     metadata = setdiff(propertynames(table), (
-        :date, :time, :timestamp, :temperature, :status, :source_status, :resample_status,
+        :date, :time, :temperature, :status, :source_status, :resample_status,
     ))
     for column in metadata
         column_values = table[!, column]

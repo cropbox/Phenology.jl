@@ -1,8 +1,89 @@
+@testset "weather date and time contract" begin
+    season = configure(GD, 2020; start = (1, 1), stop = (1, 3))
+    daily = weather(Date(2020, 1, 1), Date(2020, 1, 3))
+    timed = DataFrame(time = DateTime.(daily.date), temperature = daily.temperature)
+    both = transform(timed, :time => ByRow(Date) => :date)
+    zoned = transform(timed, :time => ByRow(t -> ZonedDateTime(t, tz"UTC")) => :time)
+    expected = simulate(GD, season; config = (weather = daily, Rd = 1e6),
+        index = :time, target = [:date, :temperature])
+
+    # A model trajectory uses exactly the same date/time schema as its forcing.
+    for table in (daily, timed, both, zoned, expected)
+        before = deepcopy(table)
+        replay = simulate(GD, season; config = (weather = table, Rd = 1e6),
+            index = :time, target = [:date, :temperature])
+        @test replay == expected
+        @test table == before
+    end
+    @test resample(daily, Day(1)).date == daily.date
+    @test :time ∉ propertynames(resample(daily, Day(1)))
+    @test resample(timed, Day(1)).time == timed.time
+    @test :date ∉ propertynames(resample(timed, Day(1)))
+    @test isequal(resample(both, Day(1)), resample(timed, Day(1)))
+    @test resample(zoned, Day(1)).time == zoned.time
+    @test eltype(resample(zoned, Day(1)).time) == ZonedDateTime
+
+    model = Cropbox.instance(GD; config = @config(season, GD => (weather = daily,)))
+    @test !hasproperty(model, :date_column)
+    @test !hasproperty(model, :time_column)
+    invalid = (
+        DataFrame(temperature = daily.temperature),
+        DataFrame(date = timed.time, temperature = daily.temperature),
+        DataFrame(date = daily.date, time = Time.(timed.time), temperature = daily.temperature),
+        DataFrame(time = daily.date, temperature = daily.temperature),
+        DataFrame(time = Any[timed.time[1], zoned.time[2:3]...], temperature = daily.temperature),
+        DataFrame(date = [missing, daily.date[2:3]...], temperature = daily.temperature),
+        DataFrame(time = [missing, timed.time[2:3]...], temperature = daily.temperature),
+        transform(both, :date => ByRow(d -> d + Day(1)) => :date),
+    )
+    for table in invalid
+        @test_throws ArgumentError resample(table, Day(1))
+        @test_throws ArgumentError simulate(GD, season; config = (weather = table,), target = :T)
+    end
+end
+
+@testset "zoned weather and DST" begin
+    zone = tz"America/New_York"
+    for (start, stop, ambiguous) in (
+        ((3, 7), (3, 10), DateTime(2020, 3, 8, 2)),
+        ((10, 31), (11, 3), DateTime(2020, 11, 1, 1)),
+    )
+        season = configure(GD, 2020; start, stop, step = 1u"hr", timezone = zone)
+        times = collect(ZonedDateTime(2020, start..., zone):Hour(1):ZonedDateTime(2020, stop..., zone))
+        met = DataFrame(time = times, temperature = fill(10.0, length(times)))
+        output = resample(met, Hour(1))
+        @test output.time == times
+        @test all(==(zone), TimeZones.timezone.(output.time))
+        utc = transform(met, :time => ByRow(t -> astimezone(t, tz"UTC")) => :time)
+        for table in (met, output, utc, reverse(met))
+            trajectory = simulate(GD, season;
+                config = (weather = table, Ds = dayofyear(first(times)) - 1, Tb = 5, Rd = 1e6),
+                index = :time, target = :forcing)
+            @test trajectory.time == times
+            @test last(trajectory.forcing) ≈ 5u"K" * (last(times) - first(times))
+        end
+
+        # Neither row order nor a bare clock time can identify a DST occurrence.
+        bad = DataFrame(time = [ambiguous], temperature = [10.0])
+        @test_throws r"explicit ZonedDateTime" simulate(GD, season;
+            config = (weather = bad,), target = :T)
+
+        # A one-day support is 24 elapsed hours, not a DST-dependent civil day.
+        transition = ZonedDateTime(DateTime(Date(ambiguous)), zone)
+        window = DataFrame(time = collect(transition:Hour(1):(transition + Hour(47))),
+            temperature = collect(1.0:48.0))
+        blocks = resample(window, Day(1))
+        @test blocks.time == [transition, transition + Hour(24)]
+        @test blocks.temperature == [12.5, 36.5]
+        @test all(==(zone), TimeZones.timezone.(blocks.time))
+        @test Time(blocks.time[2]) != Time(0)
+    end
+end
+
 @testset "temperature support resampling" begin
     timestamps = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 1, 11))
     hourly = DataFrame(
-        date = Date.(timestamps),
-        time = Time.(timestamps),
+        time = timestamps,
         temperature = collect(1.0:12.0),
         source = fill(:generated, 12),
         latitude = fill(37.5, 12),
@@ -11,8 +92,8 @@
     )
 
     coarse = resample(hourly, 6u"hr")
-    @test coarse.date == fill(Date(2020, 1, 1), 2)
-    @test coarse.time == [Time(0), Time(6)]
+    @test :date ∉ propertynames(coarse)
+    @test coarse.time == timestamps[[1, 7]]
     @test coarse.temperature == [3.5, 9.5]
     @test coarse.status == fill(:present, 2)
     @test all(ismissing, coarse.source_status)
@@ -20,7 +101,6 @@
     @test all(==(37.5), coarse.latitude)
 
     repeated = resample(hourly, 6u"hr"; update = 1u"hr")
-    @test repeated.date == hourly.date
     @test repeated.time == hourly.time
     @test repeated.temperature == [fill(3.5, 6); fill(9.5, 6)]
     @test repeated.resample_status == [
@@ -87,12 +167,9 @@
     @test multiple.source_status[1] == :multiple_missing
 
     two_days = DataFrame(
-        date = Date.(collect(
+        time = collect(
             DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2, 23),
-        )),
-        time = Time.(collect(
-            DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2, 23),
-        )),
+        ),
         temperature = fill(10.0, 48),
     )
     daily = resample(two_days, Day(1))
@@ -116,10 +193,8 @@
     @test held.temperature == [0, 0, 0, 0, 24, 24, 24, 24, 0]
     @test linear.temperature == [0, 6, 12, 18, 24, 18, 12, 6, 0]
     @test nearest.temperature == [0, 0, 0, 24, 24, 24, 24, 0, 0]
-    @test linear.date == repeat(daily_points.date; inner = 4)[1:9]
-    @test linear.time == repeat(
-        [Time(0), Time(6), Time(12), Time(18)], 3,
-    )[1:9]
+    @test :date ∉ propertynames(linear)
+    @test linear.time == collect(DateTime(2020, 1, 1):Hour(6):DateTime(2020, 1, 3))
     @test linear.resample_status == [
         :observed, fill(:interpolated, 3)...,
         :observed, fill(:interpolated, 3)...,
@@ -134,8 +209,7 @@
     @test Cropbox.deunitfy.(subdaily.T, u"°C") == linear.temperature
 
     edge_missing = DataFrame(
-        date = Date.(timestamps[1:4]),
-        time = Time.(timestamps[1:4]),
+        time = timestamps[1:4],
         temperature = Union{Missing, Float64}[missing, 2, 3, missing],
     )
     previous = resample(
@@ -152,7 +226,7 @@
     @test isequal(unfilled_edges.temperature, edge_missing.temperature)
 
     gaps = DataFrame(
-        date = timestamps[1:6],
+        time = timestamps[1:6],
         temperature = Union{Missing, Float64}[0, missing, missing, 6, missing, 10],
     )
     for (method, expected) in (
@@ -299,8 +373,9 @@ end
         (kma_response,),
         DateTime(2020, 1, 1), DateTime(2020, 1, 1, 3), 108,
     )
-    @test kma.date == fill(Date(2020, 1, 1), 4)
-    @test kma.time == Time.(0:3)
+    @test :date ∉ propertynames(kma)
+    @test kma.time == collect(ZonedDateTime(2020, 1, 1, tz"UTC+09:00"):Hour(1):
+        ZonedDateTime(2020, 1, 1, 3, tz"UTC+09:00"))
     @test kma.temperature[1:2] == [1.25, -0.5]
     @test ismissing(kma.temperature[3])
     @test ismissing(kma.temperature[4])
@@ -311,6 +386,24 @@ end
     @test all(==(:kma_asos), kma.source)
     @test all(==(108), kma.station)
     @test all(==(:kst), kma.time_standard)
+
+    # Fabricated provider rows exercise retrieval -> resampling -> simulation.
+    times = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2, 23))
+    rows = ["$(Dates.format(t, dateformat"yyyymmddHHMM")) 108 126.9658 37.5714 85.5 15.0" for t in times]
+    payload = "#START7777\n" * join(rows, '\n') * "\n#END7777"
+    complete = Phenology._kma_asos_table((payload,), first(times), last(times), 108)
+    daily = resample(complete, Day(1))
+    @test daily.time == ZonedDateTime.(DateTime.(2020, 1, 1:2), Ref(tz"UTC+09:00"))
+    @test daily.temperature == [15.0, 15.0]
+    for (table, step) in ((complete, 1u"hr"), (daily, 1u"d"))
+        season = configure(GD, 2020; start = (1, 1), stop = (1, 2), step,
+            timezone = tz"UTC+09:00")
+        prediction = estimate(GD, season; config = (weather = table, Tb = 5, Rd = 10),
+            target = [:time, :date, :reached])
+        @test only(prediction.reached)
+        @test only(prediction.time) == ZonedDateTime(2020, 1, 2, tz"UTC+09:00")
+        @test only(prediction.date) == Date(2020, 1, 2)
+    end
     @test_throws r"off the hourly grid" Phenology._kma_asos_rows(
         "#START7777\n202001010030 108 126.9658 37.5714 85.5 1.25", 108,
     )
@@ -328,6 +421,15 @@ end
     @test all(ismissing, absent.temperature)
     @test absent.source_status == fill(:absent, 4)
     @test eltype(absent.temperature) == Union{Missing, Float64}
+
+    # KST wire timestamps do not inherit historical civil-clock DST transitions.
+    for start in (DateTime(1988, 5, 8), DateTime(1988, 10, 9))
+        historical = Phenology._kma_asos_table(("#START7777\n#END7777",),
+            start, start + Hour(5), 108)
+        @test DateTime.(historical.time) == collect(start:Hour(1):(start + Hour(5)))
+        @test all(==(tz"UTC+09:00"), TimeZones.timezone.(historical.time))
+        @test astimezone(first(historical.time), tz"UTC") == ZonedDateTime(start - Hour(9), tz"UTC")
+    end
 
     kma_url = Phenology._kma_asos_url(
         108,

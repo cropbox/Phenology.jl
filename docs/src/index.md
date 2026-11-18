@@ -88,8 +88,9 @@ links each script and explains how to run it.
 ## Scope
 
 The default verified contract is one unique, finite daily mean temperature per
-civil date in a season. A subdaily table supplies timestamps or separate
-`date`/`time` columns and declares the same interval with `configure(Model, year; step = ...)`.
+civil date in a season, supplied as `date::Date`. A subdaily table supplies
+`time::DateTime` or `ZonedDateTime` and declares the same interval with
+`configure(Model, year; step = ...)`.
 Models are not duplicated by
 temporal resolution: resolution belongs to the forcing contract, not to the
 type name. The Dynamic recurrence of `PhenoFlex` is independently checked at

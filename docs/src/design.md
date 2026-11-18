@@ -31,6 +31,7 @@ abbreviations (`GD`, `SM`, `PF`, etc.) remain short aliases, not separate models
 |---|---|
 | `weather` | caller-supplied temperature table |
 | `temperature_series` | validated series in the season timezone |
+| `date`, `time` | civil `Date`, full `DateTime`/`ZonedDateTime`; shared by input and output |
 | `chilling_rate`, `forcing_rate` | unintegrated temperature responses |
 | `chilling`, `forcing` | accumulated responses; `TP.forcing` is a moving-window total |
 | `quiescence`, `development` | phase-specific heat totals |

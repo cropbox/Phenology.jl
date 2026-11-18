@@ -29,45 +29,46 @@ function _validate_season(event_year, season_start, first_time, last_time, step)
     true
 end
 
-function _prepare_temperature(weather, date_column, time_column, first_time, last_time, step)
+function _prepare_temperature(weather, first_time, last_time, step)
     :temperature in propertynames(weather) || throw(ArgumentError(
         "temperature forcing must contain a :temperature column",
     ))
 
     period = Millisecond(_milliseconds(step, "temperature step"))
-    times, style = _timestamps(weather, date_column, time_column)
     timezone = TimeZones.timezone(first_time)
-    timestamps = map(eachindex(times)) do index
-        time = times[index]
-        style == :zoned && return astimezone(time, timezone)
-        timezone isa TimeZones.FixedTimeZone && return ZonedDateTime(time, timezone)
-        # Split local times distinguish the two DST fall-back occurrences by row order.
-        repeated = style == :split && index > 1 && time == times[index - 1]
-        ZonedDateTime(time, timezone, repeated ? 2 : 1)
+    times = map(_timestamps(weather)) do time
+        try
+            time isa ZonedDateTime ? astimezone(time, timezone) : ZonedDateTime(time, timezone)
+        catch error
+            throw(ArgumentError(
+                "temperature time $time cannot be interpreted in $timezone; " *
+                "supply an explicit ZonedDateTime: " * sprint(showerror, error),
+            ))
+        end
     end
     table = DataFrame(
-        timestamp = timestamps,
+        time = times,
         temperature = weather[!, :temperature],
     )
     filter!(
-        row -> first_time <= row.timestamp <= last_time,
+        row -> first_time <= row.time <= last_time,
         table,
     )
-    sort!(table, :timestamp)
+    sort!(table, :time)
 
     expected = collect(first_time:period:last_time)
-    duplicate = findfirst(isequal(0), Dates.value.(diff(table.timestamp)))
+    duplicate = findfirst(isequal(0), Dates.value.(diff(table.time)))
     isnothing(duplicate) || throw(ArgumentError(
         "temperature forcing contains more than one row for " *
-        string(table.timestamp[duplicate]),
+        string(table.time[duplicate]),
     ))
-    if table.timestamp != expected
-        missing = setdiff(expected, table.timestamp)
+    if table.time != expected
+        missing = setdiff(expected, table.time)
         isempty(missing) || throw(ArgumentError(
             "temperature forcing is missing $(first(missing)); " *
             "every simulation time must occur once",
         ))
-        extra = setdiff(table.timestamp, expected)
+        extra = setdiff(table.time, expected)
         isempty(extra) || throw(ArgumentError(
             "temperature forcing time $(first(extra)) is not aligned to the Clock step",
         ))
@@ -77,7 +78,7 @@ function _prepare_temperature(weather, date_column, time_column, first_time, las
     end
 
     table.temperature = map(eachrow(table)) do row
-        time = row.timestamp
+        time = row.time
         label = step == 1u"d" ? string(Date(time)) : string(time)
         temperature = row.temperature
         ismissing(temperature) && throw(ArgumentError(
@@ -150,35 +151,33 @@ end
 Temperature forcing supplied as `config = (weather = table, ...)`, or as
 `TemperatureInput => (; weather = table)` when sharing it across models.
 
-The table needs `date` and `temperature`. A daily `Date` means local
-midnight. Subdaily input uses `DateTime`/`ZonedDateTime` in `date`, or
-separate `Date` and `Time` columns, not both timestamp forms at once.
-Use `date_column` and `time_column` for nonstandard column names.
+The table needs `temperature` and either `date::Date` (local midnight) or
+`time::DateTime`/`ZonedDateTime` (a full timestamp). When both columns are
+supplied, `date` must equal `Date.(time)`; `time` sets the clock boundaries.
+Rename nonstandard columns with DataFrames before passing the table.
 
-Naive times use the season timezone; zoned times are converted to it.
+Naive times use the season timezone; zoned times are converted to it. Ambiguous
+or nonexistent local times require an explicit `ZonedDateTime`; row order
+never selects a DST occurrence.
 Every requested clock boundary, including the horizon, must have one finite
 temperature above absolute zero. Invalid or incomplete forcing raises an
 error before simulation; gaps outside the requested season are harmless.
 Use [`resample`](@ref) explicitly when reconstruction is justified.
 """
 @system TemperatureInput begin
-    calendar(context)    ~ ::Calendar
-    weather              ~ preserve::DataFrame(extern, parameter)
-    date_column => :date ~ preserve::sym(parameter)
-    time_column => :time ~ preserve::sym(parameter)
+    calendar(context) ~ ::Calendar
+    weather           ~ preserve::DataFrame(extern, parameter)
 
     temperature_series(
         weather,
-        date_column,
-        time_column,
         t0 = calendar.init,
         t1 = calendar.last,
         dt = calendar.step,
     ) => begin
-        _prepare_temperature(weather, date_column, time_column, t0, t1, dt)
+        _prepare_temperature(weather, t0, t1, dt)
     end ~ preserve::DataFrame
     temperature_source(series = temperature_series) => series ~ provide(
-        index = :timestamp,
+        index = :time,
         init = calendar.time,
         step = calendar.step,
     )

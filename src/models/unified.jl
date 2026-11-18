@@ -61,7 +61,7 @@ not `chillR`'s subvector-index offset.
     ) => begin
         interval_days = Cropbox.deunitfy(dt, u"d")
         sum(eachrow(series); init = 0.0) do row
-            d0 <= Date(row.timestamp) < dc || return 0.0
+            d0 <= Date(row.time) < dc || return 0.0
             T = row.temperature * u"°C"
             interval_days / (1 + exp(ac * (T - cc)^2 + bc * (T - cc)))
         end

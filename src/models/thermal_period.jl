@@ -36,7 +36,7 @@ not represented.
         step == 1u"d" || throw(ArgumentError(
             "ThermalPeriod requires daily forcing and a one-day step",
         ))
-        temperature = Dict(Date(row.timestamp) => row.temperature for row in eachrow(series))
+        temperature = Dict(Date(row.time) => row.temperature for row in eachrow(series))
         length(temperature) == nrow(series) || throw(ArgumentError(
             "ThermalPeriod requires exactly one temperature per civil date",
         ))

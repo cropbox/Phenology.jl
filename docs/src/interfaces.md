@@ -101,8 +101,8 @@ time: varying extra metadata columns are rejected rather than averaged.
 
 | Table | Required columns and units | Identity and missingness |
 |---|---|---|
-| Weather supplied to a model | `date`: `Date`, `DateTime`, or `ZonedDateTime`; optional separate `time::Time` only with `Date`; `temperature`: numeric Celsius or temperature quantities | Exactly one finite, valid temperature per clock boundary throughout the requested season, including its terminal boundary |
-| Retrieved / resampled weather | `date`, optional `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | `missing` remains explicit; constant source metadata is retained |
+| Weather supplied to a model | `date::Date` or `time::DateTime`/`ZonedDateTime`; `temperature`: numeric Celsius or temperature quantities | Exactly one finite, valid temperature per clock boundary throughout the requested season, including its terminal boundary; if both coordinates are present, `date == Date.(time)` |
+| Retrieved / resampled weather | `date::Date` or full timestamp `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | NASA POWER uses `date`; KMA uses zoned `time`; `missing` remains explicit and constant source metadata is retained |
 | Retrieved JMA observations | `year`, numeric `doy`, original integer `monthday`, `status`, integer `source_status`, `source`, `station`, `item` | One row per requested nominal year; missing and statistically excluded records are retained; select quality and calendar conventions before fitting |
 | Calibration observations | Integer `year` and exactly one of `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year `doy`, or continuous `dos`; numeric coordinates accept days or time quantities | Exactly one event per requested training year; other years are ignored; missing/non-occurrence training observations are not supported by this loss |
 | Normalized observations | `year`, day-valued `dos` | One observed event per requested season, retaining observation row order; no metadata or other coordinate columns |
@@ -110,10 +110,24 @@ time: varying extra metadata columns are rejected rather than averaged.
 | Multi-model estimates | Above, plus `model::Symbol` | Canonical model name, not alias; fit/configuration identifiers are not added automatically |
 | Trajectory | Default index `date`, plus selected `target` columns | One row per recorded clock boundary until the stopping condition |
 
-For model input, `date_column` and `time_column` can select differently named
-columns. A full timestamp normally lives in the selected **date column**;
-a bare column named `timestamp` is not selected automatically. The weather
-input stored in `TemperatureInput` is a DataFrame.
+Weather uses the same coordinate meanings as model output: `date` is a civil
+date, and `time` is a full timestamp, never a bare `Time` of day. Date-only
+input means midnight in the season timezone. With both columns, `time` defines
+the instants and `date` must agree with their civil dates in the supplied
+timezone, before conversion to the model timezone. A conflicting or missing
+coordinate is rejected rather than ignored.
+
+The weather input stored in `TemperatureInput` is a DataFrame. Use ordinary
+DataFrames operations to adopt the standard column names, for example
+`rename(raw, :timestamp => :time, :Tair => :temperature)`. There are no
+per-model column-mapping parameters or inferred aliases.
+
+`resample` retains `date` for date-only input when its output boundaries are
+all midnight. Upsampling into the day produces `time::DateTime`; timestamp
+input always retains `time`, including its timezone. A daily mean from KMA
+therefore has a zoned midnight `time`, not a timezone-stripped `date`.
+Support and update describe elapsed durations: a 24-hour block crossing DST
+need not end at the next civil midnight. Civil-day grouping is not implicit.
 
 Weather `status` is `:present` or `:missing`. `source_status` preserves a gap
 reason even after reconstruction. `resample_status` records `:observed`,
@@ -285,10 +299,13 @@ season duration**. `year` labels the season. For subdaily timing, request
 `index = :time` to distinguish multiple boundaries within one day.
 
 Naive input timestamps are interpreted in the season timezone; zoned inputs
-are converted to it. Provider metadata does not set that timezone for you.
-In particular, NASA's local solar time is not a civil timezone, and KMA's
-hourly data require a matching KST convention. The model's own start date is
-also distinct from the supplied season window; see [models](models.md).
+are converted to it. Ambiguous or nonexistent local times are errors; provide
+explicit `ZonedDateTime` values, not row-order hints for repeated DST hours.
+KMA returns instants in fixed KST (`UTC+09:00`); configure KST season boundaries
+with `timezone = tz"UTC+09:00"`. Provider metadata does not configure the
+season or realign its clock. NASA's local solar time is not a civil timezone.
+The model's own start date is also distinct from the supplied season window;
+see [models](models.md).
 
 Keep configuration ownership explicit:
 

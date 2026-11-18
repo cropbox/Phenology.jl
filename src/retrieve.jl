@@ -362,9 +362,10 @@ function _kma_asos_table(payloads, start, stop, station)
 
     timestamps = collect(start:Hour(1):stop)
     values = [get(returned, time, (missing, :absent)) for time in timestamps]
+    # The API specifies KST, not Seoul's historical daylight-saving clock.
     _weather_table(
-        timestamps, first.(values), last.(values);
-        split = true, source = :kma_asos, station = Int(station), time_standard = :kst,
+        ZonedDateTime.(timestamps, Ref(tz"UTC+09:00")), first.(values), last.(values);
+        source = :kma_asos, station = Int(station), time_standard = :kst,
     )
 end
 
@@ -376,7 +377,7 @@ Retrieve one station's hourly temperature for inclusive, hour-aligned
 `key` overrides `KMA_API_KEY` in the environment; credentials are not
 included in results or diagnostics.
 
-Returns `date`, `time`, numeric Celsius `temperature`, `status`,
+Returns `time::ZonedDateTime` in fixed KST (`UTC+09:00`), numeric Celsius `temperature`, `status`,
 `source_status`, `source = :kma_asos`, `station`, and `time_standard = :kst`.
 Omitted hours and non-finite values remain `missing`, with `:absent` or
 `:nonfinite` as the source reason. Rejected or unrecognized responses are

@@ -7,9 +7,15 @@ files; they do not introduce submodules or an additional model hierarchy.
 
 ## 1. Implementation and ownership
 
-[![Package architecture: user code calls the Phenology data, season and event interfaces; scientific systems and workflow methods use Cropbox.](assets/diagrams/architecture.svg)](assets/diagrams/architecture.svg)
+```@setup diagrams
+include("../diagrams/render.jl")
+render_diagrams("assets/diagrams")
+```
 
-Select a diagram to open its full-size vector image.
+The [DOT sources](https://github.com/tomyun/Phenology.jl/tree/main/docs/diagrams)
+are in the repository. In the built manual, select a diagram to open its full-size SVG.
+
+[![Package architecture: user code calls the Phenology data, season and event interfaces; scientific systems and workflow methods use Cropbox.](assets/diagrams/architecture.svg)](assets/diagrams/architecture.svg)
 
 The arrows show selected dependencies, not the sequence of every operation.
 In particular, `retrieve` and `resample` are optional: an ordinary user-supplied
@@ -43,9 +49,8 @@ JSON instead of maintaining a second JSON stack through JSON3 and StructTypes.
 Packages used directly remain explicit dependencies; they are not accessed
 through Cropbox's private imports merely to shorten `Project.toml`.
 
-Aqua is test-only and Documenter belongs to the documentation environment.
-The checked-in diagrams need Graphviz only when regenerated; Cropbox also
-includes Graphviz in its own dependency graph. Reducing Cropbox's plotting,
+Aqua is test-only. The documentation environment uses Documenter and Graphviz
+to build the manual and its diagrams. Reducing Cropbox's plotting,
 interactive UI, or symbolic-solver dependencies requires a separate upstream
 change, not another Phenology workflow implementation.
 
@@ -130,7 +135,7 @@ Phenology.jl/
 │   └── fixtures/              Synthetic independent-reference trajectories
 ├── examples/                   Offline workflows + opt-in live retrieve.jl
 └── docs/
-    ├── src/                   Documenter pages and rendered SVG diagrams
+    ├── src/                   Markdown sources for the manual
     └── diagrams/              Editable diagram sources and renderer
 ```
 
@@ -141,8 +146,6 @@ retain them only in memory. There are no observation datasets or third-party
 source archives in the distribution. Ignoring a path is not a substitute for
 reviewing the actual release contents. See [data sources](data.md).
 
-The diagrams are maintained in `docs/diagrams/*.dot`; regenerate their SVGs
-with `julia docs/diagrams/render.jl` (Graphviz `dot` must be available).
-Documentation builds use
-the checked-in SVGs without regenerating them. These package diagrams are
-distinct from Cropbox's variable-level dependency graph for a single model.
+The documentation build renders the DOT sources into `docs/build/` alongside
+the HTML. These package diagrams are distinct from Cropbox's variable-level
+dependency graph for a single model.

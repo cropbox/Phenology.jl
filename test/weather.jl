@@ -461,10 +461,6 @@ end
     )
     @test occursin("authKey=a%2Bb%2F%3D%3F", kma_url)
     @test !occursin("a+b/=?", kma_url)
-    diagnostic = Phenology._redact_secret(kma_url, "a+b/=?")
-    @test occursin("authKey=[REDACTED]", diagnostic)
-    @test !occursin("a+b/=?", diagnostic)
-    @test !occursin("a%2Bb%2F%3D%3F", diagnostic)
 
     chunks = Phenology._kma_asos_chunks(
         DateTime(2020, 1, 1), DateTime(2020, 2, 1),
@@ -517,4 +513,30 @@ end
         stop = DateTime(2020, 1, 2),
         key = "not-used",
     )
+end
+@testset "retrieval diagnostics expose only safe fields" begin
+    marker = "private-test-marker"
+    response(status) = Downloads.Response("https", marker, status, marker, Pair{String, String}[])
+    interrupted(url; kwargs...) = throw(InterruptException())
+    @test_throws InterruptException Phenology._request_bytes(KMAASOS, "unused"; request = interrupted)
+
+    for (request, expected) in (
+        ((url; kwargs...) -> Downloads.RequestError(marker, 1, marker, response(0))) => "KMAASOS transport failed",
+        ((url; kwargs...) -> error(marker)) => "KMAASOS transport failed",
+        ((url; kwargs...) -> response(403)) => "KMAASOS returned HTTP status 403",
+    )
+        try
+            Phenology._request_bytes(KMAASOS, "unused"; request)
+            @test false
+        catch err
+            @test err isa ArgumentError && err.msg == expected
+            @test length(current_exceptions()) == 1
+            @test !occursin(marker, sprint(showerror, current_exceptions()))
+        end
+    end
+    function success(url; output, kwargs...)
+        write(output, "ok")
+        response(200)
+    end
+    @test String(Phenology._request_bytes(KMAASOS, "unused"; request = success)) == "ok"
 end

@@ -194,8 +194,10 @@ for offline interpolation and upsampling examples.
 ### Credentials
 
 KMA accepts `key = "..."`; an explicit key takes precedence over the environment.
-Keys are not returned, cached, or exposed in adapter diagnostics. Do not put
-them into committed scripts or fitted configurations. NASA POWER and JMA
+The adapter does not return or cache keys, and its request errors include only
+the provider and failure category or HTTP status. The provider requires a key in
+the request URL: do not share request URLs, HTTP debug logs, or credentials.
+NASA POWER and JMA
 need no key. The live snippets on this page are not run by Documenter; see
 the opt-in checks below for service-dependent verification.
 
@@ -222,6 +224,11 @@ Offline tests use fabricated responses to verify schema, missingness, remarks,
 leap years, and error handling. Numerical UN/PF fixtures are synthetic model
 trajectories, not weather or event datasets. Package tests and Documenter stay
 independent of public-service availability.
+
+**KMA verification status:** the [ASOS specification](https://apihub.kma.go.kr/apiList.do?apiSeq=2)
+documents six fields for the element query. An authenticated live run, including
+how this route signals missing temperatures, has not been confirmed. Codes from
+other routes are not assumed to be missing here.
 
 In the [prepared checkout environment](https://github.com/tomyun/Phenology.jl#install-and-run-from-a-checkout),
 run from the checkout root:

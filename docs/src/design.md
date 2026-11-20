@@ -200,9 +200,16 @@ supplies the calendar and event reporting; the model supplies only its
 parameters, temperature response, and terminal condition.
 
 Use `using Phenology` in the module that declares the new system, as below.
-If you import only selected names, such as `using Phenology: PhenologyModel, TemperatureInput`,
-also add `import Phenology` there: the inherited equations refer to the package
-by name. This is not required just to run a built-in model.
+If you prefer selective imports, replace just the Phenology import in this
+example with:
+
+```julia
+import Phenology
+using Phenology: PhenologyModel, TemperatureInput, configure, estimate, calibrate
+```
+
+The inherited equations refer to `Phenology` by name. The extra `import` is
+not needed just to run a built-in model.
 
 ```@example extension
 using Cropbox, DataFrames, Dates, Phenology

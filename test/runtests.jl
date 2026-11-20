@@ -25,7 +25,7 @@ end
 module ExtensionCaller
 using Test, Cropbox
 import DataFrames, Dates, Phenology
-using Phenology: PhenologyModel, TemperatureInput, estimate
+using Phenology: PhenologyModel, TemperatureInput, configure, estimate
 
 @system FirstWarmDate(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     start_date(season_start) => season_start          ~ preserve::date

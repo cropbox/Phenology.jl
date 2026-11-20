@@ -13,7 +13,9 @@ trajectory = simulate(
 )
 figure = visualize(trajectory, :date, [:forcing, :forcing_requirement];
     kind = :line, names = ["Accumulated", "Required"], xlab = "Date", ylab = "Forcing")
-visualize!(figure, last(trajectory.date), last(trajectory.forcing), "Event"; align = :right)
+if last(trajectory.reached)
+    visualize!(figure, last(trajectory, 1), :date, :forcing; kind = :scatter, name = "Event")
+end
 
 println(trajectory)
 (; trajectory, figure)

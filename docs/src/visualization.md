@@ -23,14 +23,16 @@ trajectory = simulate(GD, 2020;
     target = [:forcing, :forcing_requirement, :reached])
 figure = visualize(trajectory, :date, [:forcing, :forcing_requirement];
     kind = :line, names = ["Accumulated", "Required"], xlab = "Date", ylab = "Forcing")
-visualize!(figure, last(trajectory.date), last(trajectory.forcing), "Event"; align = :right)
+if last(trajectory.reached)
+    visualize!(figure, last(trajectory, 1), :date, :forcing; kind = :scatter, name = "Event")
+end
+figure # hide
 ```
 
-The run ends at its event boundary. Temperature, chilling, and forcing may
-have different dimensions: plot them separately rather than hiding unlike
-units on one axis. Phase flags can be inspected with `kind = :step`. Text
-annotations accept `Date` and `DateTime`; the example uses the event's actual
-date and accumulation, not a second hard-coded threshold.
+The run stops when the event occurs or the season ends. The point marks the
+actual date and forcing at the event; an unreached season has no point.
+Temperature, chilling, and forcing may have different units: use separate
+axes or panels. Phase flags can be inspected with `kind = :step`.
 
 ## Members and an explicit ensemble
 
@@ -130,11 +132,6 @@ Cropbox selects Makie in notebooks and these docs, and UnicodePlots in a
 terminal. Set `backend = :Makie` for a graphical figure from a script, or
 `backend = :UnicodePlots` for terminal output. Keep the backend consistent when
 adding layers with `visualize!`.
-
-In Cropbox 0.4.2, calendar-valued `kind = :vline` still fails with Makie, and
-`ZonedDateTime` annotation coordinates are not normalized like table columns.
-Use `Date`/`DateTime` text annotations as above; these examples do not add a
-Phenology-specific backend workaround.
 
 Graphical display defaults to SVG. Use Cropbox's native exporter to save a
 Makie figure as SVG, PNG, or PDF:

@@ -250,9 +250,8 @@ function retrieve(
         "time_standard must be :lst or :utc",
     ))
 
-    data = JSON.parse(_request_text(NASAPower,
-        _power_url(latitude, longitude, start, stop, time_standard),
-    ))
+    url = _power_url(latitude, longitude, start, stop, time_standard)
+    data = JSON.parse(_request_text(NASAPower, url))
     _power_table(data, start, stop, latitude, longitude, time_standard)
 end
 
@@ -311,13 +310,12 @@ function _kma_asos_rows(text, expected_station)
         length(fields) == 6 || throw(ArgumentError(
             "KMA ASOS response contains an unexpected data row",
         ))
-        timestamp, station, metadata, value = try
-            (DateTime(fields[1], dateformat"yyyymmddHHMM"),
-                parse(Int, fields[2]), parse.(Float64, fields[3:5]),
-                parse(Float64, fields[6]))
-        catch
+        timestamp = tryparse(DateTime, fields[1], dateformat"yyyymmddHHMM")
+        station = tryparse(Int, fields[2])
+        metadata = tryparse.(Float64, fields[3:5])
+        value = tryparse(Float64, fields[6])
+        (isnothing(timestamp) || isnothing(station) || any(isnothing, metadata) || isnothing(value)) &&
             throw(ArgumentError("KMA ASOS response contains an invalid data row"))
-        end
         timestamp == floor(timestamp, Hour) || throw(ArgumentError(
             "KMA ASOS response contains a timestamp off the hourly grid",
         ))

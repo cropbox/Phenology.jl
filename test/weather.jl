@@ -514,6 +514,7 @@ end
         key = "not-used",
     )
 end
+
 @testset "retrieval diagnostics expose only safe fields" begin
     marker = "private-test-marker"
     response(status) = Downloads.Response("https", marker, status, marker, Pair{String, String}[])
@@ -539,4 +540,12 @@ end
         response(200)
     end
     @test String(Phenology._request_bytes(KMAASOS, "unused"; request = success)) == "ok"
+
+    try
+        Phenology._kma_asos_rows("#START7777\n202001010000 108 127 37 80 invalid", 108)
+        @test false
+    catch err
+        @test err isa ArgumentError && err.msg == "KMA ASOS response contains an invalid data row"
+        @test length(current_exceptions()) == 1
+    end
 end

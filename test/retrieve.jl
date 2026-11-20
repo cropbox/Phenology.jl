@@ -52,7 +52,7 @@ end
     test_degree_day(coarse; step = 2)
 end
 
-@testset "JMA + NASA live retrieval → calibration → held-out prediction" begin
+@testset "JMA + NASA live retrieval → calibration → validation" begin
     result = include(joinpath(@__DIR__, "..", "examples", "retrieve.jl"))
     @test result.recorded.year == collect(2016:2020)
     @test all(==(:jma_phenology), result.recorded.source)
@@ -61,12 +61,16 @@ end
     @test all(==(:present), result.observations.status)
     @test all(row -> row.doy == dayofyear(Date(row.year,
         div(row.monthday, 100), rem(row.monthday, 100))), eachrow(result.recorded))
-    @test result.estimated.year == [2019, 2020]
-    @test all(result.estimated.reached)
+    observed, estimated = result.validation_observations, result.estimated
+    @test observed.year == estimated.year == [2019, 2020]
+    @test all(estimated.reached)
     @test isfinite(Cropbox.deunitfy(result.rmse, u"d"))
-    heldout = normalize(result.observations, 2019:2020)
-    errors = Cropbox.deunitfy.(result.estimated.dos - heldout.dos, u"d")
-    @test Cropbox.deunitfy(result.rmse, u"d") ≈ sqrt(sum(abs2, errors) / 2)
+    # These Tokyo seasons start on January 1, so reported calendar DOY equals season day.
+    reported = filter(:year => in(estimated.year), result.observations)
+    @test reported.year == observed.year
+    @test observed.dos == reported.doy .* u"d"
+    errors = estimated.dos - observed.dos
+    @test result.rmse ≈ sqrt(sum(abs2, errors) / length(errors))
     # Service revisions or optimizer versions may change the fit; no archived
     # observation values or performance threshold are embedded in this test.
 end

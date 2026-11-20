@@ -56,8 +56,7 @@ visualize!(figure, ensemble, :year, :dos; kind = :scatterline, name = "Mean")
 The first call computes axes from all members; their mean stays within that
 range. A mean is a chosen aggregation, not a third mechanistic model or an
 uncertainty interval. It propagates `NaN`
-when any member is unreached. Calibration and learned weights belong to the
-training cohort, never to held-out plotting or scoring.
+when any member is unreached. Fit model parameters and ensemble weights on the calibration years only.
 
 `dos` avoids a calendar discontinuity between December and January. All members
 must use the same season origin.
@@ -65,31 +64,30 @@ Convert observations with `normalize` before a parity plot or evaluation;
 the same code then works for spring, winter, and subdaily events, as in the
 [winter example](tutorial.md#Events-across-New-Year).
 
-## Observed versus predicted dates
+## Observed versus estimated dates
 
 Reuse computed predictions; plotting must not silently refit a model. This
 example fabricates observations by perturbing GD dates to illustrate the
-graph, not to estimate real predictive skill. In a study, use the held-out
-observations and predictions from the [tutorial](tutorial.md).
+graph, not to estimate real predictive skill. In a study, compare observations and estimates for the validation years from the [tutorial](tutorial.md).
 
 ```@example plots
-predicted = subset(members, :model => ByRow(==(:DegreeDay)))
-observations = DataFrame(year = predicted.year,
-    dos = predicted.dos .+ [-2, 1, 0, 2, -1, 1]u"d")
+estimated = subset(members, :model => ByRow(==(:DegreeDay)))
+observations = DataFrame(year = estimated.year,
+    dos = estimated.dos .+ [-2, 1, 0, 2, -1, 1]u"d")
 observed = normalize(observations, 2016:2021)
 @assert allunique(observations.year) # hide
 @assert all(m -> allunique(m.year) && Set(m.year) == Set(observations.year), groupby(members, :model)) # hide
 figure = visualize(observed, members, :dos; index = :year, group = :model,
     names = ["GD", "DTS"],
-    xlab = "Observed day of season", ylab = "Predicted day of season")
+    xlab = "Observed day of season", ylab = "Estimated day of season")
 ```
 
 Cropbox matches season keys, not row positions, and supplies equal axes and a
 1:1 reference, with limits derived from both tables. For one model, pass its
 prediction table and omit `group`.
-This is an observation–prediction scatter plot, not a time-series overlay.
+This is an comparison of observed and estimated dates, not a time-series overlay.
 
-Before plotting or scoring real data, normalize against the intended held-out
+Before plotting or scoring real data, normalize against the intended validation
 seasons, then check one prediction per model and year and equal year coverage.
 The plotting join does not reject duplicate keys or establish
 complete coverage. The table-based `evaluate` warns about partial matches;
@@ -104,7 +102,7 @@ Automatic bounds ignore non-finite values without removing them from the
 series. Keep `NaN` rows so a line breaks at an unreached season:
 
 ```@example plots
-partly_reached = copy(predicted)
+partly_reached = copy(estimated)
 partly_reached.dos[3] = NaN * u"d"
 partly_reached.reached[3] = false
 visualize(partly_reached, :year, :dos; kind = :scatterline,

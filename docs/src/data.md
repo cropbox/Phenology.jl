@@ -91,12 +91,14 @@ as observations. Future placeholder years remain missing, not non-occurrence.
 
 ### From retrieval to calibration
 
-`calibrate` accepts numeric days or day-valued quantities and requires one
-finite event for every requested training `year`. For scoring JMA's `doy`
-against predicted `dos`, normalize the held-out observations on the same seasons:
+`calibrate` needs one event per calibration season. For the Tokyo JMA spring
+series below, `doy` is the event's calendar day of year. For validation,
+convert it to day of season (`dos`) using the same season configurations as
+the predictions; attaching a day unit alone does not change the origin.
 
 ```julia
-heldout = normalize(observations, valid)
+observed = normalize(observations, validation_seasons; target = :doy)
+evaluate(observed, estimated; index = :year, target = :dos, metric = :rmse)
 ```
 
 Select a single station/item cohort, handle source remarks and missing years
@@ -110,7 +112,7 @@ threshold on 2016–2018 and predict 2019–2020. The short optimization
 budget demonstrates the interface, not convergence or predictive
 superiority. POWER is a gridded product, not the reference tree's measured
 microclimate; local solar time is not Japan's civil timezone. Station matching,
-forcing-day alignment, training design, and independent validation remain
+forcing-day alignment, choice of calibration years, and independent validation remain
 research responsibilities.
 
 ## Prepare weather for a model

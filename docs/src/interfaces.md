@@ -104,7 +104,7 @@ time: varying extra metadata columns are rejected rather than averaged.
 | Weather supplied to a model | `date::Date` or `time::DateTime`/`ZonedDateTime`; `temperature`: numeric Celsius or temperature quantities | Exactly one finite, valid temperature per clock boundary throughout the requested season, including its terminal boundary; if both coordinates are present, `date == Date.(time)` |
 | Retrieved / resampled weather | `date::Date` or full timestamp `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | NASA POWER uses `date`; KMA uses zoned `time`; `missing` remains explicit and constant source metadata is retained |
 | Retrieved JMA observations | `year`, numeric `doy`, original integer `monthday`, `status`, integer `source_status`, `source`, `station`, `item` | One row per requested nominal year; missing and statistically excluded records are retained; select quality and calendar conventions before fitting |
-| Calibration observations | Integer `year` and exactly one of `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year `doy`, or continuous `dos`; numeric coordinates accept days or time quantities | Exactly one event per requested training year; other years are ignored; missing/non-occurrence training observations are not supported by this loss |
+| Calibration observations | Integer `year` and exactly one of `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year `doy`, or continuous `dos`; numeric coordinates accept days or time quantities | Exactly one observed event per calibration year; other years are ignored. This loss does not handle a missing event or a confirmed non-occurrence in a calibration year |
 | Normalized observations | `year`, day-valued `dos` | One observed event per requested season, retaining observation row order; no metadata or other coordinate columns |
 | Single-model estimates | Default: `year`, day-valued `dos`, Boolean `reached` | One row per supplied season; unreached event gives `reached = false` and `dos = NaN`; request `doy`, `date`, or `time` explicitly if needed |
 | Multi-model estimates | Above, plus `model::Symbol` | Canonical model name, not alias; fit/configuration identifiers are not added automatically |
@@ -140,11 +140,10 @@ site/cultivar/event-stage cohort before calling `calibrate`; group and loop in
 ordinary analysis code for multiple cohorts. Likewise, select one model or
 aggregate stacked predictions before `evaluate(...; index = :year)`.
 All observation `year` identifiers must be integers. Calibration validates
-event values and uniqueness only for the requested training years; held-out
-observation values do not affect that fit. Use `normalize(observations, valid)`
-to apply the same checks to the intended validation seasons, not just the years
-left in a prediction table. Missing requested observations are errors, not a
-smaller scoring cohort. Cropbox warns about partial prediction matches but
+event values and uniqueness only for the calibration years. Use
+`normalize(observations, validation_seasons)` to check every intended validation
+season, not just the years left in an estimate table. Missing requested
+observations are errors; they do not silently reduce the number of seasons scored. Cropbox warns about partial prediction matches but
 does not enforce unique keys; retain one prediction per model and season.
 Repeated fits of the same model need caller-supplied member identifiers;
 `model` alone cannot distinguish them. Add a `member` column before stacking,
@@ -248,18 +247,20 @@ aggregation. Native table evaluation still performs no phenological date
 conversion; prepare the observations once:
 
 ```julia
-heldout = normalize(observations, valid)
-predicted = estimate(Model, valid; config = (input, fixed, fitted))
-evaluate(heldout, predicted; index = :year, target = :dos)
-visualize(heldout, predicted, :dos; index = :year)
+observed = normalize(observations, validation_seasons)
+estimated = estimate(Model, validation_seasons; config = (input, fixed, fitted))
+evaluate(observed, estimated; index = :year, target = :dos)
+visualize(observed, estimated, :dos; index = :year)
 ```
 
-Pass the same season configurations to both functions, especially for custom
-windows or timezones. Integer years use the default `configure` window and UTC.
+`observations` is the source table; `observed` and `estimated` are the tables
+being compared. In the examples, `validation_years` is an integer range and
+`validation_seasons` contains the corresponding `configure` results. Use the
+same seasons for both calls: passing only years uses the default window and UTC.
 See the executable [winter example](tutorial.md#Events-across-New-Year) and
 [timestep comparison](tutorial.md#Subdaily-timing-and-update-intervals).
 Default estimates can be used directly as synthetic observations:
-`normalize(predicted, valid)`. If additional coordinates were requested,
+`normalize(estimated, validation_seasons)`. If additional coordinates were requested,
 select one explicitly, for example `target = :dos`. Calendar-only output
 (`target = [:doy, :reached]`) is for display, not cross-year or subdaily errors.
 
@@ -316,9 +317,9 @@ Keep configuration ownership explicit:
 ```julia
 input = TemperatureInput => (; weather = met)
 fixed = GD => (Ds = 0, Tb = 5)
-fitted = calibrate(GD, train, observations;
+fitted = calibrate(GD, calibration_seasons, observations;
     config = (input, fixed), parameters = (Rd = (50, 300),))
-predicted = estimate(GD, valid; config = (input, fixed, fitted))
+estimated = estimate(GD, validation_seasons; config = (input, fixed, fitted))
 ```
 
 Bare named tuples in these season-aware methods are scoped to the selected
@@ -334,10 +335,10 @@ estimate(Model, seasons; config = (), target = [:dos, :reached], verbose = false
 simulate(Model, one_season; config = (), index = :date, stop = :stop, verbose = false)
 calibrate(Model, seasons, observations;
     parameters, config = (), penalty = nothing, optim = (MaxSteps = 100,))
-heldout = normalize(observations, valid)
-evaluate(heldout, predicted; index = :year, target = :dos, metric = :rmse)
-figure = visualize(predicted, :year, :dos; kind = :scatterline)
-visualize!(figure, heldout, :year, :dos; kind = :scatter)
+observed = normalize(observations, validation_seasons)
+evaluate(observed, estimated; index = :year, target = :dos, metric = :rmse)
+figure = visualize(estimated, :year, :dos; kind = :scatterline)
+visualize!(figure, observed, :year, :dos; kind = :scatter)
 ```
 
 The [visualization guide](visualization.md) gives executable accumulation,
@@ -413,7 +414,7 @@ season, or reconstruct missing weather. Use a common season covering the
 scientifically intended start and cutoff bounds; a date-only model rule does
 not guess a DST occurrence. Malformed input timestamps still raise errors.
 
-Report `count(predicted.reached)` and the requested count alongside metrics.
+Report `count(estimated.reached)` and the requested count alongside metrics.
 An unfiltered metric or ordinary ensemble mean propagates a non-reached
 `NaN`. Reached-only scoring and available-member averaging require explicit
 selection and a coverage report; neither is silently enabled by the package.
@@ -427,10 +428,10 @@ cohort and finite observations before scoring. Model non-reach is `NaN`, not
 ## Worked examples
 
 The [tutorial](tutorial.md#4.-Calibrate-and-validate) executes the complete
-training/validation workflow, including generated weather and observations,
-fixed and fitted parameters, and held-out scoring. Its next section fits a
-second model on the same training years and evaluates both members and their
-explicit mean. These demonstrations verify interfaces, not biological skill.
+calibration and validation workflow with generated weather and observations.
+It scores estimates for years not used to fit the parameters. The next section
+fits a second model on the same calibration years and evaluates both models
+and their mean. These demonstrations verify interfaces, not biological skill.
 
 For standalone scripts, the
 [calibration example](https://github.com/tomyun/Phenology.jl/blob/main/examples/calibrate.jl)

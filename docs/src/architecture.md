@@ -61,22 +61,22 @@ new general-purpose plotting features belong upstream in Cropbox.
 
 ## 2. Data to calibration to validation
 
-[![Workflow from weather and event observations through calibration, fitted parameters, held-out event estimates, trajectories, evaluation, visualization, and ordinary ensemble aggregation.](assets/diagrams/workflow.svg)](assets/diagrams/workflow.svg)
+[![Workflow from weather and event observations through calibration, fitted parameters, estimates for the validation seasons, trajectories, evaluation, visualization, and ordinary ensemble aggregation.](assets/diagrams/workflow.svg)](assets/diagrams/workflow.svg)
 
 The important boundary is the fitted result: it contains **optimized model
-parameters only**, not training weather, fixed parameters, season definitions,
+parameters only**, not calibration weather, fixed parameters, season definitions,
 or experiment metadata. Validation explicitly recomposes
 `config = (input, fixed, fitted)`. A domain-transfer experiment replaces `input`
 and selects new seasons; the fit itself does not hide that change.
 
-`normalize(observations, valid)` uses those same season windows and timezones
-to select and check held-out observations, returning `year`/`dos` for
+`normalize(observations, validation_seasons)` uses those same season windows and timezones
+to select and check validation observations, returning `year`/`dos` for
 Cropbox evaluation and plotting. Calibration calls the same normalization
-internally on its training seasons.
+on the calibration seasons.
 
 Experiment design remains user code: select sites, cultivars, event stages,
-training years, validation years, optimization budgets, and ensemble weights
-before evaluating held-out outcomes. `retrieve(JMAPhenology; ...)` supplies
+calibration years, validation years, optimization budgets, and ensemble weights
+before examining validation results. `retrieve(JMAPhenology; ...)` supplies
 observations, but quality filtering and cohort selection remain explicit table
 operations. There is no experiment registry, cross-validation object, or
 ensemble class in the public API.
@@ -143,8 +143,10 @@ Offline examples and reference fixtures use generated inputs or synthetic
 trajectories with documented provenance.
 The live example and integration suite retrieve public inputs at runtime and
 retain them only in memory. There are no observation datasets or third-party
-source archives in the distribution. Ignoring a path is not a substitute for
-reviewing the actual release contents. See [data sources](data.md).
+source archives in the distribution. Use `git archive HEAD` for a source
+snapshot, not a ZIP of the working directory. Ignore rules apply to untracked
+files; they do not remove older commits or protect data pasted into source.
+See [data sources](data.md).
 
 The documentation build renders the DOT sources into `docs/build/` alongside
 the HTML. These package diagrams are distinct from Cropbox's variable-level

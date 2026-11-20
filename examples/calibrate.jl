@@ -1,4 +1,4 @@
-# Calibrate one parameter, predict held-out years, and evaluate the result.
+# Calibrate one parameter and evaluate event dates in the validation years.
 
 using Cropbox, DataFrames, Dates, Phenology
 
@@ -13,16 +13,16 @@ truth = GD => (Rd = 120,)
 recorded = estimate(GD, years; config = (input, fixed, truth))
 observations = select(recorded, :year, :dos)
 
-train, valid = 2010:2016, 2017:2021
+calibration_years, validation_years = 2010:2016, 2017:2021
 fitted = calibrate(
-    GD, train, observations;
+    GD, calibration_years, observations;
     config = (input, fixed),
     parameters = (Rd = (60, 180),),
     optim = (MaxSteps = 100, TraceMode = :silent),
 )
-estimated = estimate(GD, valid; config = (input, fixed, fitted))
-heldout = normalize(observations, valid)
-rmse = evaluate(heldout, estimated; index = :year, target = :dos, metric = :rmse)
+estimated = estimate(GD, validation_years; config = (input, fixed, fitted))
+observed = normalize(observations, validation_years)
+rmse = evaluate(observed, estimated; index = :year, target = :dos, metric = :rmse)
 
 println("fitted: ", fitted[:DegreeDay])
 println("validation: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")

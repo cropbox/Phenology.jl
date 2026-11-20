@@ -1,7 +1,7 @@
 # Tutorial
 
-The main workflow is temperature → event estimate → calibration → held-out
-prediction → model comparison. Phenology keeps the data as ordinary tables
+The main workflow is temperature → event estimate → calibration → validation →
+model comparison. Phenology keeps the data as ordinary tables
 and uses Cropbox for simulation, fitting, scoring, and plotting.
 
 For a shorter interactive introduction, open
@@ -74,7 +74,7 @@ estimate(GD, s; config)
 `configure` sets the simulation window, whereas `Ds` sets this model's
 biological start. Both windows cover 1 January, so the actual event remains
 21 January. Its coordinate is now `dos = 21` because the season origin changed.
-Use the same season configuration when comparing observations and predictions.
+Use the same season configuration for observed and estimated dates.
 The weather table must cover every boundary through 31 May even if the event
 occurs earlier. See [`examples/estimate.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/estimate.jl).
 
@@ -255,12 +255,12 @@ The [visualization guide](visualization.md) adds model and validation comparison
 
 Keep the weather, fixed parameters, and fitted parameters separate. The fitted
 configuration deliberately contains no weather table, so applying it to another
-domain cannot accidentally reuse the training forcing.
+domain cannot accidentally reuse the calibration weather.
 
-### Prepare complete training and validation inputs
+### Prepare calibration and validation data
 
 Replace the constant forcing with generated seasonal temperatures covering
-**all** training and validation seasons. We create synthetic observations with
+**all** calibration and validation seasons. We create synthetic observations with
 known GD parameters to demonstrate the API, not to measure biological skill.
 This is the same setup as
 [`examples/calibrate.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/calibrate.jl).
@@ -276,8 +276,7 @@ recorded = estimate(GD, 2010:2021; config = (input, fixed, GD => (Rd = 120,)))
 observations = select(recorded, :year, :dos)
 @assert all(recorded.reached) # hide
 
-train, valid = 2010:2016, 2017:2021
-heldout = normalize(observations, valid)
+calibration_years, validation_years = 2010:2016, 2017:2021
 observations
 ```
 
@@ -286,11 +285,11 @@ site, cultivar, and event stage**. `normalize` selects the requested years,
 checks coverage and season windows, and converts numeric DOY or actual dates
 to the day-valued `dos` used by `estimate` and table-based `evaluate`.
 
-### Fit on training years only
+### Fit on the calibration years
 
 ```@example tutorial
 fitted = calibrate(
-    GD, train, observations;
+    GD, calibration_years, observations;
     config = (input, fixed),
     parameters = (Rd = (60, 180),),
     optim = (MaxSteps = 100, TraceMode = :silent),
@@ -305,20 +304,21 @@ not make independent fits. The small budget demonstrates the interface, not
 convergence. Event dates are discrete: different requirements can produce the same
 day, so a good fit need not recover exactly `Rd = 120`.
 
-### Predict and score held-out years
+### Compare observed and estimated dates for the validation years
 
 ```@example tutorial
 estimated = estimate(
-    GD, valid;
+    GD, validation_years;
     config = (input, fixed, fitted),
 )
 estimated
 ```
 
 ```@example tutorial
-@assert estimated.year == heldout.year && all(estimated.reached) # hide
+observed = normalize(observations, validation_years)
+@assert estimated.year == observed.year && all(estimated.reached) # hide
 rmse = evaluate(
-    heldout, estimated;
+    observed, estimated;
     index = :year, target = :dos, metric = :rmse,
 )
 (reached = count(estimated.reached), requested = nrow(estimated), rmse = rmse)
@@ -328,7 +328,7 @@ Observations require one finite, unique event row for every calibration `year`.
 This daily spring example uses `dos`; `date`, `time`, and same-year `doy`
 are also accepted. The same
 normalization works for cross-year and subdaily events below. Other years are
-ignored during fitting; `normalize(observations, valid)` applies the shared
+ignored during fitting; `normalize(observations, validation_years)` applies the shared
 checks to the validation cohort. For synthetic observations from default
 estimates, use `normalize(recorded, years)`. Select `target = :dos` only
 when the table contains additional date coordinates.
@@ -361,19 +361,19 @@ seasons = configure.(FixedDelay, 2019:2021; start = (12, 29), stop = (1, 5), tim
 observations = DataFrame(year = 2019:2021, date = Date.(2018:2020, 12, 30))
 fitted = calibrate(FixedDelay, seasons[1:2], observations;
     parameters = (De = (0, 6),), optim = (MaxSteps = 50, TraceMode = :silent))
-predicted = estimate(FixedDelay, seasons[3]; config = fitted,
+estimated = estimate(FixedDelay, seasons[3]; config = fitted,
     target = [:date, :dos, :reached])
-predicted
+estimated
 ```
 
 Native Cropbox table evaluation compares the columns supplied to it. Use the
-same normalization as calibration, now with the held-out season:
+same normalization as calibration, now with the validation season:
 
 ```@example winter
-scored = normalize(observations, seasons[3])
-rmse = evaluate(scored, predicted; index = :year, target = :dos)
-@assert rmse == 0u"d" && only(predicted.dos) == 2u"d" # hide
-(reached = count(predicted.reached), requested = nrow(predicted), rmse = rmse)
+observed = normalize(observations, seasons[3])
+rmse = evaluate(observed, estimated; index = :year, target = :dos)
+@assert rmse == 0u"d" && only(estimated.dos) == 2u"d" # hide
+(reached = count(estimated.reached), requested = nrow(estimated), rmse = rmse)
 ```
 
 Pass the same season configurations used for prediction: `normalize` uses
@@ -427,12 +427,12 @@ results = map((30u"minute", 1u"hr", 6u"hr", 1u"d")) do step
     times = collect(start:convert(Second, step):stop)
     met = DataFrame(time = times, temperature = fill(24.0, length(times)))
     season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step)
-    prediction = estimate(GD, season;
+    estimated = estimate(GD, season;
         config = (weather = met, Ds = -1, Tb = 0, Rd = 30.25),
         target = [:time, :dos, :reached])
-    prediction.step = [step]
-    prediction.rmse = [evaluate(observed, prediction; index = :year, target = :dos)]
-    prediction
+    estimated.step = [step]
+    estimated.rmse = [evaluate(observed, estimated; index = :year, target = :dos)]
+    estimated
 end
 comparison = vcat(results...)
 @assert all(comparison.reached) # hide
@@ -459,10 +459,10 @@ observations = DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 6, 15)])
 input = (weather = met, Ds = -1, Tb = 0)
 fitted = calibrate(GD, season, observations; config = input,
     parameters = (Rd = (29.5, 30.5),), optim = (MaxSteps = 50, TraceMode = :silent))
-prediction = estimate(GD, season; config = (input, fitted),
+estimated = estimate(GD, season; config = (input, fitted),
     target = [:time, :dos, :reached])
-@assert only(prediction.time) == ZonedDateTime(2020, 1, 1, 6, 15, tz"UTC") # hide
-prediction
+@assert only(estimated.time) == ZonedDateTime(2020, 1, 1, 6, 15, tz"UTC") # hide
+estimated
 ```
 
 Date-only observations mean local midnight, not noon. If a study represents
@@ -481,14 +481,14 @@ changing the support or update grid of nonconstant weather.
 
 ## 5. Compare models and form an ensemble
 
-Fit a second model to the **same training years**, then compare both on the
-same held-out years. Here DTS is the standard-temperature model: fix its start,
+Fit a second model to the **same calibration years**, then compare both on the
+same validation years. Here DTS is the standard-temperature model: fix its start,
 reference temperature, and temperature sensitivity, and fit only its requirement.
 
 ```@example tutorial
 fixed_dts = DTS => (Ds = 0, Ts = 10, Ea = 20)
 fitted_dts = calibrate(
-    DTS, train, observations;
+    DTS, calibration_years, observations;
     config = (input, fixed_dts), parameters = (Rd = (10, 150),),
     optim = (MaxSteps = 100, TraceMode = :silent),
 )
@@ -501,10 +501,10 @@ shared. `estimate` stacks member results; it does not average them:
 ```@example tutorial
 members = estimate(
     (GD => (fixed, fitted), DTS => (fixed_dts, fitted_dts)),
-    valid;
+    validation_years;
     config = input,
 )
-@assert nrow(members) == 2 * length(valid) # hide
+@assert nrow(members) == 2 * length(validation_years) # hide
 members
 ```
 
@@ -531,13 +531,13 @@ ensemble
 ```@example tutorial
 scores = combine(groupby(members, :model)) do member
     (; reached = count(member.reached), requested = nrow(member),
-        rmse = evaluate(heldout, member; index = :year, target = :dos, metric = :rmse))
+        rmse = evaluate(observed, member; index = :year, target = :dos, metric = :rmse))
 end
 push!(
     scores,
     (; model = :Mean, reached = count(ensemble.reached),
         requested = nrow(ensemble),
-        rmse = evaluate(heldout, ensemble; index = :year, target = :dos, metric = :rmse))
+        rmse = evaluate(observed, ensemble; index = :year, target = :dos, metric = :rmse))
 )
 scores
 ```
@@ -557,7 +557,7 @@ member averaging would require a different policy and a member-count report.
 An ensemble is not guaranteed to improve error. In particular, these synthetic
 observations were generated by GD, so this comparison cannot rank GD and DTS
 biologically. Choose models, bounds, and any learned ensemble weights using
-training data or an inner split, not these held-out scores.
+only the calibration years (with an inner split if needed), not the validation scores.
 
 [`examples/ensemble.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/ensemble.jl)
 shows the smaller aggregation-only pattern with specified parameters;
@@ -570,16 +570,16 @@ runs the daily model pool with defaults as a smoke test, not a fair skill rankin
 
 `model` identifies an equation system, not a particular fit. For repeated GD
 fits, add your own `member` label before stacking. This example contrasts the
-existing fit on all training years with a fit using only the early training
-years; neither uses the held-out observations:
+fit on all calibration years with one fitted to the first three. Both are
+evaluated on the same validation years:
 
 ```@example tutorial
 early_fitted = calibrate(GD, 2010:2012, observations;
     config = (input, fixed), parameters = (Rd = (60, 180),),
     optim = (MaxSteps = 100, TraceMode = :silent))
-tables = map((:all_training => fitted, :early_training => early_fitted)) do (member, fit)
-    predicted = estimate(GD, valid; config = (input, fixed, fit))
-    insertcols!(predicted, 1, :member => member)
+tables = map((:all_calibration_years => fitted, :early_calibration_years => early_fitted)) do (member, fit)
+    estimated = estimate(GD, validation_years; config = (input, fixed, fit))
+    insertcols!(estimated, 1, :member => member)
 end
 labeled = vcat(tables...)
 @assert nrow(unique(labeled, [:member, :year])) == nrow(labeled) # hide
@@ -589,7 +589,7 @@ labeled
 ```@example tutorial
 combine(groupby(labeled, :member)) do member
     (; reached = count(member.reached), requested = nrow(member),
-        rmse = evaluate(heldout, member; index = :year, target = :dos))
+        rmse = evaluate(observed, member; index = :year, target = :dos))
 end
 ```
 
@@ -659,12 +659,14 @@ temperature without registration, selects usable standard-species observations,
 and normalizes observed DOY to the validation seasons' `dos`. It fixes
 GD's start and base temperature, fits `Rd` on **2016–2018**, and predicts
 **2019–2020** with an explicit January-start season matching weather coverage.
-Its fitting budget, reach counts, and held-out RMSE are visible in
-[`examples/retrieve.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/retrieve.jl).
+The [example](https://github.com/tomyun/Phenology.jl/blob/main/examples/retrieve.jl)
+returns `observations` for all five years and `validation_observations` for
+the two seasons used by `estimate`. Compare the latter with `estimated` to
+reproduce the reported RMSE.
 
 This is a separate workflow: do not combine its years with the synthetic
-training split above. Downloads are not executed by Documenter or the default tests,
-and availability or provider revisions can change the result. The adapter
+calibration and validation years above. Documenter and the default tests do
+not download data. Provider availability or revisions can change the result. The adapter
 does not remove missing or excluded observations for you. Review JMA's nominal
 year, standard/substitute species, and station history before interpreting dates.
 NASA's gridded local-solar-day means are not station measurements or precisely

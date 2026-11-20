@@ -292,15 +292,16 @@ fitted = calibrate(
     GD, calibration_years, observations;
     config = (input, fixed),
     parameters = (Rd = (60, 180),),
+    seed = 0,
     optim = (MaxSteps = 100, TraceMode = :silent),
 )
 fitted[:DegreeDay]
 ```
 
 Only `Rd` is fitted; `Ds` and `Tb` remain fixed. The bounds are a deliberate
-choice for this toy problem, not recommended species parameters. Cropbox 0.4.2
-starts the optimizer from its own fixed seed: changing the caller's seed does
-not make independent fits. The small budget demonstrates the interface, not
+choice for this toy problem, not recommended species parameters. The example
+uses the default seed explicitly; change it to try another optimization start.
+The small step budget demonstrates the interface, not
 convergence. Event dates are discrete: different requirements can produce the same
 day, so a good fit need not recover exactly `Rd = 120`.
 

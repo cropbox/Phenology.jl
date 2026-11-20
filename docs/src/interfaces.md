@@ -349,9 +349,9 @@ visualize!(figure, observed, :year, :dos; kind = :scatter)
 ```
 
 The [visualization guide](visualization.md) gives executable accumulation,
-multi-model, and observation–prediction plots, including non-reach handling
-using the minimum supported Cropbox 0.4.2. Grouped long-table plots and
-observation–prediction comparisons need no plotting-specific data wrapper.
+multi-model, and observation–prediction plots, including non-reach handling.
+Grouped long-table plots and observation–prediction comparisons need no
+plotting-specific data wrapper.
 
 Argument order selects the fitting contract. Use
 `calibrate(Model, seasons, observations; ...)` for event dates and the
@@ -370,10 +370,11 @@ Give bounds for the selected model as a named tuple, e.g.
 mean 2–3 days whether supplied bare, as `FixedDelay => (...)`, or in its
 named configuration section. Use native Cropbox for multi-system searches.
 
-Cropbox 0.4.2 calls `Random.seed!(0)` immediately before starting its
-optimizer. A caller's `Random.seed!` or a simulation `seed` is **not** an
-independent optimization start. Use a separate RNG for generated weather
-or sampling years, and record the optimizer budget and package versions.
+Pass `seed` to `calibrate` itself, not inside `optim`. A fixed integer
+(default `0`) seeds the optimizer and each candidate simulation without
+advancing the caller's random stream. Use different integers for repeatable
+optimization starts, or `seed = nothing` to use the caller's stream.
+Record the seed, step budget, and package versions when comparing fits.
 
 The calibration loss is summed squared error in days, replacing each
 non-reached prediction with `penalty^2`. By default, `penalty = nothing` selects

@@ -2,8 +2,7 @@
 
 Phenology re-exports Cropbox's `visualize` and `visualize!` unchanged. Plot the
 tables returned by `simulate` and `estimate`; no plot-specific result type,
-recipe package, or additional dependency is needed. The executable examples
-below work with the minimum supported Cropbox **0.4.2**.
+recipe package, or additional dependency is needed.
 
 ## Accumulation and its threshold
 
@@ -178,4 +177,4 @@ delays belong in explicit sweeps, and sampled non-reach must not be disguised
 as an event at the horizon. Choose and report the analyzed reach domain; this
 exercise measures parameter sensitivity, not calibration or predictive skill.
 No additional Phenology analysis API or dependency is needed. General plotting
-call forms are documented in [Cropbox's visualization reference](https://github.com/cropbox/Cropbox.jl/blob/v0.4.2/docs/src/reference/visualization.md).
+call forms are documented in [Cropbox's visualization reference](https://github.com/cropbox/Cropbox.jl/blob/v0.4.3/docs/src/reference/visualization.md).

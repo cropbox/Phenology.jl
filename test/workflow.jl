@@ -924,6 +924,27 @@ end
     @test only(estimated.date) == only(observations.date)
 end
 
+@testset "calibration seeds and validation replay" begin
+    training, validation = configure.(GD, 2020:2021; start = (1, 1), stop = (1, 6))
+    met = vcat(weather(Date(2020, 1, 1), Date(2020, 1, 6); temperature = 10),
+        weather(Date(2021, 1, 1), Date(2021, 1, 6); temperature = 15))
+    fixed = (weather = met, Ds = 0, Tb = 5)
+    observed = DataFrame(year = [2020], date = [Date(2020, 1, 4)])
+    fit(; kwargs...) = calibrate(GD, training, observed; config = fixed,
+        parameters = (Rd = (8.0, 22.0),), optim = (MaxSteps = 40, TraceMode = :silent), kwargs...)
+
+    before = copy(Random.default_rng())
+    @test fit() == fit(; seed = 0)
+    fitted = fit(; seed = 71)
+    @test fitted == fit(; seed = 71)
+    @test copy(Random.default_rng()) == before
+    fit(; seed = nothing)
+    @test copy(Random.default_rng()) != before
+
+    event = estimate(GD, validation; config = (fixed, fitted), target = [:date, :reached])
+    @test only(event.reached) && only(event.date) == Date(2021, 1, 3)
+end
+
 @testset "subdaily calibration uses the same Cropbox event coordinate" begin
     times = collect(DateTime(2019, 12, 31):Minute(15):DateTime(2020, 1, 2))
     met = DataFrame(time = times, temperature = fill(24.0, length(times)))

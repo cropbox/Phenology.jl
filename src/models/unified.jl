@@ -9,8 +9,10 @@ The forcing requirement is `w * exp(k * chilling_at_cutoff)`. The cutoff
 `tc` is a whole-day delay from the season start, not the release date.
 Dormancy must be released by this cutoff. An event may precede it, so this is
 a retrospective model requiring temperatures through the cutoff even when the
-event is earlier. `cutoff_covered` requires its unambiguous local midnight to
-lie inside the season window; otherwise the event is reported as unreached.
+event is earlier. Only elapsed time before the cutoff's local midnight counts,
+including the part of a weather interval before that instant. If that midnight
+is ambiguous, nonexistent, or outside the season, `cutoff_covered` is false,
+`chilling_at_cutoff` is `NaN`, and the event is unreached.
 
 `ac`, `bc`, and `cc` control the chilling curvature, slope, and location;
 `bf` and `cf` control the forcing slope and inflection temperature.
@@ -27,9 +29,10 @@ not `chillR`'s subvector-index offset.
 @system Unified(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     chilling_cutoff: tc           => 100                           ~ preserve::int(parameter, round, u"d")
     cutoff_date(season_start, tc) => _offsetdate(season_start, tc) ~ preserve::date
-    cutoff_covered(d = cutoff_date, t0 = calendar.init, t1 = calendar.last) => begin
-        _covers_date(d, t0, t1)
-    end ~ preserve::bool
+    cutoff_time(d = cutoff_date, t0 = calendar.init, t1 = calendar.last) => begin
+        _season_midnight(d, t0, t1)
+    end ~ preserve::datetime(optional)
+    cutoff_covered(t = cutoff_time) => !isnothing(t) ~ preserve::bool
 
     chilling_curvature: ac   => 0.1   ~ preserve(parameter, u"K^-2")
     chilling_slope: bc       => -1    ~ preserve(parameter, u"K^-1")
@@ -51,20 +54,18 @@ not `chillR`'s subvector-index offset.
     chilling(chilling_rate)                        ~ accumulate
     dormancy_released(C = chilling, Cr) => C >= Cr ~ flag(once)
 
-    chilling_at_cutoff(
-        series = temperature_series,
-        d0 = season_start,
-        dc = cutoff_date,
-        dt = calendar.step,
-        ac,
-        bc,
-        cc,
-    ) => begin
-        interval_days = Cropbox.deunitfy(dt, u"d")
-        sum(eachrow(series); init = 0.0) do row
-            d0 <= Date(row.time) < dc || return 0.0
-            T = row.temperature * u"°C"
-            interval_days / (1 + exp(ac * (T - cc)^2 + bc * (T - cc)))
+    chilling_at_cutoff(series = temperature_series, cutoff = cutoff_time, ac, bc, cc) => begin
+        if isnothing(cutoff)
+            NaN
+        else
+            total = 0.0
+            for (t0, t1, temperature) in zip(series.time, Iterators.drop(series.time, 1), series.temperature)
+                t0 < cutoff || break
+                days = Cropbox.deunitfy(min(t1, cutoff) - t0, u"d")
+                T = temperature * u"°C"
+                total += days / (1 + exp(ac * (T - cc)^2 + bc * (T - cc)))
+            end
+            total
         end
     end ~ preserve
     release_by_cutoff(C = chilling_at_cutoff, Cr)     => C >= Cr        ~ preserve::bool

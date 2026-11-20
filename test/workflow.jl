@@ -405,9 +405,10 @@ end
 
         cutoff = only(eachrow(estimate(UN, s;
             config = (weather = met, tc = 1, Cr = 0.01, w = 0.001),
-            target = [:parameters_valid, :cutoff_covered, :reached, :dos])))
+            target = [:parameters_valid, :cutoff_covered, :chilling_at_cutoff, :reached, :dos])))
         @test cutoff.parameters_valid
         @test !cutoff.cutoff_covered && !cutoff.reached
+        @test isnan(cutoff.chilling_at_cutoff)
         @test isnan(cutoff.dos)
 
         # The next unambiguous midnight is accepted at the exact horizon.

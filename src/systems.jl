@@ -4,15 +4,15 @@ _wholedays(value) = round(Int, Cropbox.deunitfy(value, u"d"))
 _offsetdate(date::Date, offset) = date + Day(_wholedays(offset))
 _yearstart(year, offset) = _offsetdate(Date(year, 1, 1), offset)
 
-function _covers_date(date, first_time, last_time)
+function _season_midnight(date, first_time, last_time)
     time = try
         ZonedDateTime(DateTime(date), TimeZones.timezone(first_time))
     catch error
         error isa Union{TimeZones.AmbiguousTimeError, TimeZones.NonExistentTimeError} || rethrow()
         # A fitted date must not silently choose a DST occurrence or abort a search.
-        return false
+        return nothing
     end
-    first_time <= time <= last_time
+    first_time <= time <= last_time ? time : nothing
 end
 
 function _validate_season(event_year, season_start, first_time, last_time, step)
@@ -140,7 +140,7 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
 
     start_date => nothing ~ preserve::date(optional)
     start_covered(d0 = start_date, t0 = calendar.init, t1 = calendar.last) => begin
-        isnothing(d0) || _covers_date(d0, t0, t1)
+        isnothing(d0) || !isnothing(_season_midnight(d0, t0, t1))
     end ~ preserve::bool
     started(start_covered, d = date, d0 = start_date) => begin
         start_covered && (isnothing(d0) || d >= d0)

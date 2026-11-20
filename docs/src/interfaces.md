@@ -398,7 +398,7 @@ estimate(GD, seasons; config,
 | `parameters_valid = false` | The candidate violates the model's parameter domain. |
 | `start_covered = false` | The biological start's local midnight is outside `[init, last]`, or is ambiguous/nonexistent at a DST transition. |
 | `started = false` | Accumulation has not begun, either because the start is uncovered or because the trajectory has not reached it. |
-| `UN.cutoff_covered = false` | The retrospective chilling cutoff is not inside the season as an unambiguous local midnight. Request this state for UM. |
+| `UN.cutoff_covered = false` | In the Unified Model (`UN`), the retrospective chilling cutoff is not inside the season as an unambiguous local midnight. |
 | Valid parameters and covered boundaries, but `reached = false` | The model did not reach its event within this window; this is still not evidence of biological absence. |
 
 Coverage compares full zoned instants, not just their civil dates. A start at

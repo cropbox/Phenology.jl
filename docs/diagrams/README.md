@@ -5,7 +5,7 @@ to render them with Graphviz. The SVGs are in `docs/build/assets/diagrams/`;
 preview them there and commit only the sources.
 
 - `architecture.dot`: implementation ownership and selected dependencies;
-- `workflow.dot`: data contracts, fitting, held-out prediction, and analysis;
+- `workflow.dot`: data contracts, calibration, validation, and analysis;
 - `models.dot`: DSL composition and the complete exported model inventory.
 
 These are package-level diagrams, not the per-variable dependency graphs that

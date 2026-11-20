@@ -14,7 +14,7 @@ and offline examples use generated inputs; no observational datasets are bundled
 ## Try the notebook
 
 The [introductory notebook](examples/tutorial.ipynb) demonstrates estimation,
-simulation, plotting, calibration, and held-out evaluation with generated data.
+simulation, plotting, calibration, and validation with generated data.
 It runs offline after dependency installation and is saved without outputs.
 
 The Binder badge targets that notebook with a **Phenology** kernel. **The repository
@@ -103,7 +103,7 @@ can be requested with `target = [:doy, :dos, :reached]`. Cropbox handles the clo
 conversion at any configured step; see the [timestep example](examples/timestep.jl).
 See [event-date conventions](docs/src/interfaces.md#Event-dates-and-year-boundaries).
 `doy` is a display coordinate, not a lossless observation format. When using
-default predictions as synthetic observations, use `normalize(predicted, seasons)`.
+default predictions as synthetic observations, use `normalize(estimated, seasons)`.
 Select `target = :dos` explicitly if other date coordinates were also requested.
 
 Integer years use 1 October of the preceding year through 31 May. For another
@@ -141,26 +141,26 @@ Phenology-specific wrapper.
 
 Keep weather, fixed parameters, and fitted parameters separate when calibrating
 and validating. The following is an API sketch, not a continuation of the
-constant-temperature example: it assumes prepared `observations`, training
-seasons `train`, held-out seasons `valid`, and weather covering both cohorts.
+constant-temperature example: it assumes `observations` and weather covering both the
+`calibration_seasons` and the `validation_seasons`.
 The [tutorial](docs/src/tutorial.md) supplies these inputs and runs the complete
 workflow.
 
 ```julia
 input = TemperatureInput => (; weather = met)
 fixed = GD => (Ds = 0, Tb = 5)
-fitted = calibrate(GD, train, observations;
+fitted = calibrate(GD, calibration_seasons, observations;
     config = (input, fixed), parameters = (Rd = (50, 300),))
-estimated = estimate(GD, valid; config = (input, fixed, fitted))
-heldout = normalize(observations, valid)
-rmse = evaluate(heldout, estimated; index = :year, target = :dos)
+estimated = estimate(GD, validation_seasons; config = (input, fixed, fitted))
+observed = normalize(observations, validation_seasons)
+rmse = evaluate(observed, estimated; index = :year, target = :dos)
 ```
 
-Here `train` and `valid` select seasons. Each training year needs one observed
+Each calibration year needs one observed
 event, supplied as `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year
 `doy`, or continuous `dos`
 (one coordinate column). Calibration compares continuous event days;
-observations outside `train` are not used in fitting. Date-only observations
+observations from other years do not enter the fit. Date-only observations
 mean local midnight; use `time` to specify noon or another reference time.
 Selected events must fall within their configured season; out-of-window
 values are rejected, not silently reassigned to another calendar year.
@@ -169,7 +169,7 @@ requested years. Pass the same season configurations used for prediction;
 use `target = :date` (or another coordinate) when the observation table has
 multiple date representations.
 A fit contains only optimized parameters, never
-training weather or fixed values. The runnable
+calibration weather or fixed values. The runnable
 [calibration example](examples/calibrate.jl) supplies all inputs.
 
 Once each model has been fitted, the same `estimate` function stacks their
@@ -179,7 +179,7 @@ have already been prepared; retain both, since a fit does not store fixed values
 ```julia
 members = estimate(
     (GD => (fixed_gd, fitted_gd), DTS => (fixed_dts, fitted_dts)),
-    valid; config = input,
+    validation_seasons; config = input,
 )
 ```
 

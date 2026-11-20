@@ -243,10 +243,10 @@ end
     )).reached)
 
     # A metric over a non-reached season is loud rather than quietly smaller.
-    obs = DataFrame(year = [2020], dos = [3.0u"d"])
-    @test evaluate(obs, reached; index = :year, target = :dos, metric = :rmse) == 0u"d"
+    observed = DataFrame(year = [2020], dos = [3.0u"d"])
+    @test evaluate(observed, reached; index = :year, target = :dos, metric = :rmse) == 0u"d"
     @test isnan(Cropbox.deunitfy(
-        evaluate(obs, missed; index = :year, target = :dos, metric = :rmse), u"d",
+        evaluate(observed, missed; index = :year, target = :dos, metric = :rmse), u"d",
     ))
 
     # Invalid parameters degrade to non-occurrence, not to a confident date.
@@ -301,23 +301,23 @@ end
     met = weather(Date(2020, 1, 1), Date(2020, 1, 5))
     target = [:time, :dos, :parameters_valid, :start_covered, :started, :reached]
     for Ds in (-1, 0, 2, 4, 5)
-        predicted = only(eachrow(estimate(GD, s;
+        estimated = only(eachrow(estimate(GD, s;
             config = (weather = met, Ds = Ds, Tb = 5, Rd = 0), target)))
         covered = 0 <= Ds <= 4
-        @test predicted.parameters_valid
-        @test predicted.start_covered == predicted.started == predicted.reached == covered
-        @test predicted.time == ZonedDateTime(2020, 1, covered ? Ds + 1 : 5, tz"UTC")
-        @test covered ? predicted.dos == (Ds + 1)u"d" : isnan(predicted.dos)
-        @test isfinite(Phenology._eventloss(nothing, [s])([3u"d"], [predicted.dos]))
+        @test estimated.parameters_valid
+        @test estimated.start_covered == estimated.started == estimated.reached == covered
+        @test estimated.time == ZonedDateTime(2020, 1, covered ? Ds + 1 : 5, tz"UTC")
+        @test covered ? estimated.dos == (Ds + 1)u"d" : isnan(estimated.dos)
+        @test isfinite(Phenology._eventloss(nothing, [s])([3u"d"], [estimated.dos]))
     end
 
     # Complete input and a covered start do not imply a reachable requirement.
     for (Rd, valid, reached) in ((10, true, true), (1000, true, false), (-1, false, false))
-        predicted = only(eachrow(estimate(GD, s;
+        estimated = only(eachrow(estimate(GD, s;
             config = (weather = met, Ds = 0, Tb = 5, Rd = Rd), target)))
-        @test predicted.parameters_valid == valid
-        @test predicted.start_covered && predicted.started
-        @test predicted.reached == reached
+        @test estimated.parameters_valid == valid
+        @test estimated.start_covered && estimated.started
+        @test estimated.reached == reached
     end
 
     noon = @config(
@@ -330,10 +330,10 @@ end
     )
     # The civil date matches, but the first twelve hours of accumulation are absent.
     for model in (GD, GDD, SF, UF, BF, DTS, MPTS, UC, SQ, PA)
-        predicted = only(eachrow(estimate(model, noon;
+        estimated = only(eachrow(estimate(model, noon;
             config = (weather = noon_met, Ds = 0), target)))
-        @test !predicted.start_covered && !predicted.started && !predicted.reached
-        @test isnan(predicted.dos)
+        @test !estimated.start_covered && !estimated.started && !estimated.reached
+        @test isnan(estimated.dos)
     end
     daily_noon = @config(noon,
         Calendar => (last = ZonedDateTime(2020, 1, 3, 12, tz"UTC"),), Clock => (step = 1u"d",))
@@ -357,9 +357,9 @@ end
     autumn_times = collect(DateTime(2020, 10, 1, 12):Hour(12):DateTime(2021, 1, 1))
     autumn_met = DataFrame(time = autumn_times, temperature = fill(10.0, length(autumn_times)))
     for model in (CF, TwoStageChillingForcing, SM, PM, AM)
-        predicted = only(eachrow(estimate(model, autumn; config = (weather = autumn_met,), target)))
-        @test !predicted.start_covered && !predicted.started && !predicted.reached
-        @test isnan(predicted.dos)
+        estimated = only(eachrow(estimate(model, autumn; config = (weather = autumn_met,), target)))
+        @test !estimated.start_covered && !estimated.started && !estimated.reached
+        @test isnan(estimated.dos)
     end
 
     # These models start at the actual Calendar.init, without a separate date rule.
@@ -369,9 +369,9 @@ end
         PF => (yc = 1, zc = 2),
     )
         config = model == FixedDelay ? parameters : (weather = noon_met, parameters...)
-        predicted = only(eachrow(estimate(model, noon; config, target)))
-        @test predicted.start_covered && predicted.started && predicted.parameters_valid
-        model == PF || @test predicted.reached
+        estimated = only(eachrow(estimate(model, noon; config, target)))
+        @test estimated.start_covered && estimated.started && estimated.parameters_valid
+        model == PF || @test estimated.reached
     end
 
     # Candidate dates outside the window receive finite loss, not an exception.
@@ -396,12 +396,12 @@ end
         times = collect(first_time:Hour(1):last_time)
         met = DataFrame(time = times, temperature = fill(10.0, length(times)))
 
-        predicted = only(eachrow(estimate(GD, s;
+        estimated = only(eachrow(estimate(GD, s;
             config = (weather = met, Ds = dayofyear(date) - 1, Tb = 5, Rd = 0),
             target = [:parameters_valid, :start_covered, :started, :reached, :dos])))
-        @test predicted.parameters_valid
-        @test !predicted.start_covered && !predicted.started && !predicted.reached
-        @test isnan(predicted.dos)
+        @test estimated.parameters_valid
+        @test !estimated.start_covered && !estimated.started && !estimated.reached
+        @test isnan(estimated.dos)
 
         cutoff = only(eachrow(estimate(UN, s;
             config = (weather = met, tc = 1, Cr = 0.01, w = 0.001),
@@ -478,8 +478,8 @@ end
 
     # Caller-owned member labels distinguish repeated fits without a wrapper type.
     tables = map((:lower => (Rd = 10,), :higher => (Rd = 20,))) do (member, fitted)
-        predicted = estimate(GD, s; config = (input(met), (Ds = 0, Tb = 5), fitted))
-        insertcols!(predicted, 1, :member => member)
+        estimated = estimate(GD, s; config = (input(met), (Ds = 0, Tb = 5), fitted))
+        insertcols!(estimated, 1, :member => member)
     end
     labeled = vcat(tables...)
     @test propertynames(labeled) == [:member, :year, :dos, :reached]
@@ -561,13 +561,13 @@ end
 @testset "season-day names and origin" begin
     season = configure(FixedDelay, 2020; start = (12, 29), stop = (1, 5))
     target = [:doy, :day_of_year, :dos, :day_of_season, :reached]
-    predicted = estimate(FixedDelay, season; config = (De = 2,), target)
-    @test predicted.doy == predicted.day_of_year == [365]u"d"
-    @test predicted.dos == predicted.day_of_season == [3]u"d"
+    estimated = estimate(FixedDelay, season; config = (De = 2,), target)
+    @test estimated.doy == estimated.day_of_year == [365]u"d"
+    @test estimated.dos == estimated.day_of_season == [3]u"d"
     expected = DataFrame(year = [2020], dos = [3]u"d")
     for coordinate in (:dos, :day_of_season)
-        @test normalize(select(predicted, :year, coordinate), season) == expected
-        @test normalize(predicted, season; target = coordinate) == expected
+        @test normalize(select(estimated, :year, coordinate), season) == expected
+        @test normalize(estimated, season; target = coordinate) == expected
     end
     @test normalize(DataFrame(year = [2020], day_of_year = [1]), season).dos == [4]u"d"
 
@@ -600,9 +600,9 @@ end
 
 @testset "Cropbox clock and unitful event errors" begin
     first_time, last_time = DateTime(2019, 12, 31), DateTime(2020, 1, 3)
-    observed = DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 6, 15)])
-    scored = transform(
-        observed,
+    observations = DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 6, 15)])
+    expected = transform(
+        observations,
         :time =>
             ByRow(time ->
                 Cropbox.unitfy(ZonedDateTime(time, tz"UTC") -
@@ -619,25 +619,25 @@ end
         met = DataFrame(time = times, temperature = fill(24.0, length(times)))
         season = configure(GD, 2020; start = (12, 31), stop = (1, 3), step)
         config = (weather = met, Ds = -1, Tb = 0, Rd = 30.25)
-        predicted = estimate(GD, season; config, target)
-        @test only(predicted.reached)
-        @test only(predicted.time) == ZonedDateTime(expected_time, tz"UTC")
-        @test only(predicted.doy) == dayofyear(expected_time) * u"d"
+        estimated = estimate(GD, season; config, target)
+        @test only(estimated.reached)
+        @test only(estimated.time) == ZonedDateTime(expected_time, tz"UTC")
+        @test only(estimated.doy) == dayofyear(expected_time) * u"d"
 
-        training = normalize(observed, [season])
-        @test training.year == scored.year && only(training.dos) ≈ only(scored.dos)
-        error = evaluate(scored, predicted; index = :year, target = :dos)
-        @test error ≈ expected_time - only(observed.time)
-        @test Phenology._eventloss(366u"d")(predicted.dos, scored.dos) ≈
+        observed = normalize(observations, [season])
+        @test observed.year == expected.year && only(observed.dos) ≈ only(expected.dos)
+        error = evaluate(observed, estimated; index = :year, target = :dos)
+        @test error ≈ expected_time - only(observations.time)
+        @test Phenology._eventloss(366u"d")(estimated.dos, observed.dos) ≈
             abs2(Cropbox.deunitfy(error, u"d"))
-        hours = transform(scored, :dos => ByRow(t -> Cropbox.unitfy(t, u"hr")) => :dos)
-        @test evaluate(hours, predicted; index = :year, target = :dos) ≈ error
+        hours = transform(observed, :dos => ByRow(t -> Cropbox.unitfy(t, u"hr")) => :dos)
+        @test evaluate(hours, estimated; index = :year, target = :dos) ≈ error
 
         # The adapter must not introduce a second simulation or integration path.
         native = Cropbox.simulate(GD;
             config = @config(season, GD => config), index = :year, target,
             stop = :stop, snap = :stop, verbose = false)
-        @test native == predicted
+        @test native == estimated
         trajectory = simulate(GD, season;
             config = (config..., Rd = 1e6), target = [:time, :forcing])
         @test last(trajectory.forcing) ≈ 24u"K" * (last_time - first_time)
@@ -654,8 +654,8 @@ end
     # An elapsed day stays 24 hours when the civil clock moves forward.
     dst = configure(FixedDelay, 2020; start = (3, 7), stop = (3, 10),
         step = 1u"hr", timezone = tz"America/New_York")
-    predicted = estimate(FixedDelay, dst; config = (De = 2,), target)
-    @test only(predicted.time) == ZonedDateTime(2020, 3, 9, 1, tz"America/New_York")
+    estimated = estimate(FixedDelay, dst; config = (De = 2,), target)
+    @test only(estimated.time) == ZonedDateTime(2020, 3, 9, 1, tz"America/New_York")
     midnight = DataFrame(
         year = [2020],
         dos = [Cropbox.unitfy(
@@ -667,7 +667,7 @@ end
     doy = normalize(DataFrame(year = [2020], doy = [69]), [dst])
     @test midnight.year == doy.year && only(midnight.dos) ≈ only(doy.dos)
     @test only(midnight.dos) ≈ 3u"d" - 1u"hr"
-    @test evaluate(midnight, predicted; index = :year, target = :dos) ≈ 1u"hr"
+    @test evaluate(midnight, estimated; index = :year, target = :dos) ≈ 1u"hr"
     for endpoint in (Date(2020, 3, 7), Date(2020, 3, 10))
         instant = ZonedDateTime(DateTime(endpoint), tz"America/New_York")
         day = float(Cropbox.unitfy(instant - ZonedDateTime(2020, 3, 7, tz"America/New_York") + 1u"d", u"d"))
@@ -720,20 +720,20 @@ end
 
     winter = configure.(FixedDelay, 2019:2021; start = (12, 29), stop = (1, 5))
     recorded = DataFrame(year = 2019:2021, date = Date.(2018:2020, 12, 30))
-    training = normalize(recorded, winter[1:2])
+    calibration_observations = normalize(recorded, winter[1:2])
     Random.seed!(17)
     raw_fit = calibrate(FixedDelay, winter[1:2], recorded;
         parameters = (De = (0, 6),), optim = (MaxSteps = 50, TraceMode = :silent))
     Random.seed!(17)
-    normalized_fit = calibrate(FixedDelay, winter[1:2], training;
+    normalized_fit = calibrate(FixedDelay, winter[1:2], calibration_observations;
         parameters = (De = (0, 6),), optim = (MaxSteps = 50, TraceMode = :silent))
     @test raw_fit == normalized_fit
-    predicted = estimate(FixedDelay, winter[3]; config = raw_fit)
-    @test evaluate(normalize(recorded, winter[3]), predicted;
+    estimated = estimate(FixedDelay, winter[3]; config = raw_fit)
+    @test evaluate(normalize(recorded, winter[3]), estimated;
         index = :year, target = :dos) == 0u"d"
-    @test normalize(predicted, winter[3]) ==
+    @test normalize(estimated, winter[3]) ==
         normalize(recorded, winter[3])
-    replay_fit = calibrate(FixedDelay, winter[3], predicted;
+    replay_fit = calibrate(FixedDelay, winter[3], estimated;
         parameters = (De = (0.6, 1.4),), optim = (MaxSteps = 1, TraceMode = :silent))
     @test Cropbox.option(replay_fit, :FixedDelay, :De) == 1u"d"
     missed = estimate(FixedDelay, winter[3]; config = (De = 10,))
@@ -794,7 +794,7 @@ end
         @test_throws ArgumentError normalize(observations, seasons[1:1])
     end
 
-    # Terminal dates with reached=false are not observations; held-out gaps stay irrelevant.
+    # Terminal dates with reached=false are not observations; gaps in unrequested years are ignored.
     extended = DataFrame(year = [2020, 2021, 2022, 2022],
         date = [Date(2019, 12, 30), Date(2020, 12, 31), missing, missing],
         reached = [true, true, false, missing])
@@ -878,9 +878,9 @@ end
     noon = normalize(DataFrame(year = [2020], time = [DateTime(2020, 1, 1, 12)]), [hourly])
     @test only(noon.dos - midnight.dos) == 12u"hr"
     met = hourly_weather(DateTime(2020, 1, 1), DateTime(2020, 1, 3); temperature = 24.0)
-    predicted = estimate(GD, hourly; config = (weather = met, Ds = 0, Tb = 0, Rd = 12), target = [:dos, :reached])
-    @test evaluate(midnight, predicted; index = :year, target = :dos) == 12u"hr"
-    @test evaluate(noon, predicted; index = :year, target = :dos) == 0u"d"
+    estimated = estimate(GD, hourly; config = (weather = met, Ds = 0, Tb = 0, Rd = 12), target = [:dos, :reached])
+    @test evaluate(midnight, estimated; index = :year, target = :dos) == 12u"hr"
+    @test evaluate(noon, estimated; index = :year, target = :dos) == 0u"d"
 end
 
 @testset "nonreach penalty dominates in-window errors" begin
@@ -904,9 +904,9 @@ end
     end
     fitted = calibrate(FixedDelay, leap, observations;
         parameters = (De = (0, 2),), optim = (MaxSteps = 50, TraceMode = :silent))
-    predicted = estimate(FixedDelay, leap; config = fitted, target = [:date, :reached])
-    @test only(predicted.reached)
-    @test only(predicted.date) == only(observations.date)
+    estimated = estimate(FixedDelay, leap; config = fitted, target = [:date, :reached])
+    @test only(estimated.reached)
+    @test only(estimated.date) == only(observations.date)
 end
 
 @testset "subdaily calibration uses the same Cropbox event coordinate" begin
@@ -992,20 +992,20 @@ end
     @test Cropbox.option(fitted, :FixedDelay, :De) == 3u"d"
     @test estimate(FixedDelay, seasons; config = fitted).dos == fill(4.0u"d", 2)
 
-    # Only training rows are fitted/validated; held-out gaps and duplicate
-    # records cannot change a fit, and the caller's observation table is intact.
+    # Missing or duplicate events outside the calibration years cannot change
+    # the fit, and the caller's observation table is not modified.
     extended = DataFrame(
         year = [2020, 2021, 2022, 2022, 2023],
         doy = [4.0, 4.0, missing, NaN, Inf],
-        note = ["train", "train", "held out", "held out", "held out"],
+        note = ["calibration", "calibration", "other", "other", "other"],
     )
     before = deepcopy(extended)
     selected = normalize(extended, seasons)
     @test selected == DataFrame(year = [2020, 2021], dos = [4.0, 4.0]u"d")
     @test isequal(extended, before)
-    fit_with_holdout = calibrate(FixedDelay, seasons, extended;
+    fit_with_extra_years = calibrate(FixedDelay, seasons, extended;
         parameters = (De = (-5, 8),), optim = (MaxSteps = 50, TraceMode = :silent))
-    @test Cropbox.option(fit_with_holdout, :FixedDelay, :De) == 3u"d"
+    @test Cropbox.option(fit_with_extra_years, :FixedDelay, :De) == 3u"d"
     @test isequal(extended, before)
     for invalid in (missing, NaN, Inf, 0.0, 367.0)
         @test_throws ArgumentError normalize(

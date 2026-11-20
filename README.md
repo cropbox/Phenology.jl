@@ -30,8 +30,9 @@ in repo2docker's default Ubuntu 24.04 build. No custom base image is published,
 and there is no duplicated Cropbox version constraint, bundled dataset, or
 credential. Keep restricted data and API keys out of public Binder sessions.
 The first image build can take several minutes.
-The root `.dockerignore` also excludes local research folders and development
-manifests from the build context when building from a working checkout.
+The build context contains only `Project.toml`, the package source, the example
+scripts, and the output-free notebook. It does not include the manual, research
+files, or local manifests.
 
 Cropbox 0.4 uses Makie for notebook figures and Symbolics for symbolic
 calculations. No SymPy/PyCall setup or WebIO extension is needed.
@@ -276,3 +277,16 @@ instantiated development checkout.
 KMA is skipped without an API key. Only the opt-in live suite contacts data
 providers; it does not save retrieved data. Package tests and documentation
 examples run without contacting providers.
+
+### Build the manual
+
+From the root of a clean checkout, without a local development `docs/Manifest.toml`:
+
+```sh
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+julia --project=docs docs/make.jl
+```
+
+Open `docs/build/index.html`. Git keeps the Markdown pages, DOT diagrams and
+build code, not the rendered HTML or SVGs. The docs environment uses this
+checkout and supplies Graphviz; no separate `dot` installation is needed.

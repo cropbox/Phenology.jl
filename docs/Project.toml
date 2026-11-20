@@ -3,11 +3,16 @@ Cropbox = "a904b226-abf1-11e9-2713-059ba252a964"
 DataFrames = "a93c6f00-e57d-5684-b7b6-d8193f3e46c0"
 Dates = "ade2ca70-3891-5945-98fb-dc099432e06a"
 Documenter = "e30172f5-a6a5-5a46-863b-614d45cd2de4"
+Graphviz_jll = "3c863552-8265-54e4-a6dc-903eb78fde85"
 Phenology = "61a065f3-16c0-428a-bedc-b7714221d912"
 Statistics = "10745b16-79ce-11e8-11f9-7d13ad32a3b2"
 TimeZones = "f269a46b-ccf7-5d73-abea-4c690281aa53"
 
+[sources]
+Phenology = {path = ".."}
+
 [compat]
 DataFrames = "1"
 Documenter = "1"
+Graphviz_jll = "15"
 TimeZones = "1"

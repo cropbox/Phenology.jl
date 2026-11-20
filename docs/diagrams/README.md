@@ -1,20 +1,11 @@
 # Architecture diagrams
 
-The DOT files are the editable sources; the SVGs in
-`docs/src/assets/diagrams/` are checked-in documentation assets. Regenerate
-them from the repository root with:
-
-```sh
-julia docs/diagrams/render.jl
-```
-
-This requires Graphviz `dot` on `PATH` (or an explicit binary path in
-`PHENOLOGY_GRAPHVIZ`). It is an optional authoring tool, not a new package
-dependency. Normal documentation builds only read the SVGs. Open all three regenerated
-figures and check labels, edge routing, and legibility before committing them.
+Edit the DOT files here. [Build the manual](../../README.md#build-the-manual)
+to render them with Graphviz. The SVGs are in `docs/build/assets/diagrams/`;
+preview them there and commit only the sources.
 
 - `architecture.dot`: implementation ownership and selected dependencies;
-- `workflow.dot`: data contracts, fitting, held-out prediction, and analysis;
+- `workflow.dot`: data contracts, calibration, validation, and analysis;
 - `models.dot`: DSL composition and the complete exported model inventory.
 
 These are package-level diagrams, not the per-variable dependency graphs that

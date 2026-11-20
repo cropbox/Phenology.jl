@@ -1,7 +1,7 @@
 # Opt-in downloads, kept in memory: julia --project=. examples/retrieve.jl
 # JMA Tokyo cherry full bloom + NASA POWER gridded daily temperature.
 # A workflow demonstration, not a station-weather or model-skill benchmark.
-using Cropbox, DataFrames, Dates, Phenology, Random, TimeZones
+using Cropbox, DataFrames, Dates, Phenology, TimeZones
 
 recorded = retrieve(JMAPhenology; station = 662, item = 5, start = 2016, stop = 2020)
 # Keep standard-species observations, including nearby reference trees.
@@ -13,18 +13,16 @@ met = retrieve(NASAPower; latitude = 35.69, longitude = 139.75,
     start = Date(2016, 1, 1), stop = Date(2020, 5, 31), time_standard = :lst)
 input = TemperatureInput => (; weather = met)
 fixed = GD => (Ds = 0, Tb = 5)
-train = configure.(GD, 2016:2018; start = (1, 1), timezone = tz"Asia/Tokyo")
-valid_years = 2019:2020
-valid = configure.(GD, valid_years; start = (1, 1), timezone = tz"Asia/Tokyo")
+calibration_seasons = configure.(GD, 2016:2018; start = (1, 1), timezone = tz"Asia/Tokyo")
+validation_seasons = configure.(GD, 2019:2020; start = (1, 1), timezone = tz"Asia/Tokyo")
 
-Random.seed!(42)
-fitted = calibrate(GD, train, observations;
+fitted = calibrate(GD, calibration_seasons, observations;
     config = (input, fixed), parameters = (Rd = (50, 600),),
     optim = (MaxSteps = 40, TraceMode = :silent))
-estimated = estimate(GD, valid; config = (input, fixed, fitted))
-heldout = normalize(observations, valid)
-rmse = evaluate(heldout, estimated; index = :year, target = :dos, metric = :rmse)
+estimated = estimate(GD, validation_seasons; config = (input, fixed, fitted))
+observed = normalize(observations, validation_seasons)
+rmse = evaluate(observed, estimated; index = :year, target = :dos, metric = :rmse)
 
-println("JMA observations: ", nrow(observations), "; fitting years: 2016–2018")
+println("JMA observations: ", nrow(observations), "; calibration years: 2016–2018")
 println("validation 2019–2020: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")
-(; recorded, observations, met, fitted, estimated, rmse)
+(; recorded, observations, met, fitted, validation_observations = observed, estimated, rmse)

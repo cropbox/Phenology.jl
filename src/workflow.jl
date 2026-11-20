@@ -189,8 +189,8 @@ or nonexistent local times at DST transitions. Conversion uses elapsed time,
 not civil-day subtraction or the number of model steps.
 
 ```julia
-heldout = normalize(observations, valid)
-evaluate(heldout, estimated; index = :year, target = :dos)
+observed = normalize(observations, validation_seasons)
+evaluate(observed, estimated; index = :year, target = :dos)
 ```
 """
 function normalize(observations::AbstractDataFrame, seasons; target = nothing)
@@ -223,7 +223,7 @@ function normalize(observations::AbstractDataFrame, seasons; target = nothing)
         "requested seasons must have unique years",
     ))
     byyear = Dict(zip(requested, configs))
-    # Held-out gaps must not prevent a fit to complete training observations.
+    # Observations in other years may be missing or duplicated.
     selected = observations[in.(observations.year, Ref(requested)), :]
     years = selected.year
     length(unique(years)) == length(years) || throw(ArgumentError(
@@ -322,13 +322,14 @@ Observations follow the [`normalize`](@ref) contract: integer season `year`
 identifiers and exactly one of `date`, `time`, `doy`, or `dos`. To select from
 multiple coordinate columns, normalize the table with an explicit `target` first.
 
-Normalization selects the fitted years, checks complete observation coverage
+Normalization selects the calibration years, checks complete observation coverage
 and season windows, and converts to continuous `dos` without rounding
-predictions to civil dates. Use the same operation on held-out observations
-before native Cropbox evaluation. Input tables are not modified.
+predictions to civil dates. Use the same operation on the validation seasons
+before comparing observed and estimated dates with Cropbox. Input tables are not modified.
 
-Bounds are explicit, e.g. `parameters = (Rd = (50, 300),)`. Bare tuples are
-scoped to `Model`. The result contains fitted values as actually applied,
+Bounds are for parameters of the selected model, e.g. `parameters = (Rd = (50, 300),)`.
+Plain numbers use the model's declared units; compatible quantities are converted.
+The result contains fitted values as actually applied,
 including whole-day rounding, but no weather or fixed parameters. Recompose
 them for validation with `config = (input, fixed, fitted)`.
 
@@ -337,7 +338,7 @@ uses the longest fitted season's elapsed duration plus one day, including
 leap days and DST. An explicit penalty must be finite, positive, and greater
 than every fitted season's elapsed duration, so non-reach cannot cost less
 than an in-window event error. Set one explicit penalty when comparing losses
-across training cohorts with different season lengths.
+across calibration datasets with different season lengths.
 
 Optimizer options pass through. The adapter owns `configs`, `index`,
 `target`, `metric`, `stop`, `snap`, `snatch`, `long`, and `pareto`;
@@ -360,14 +361,19 @@ function calibrate(
         "calibrate",
     )
     configs = _seasonconfigs(S, seasons, config)
-    training = normalize(observations, configs)
+    observed = normalize(observations, configs)
+    bounds = _modelconfig(S, parameters; purpose = "calibration parameters")
+    length(bounds) == 1 && haskey(bounds, nameof(S)) && !isempty(bounds[nameof(S)]) ||
+        throw(ArgumentError("calibration parameters must be nonempty bounds for $S"))
+    # Config keys are symbols. Use the actual type for unit conversion, even outside Main.
+    bounds = configure(S => bounds[nameof(S)])
     fitted = Cropbox.calibrate(
         S,
-        training,
+        observed,
         configs;
         index = :year,
         target = :dos,
-        parameters = _modelconfig(S, parameters; purpose = "calibration parameters"),
+        parameters = bounds,
         metric = _eventloss(penalty, configs),
         stop = :stop,
         snap = :stop,

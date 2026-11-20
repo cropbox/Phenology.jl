@@ -1,14 +1,8 @@
-# Allow only package code, documentation, and runnable examples into the image.
+# Binder needs the package and runnable examples, not a copy of the checkout.
 **
 !Project.toml
-!README.md
-!src/
-!src/**
-!examples/
+!src/**/*.jl
 !examples/*.jl
 !examples/tutorial.ipynb
-!docs/
-!docs/src/
-!docs/src/**
-!.binder/
-!.binder/Dockerfile
+# Do not admit the contents of a directory named like a source file.
+**/*.*/**

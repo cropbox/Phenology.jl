@@ -27,8 +27,8 @@ visualize!(figure, ensemble, :year, :dos; kind = :scatterline, name = "Mean")
 # The model name cannot distinguish two fits of GD. Label each table before stacking.
 # These illustrative parameters can be replaced by separately calibrated Config values.
 tables = map((:lower => (Rd = 100,), :higher => (Rd = 120,))) do (member, fitted)
-    predicted = estimate(GD, 2020:2021; config = (input, (Ds = 0, Tb = 5), fitted))
-    insertcols!(predicted, 1, :member => member)
+    estimated = estimate(GD, 2020:2021; config = (input, (Ds = 0, Tb = 5), fitted))
+    insertcols!(estimated, 1, :member => member)
 end
 labeled = vcat(tables...)
 @assert nrow(unique(labeled, [:member, :year])) == nrow(labeled)

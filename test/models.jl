@@ -520,12 +520,12 @@ end
     met = weather(Date(2020, 1, 1), Date(2020, 1, 3))
     fixed = (ac = 0, bc = 0, bf = 0, Cr = 0.25, k = -1, w = 0.1)
     for tc in (-1, 0, 1, 2, 3)
-        predicted = only(eachrow(estimate(UN, s; config = (weather = met, fixed..., tc = tc),
+        estimated = only(eachrow(estimate(UN, s; config = (weather = met, fixed..., tc = tc),
             target = [:parameters_valid, :cutoff_covered, :reached, :dos])))
-        @test predicted.parameters_valid == (tc > 0)
-        @test predicted.cutoff_covered == (0 <= tc <= 2)
-        @test predicted.reached == (1 <= tc <= 2)
-        @test isfinite(Phenology._eventloss(nothing, [s])([2u"d"], [predicted.dos]))
+        @test estimated.parameters_valid == (tc > 0)
+        @test estimated.cutoff_covered == (0 <= tc <= 2)
+        @test estimated.reached == (1 <= tc <= 2)
+        @test isfinite(Phenology._eventloss(nothing, [s])([2u"d"], [estimated.dos]))
     end
 
     observed = DataFrame(year = [2020], date = [Date(2020, 1, 2)])

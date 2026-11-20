@@ -7,9 +7,15 @@ files; they do not introduce submodules or an additional model hierarchy.
 
 ## 1. Implementation and ownership
 
-[![Package architecture: user code calls the Phenology data, season and event interfaces; scientific systems and workflow methods use Cropbox.](assets/diagrams/architecture.svg)](assets/diagrams/architecture.svg)
+```@setup diagrams
+include("../diagrams/render.jl")
+render_diagrams("assets/diagrams")
+```
 
-Select a diagram to open its full-size vector image.
+The [DOT sources](https://github.com/tomyun/Phenology.jl/tree/main/docs/diagrams)
+are in the repository. In the built manual, select a diagram to open its full-size SVG.
+
+[![Package architecture: user code calls the Phenology data, season and event interfaces; scientific systems and workflow methods use Cropbox.](assets/diagrams/architecture.svg)](assets/diagrams/architecture.svg)
 
 The arrows show selected dependencies, not the sequence of every operation.
 In particular, `retrieve` and `resample` are optional: an ordinary user-supplied
@@ -43,9 +49,8 @@ JSON instead of maintaining a second JSON stack through JSON3 and StructTypes.
 Packages used directly remain explicit dependencies; they are not accessed
 through Cropbox's private imports merely to shorten `Project.toml`.
 
-Aqua is test-only and Documenter belongs to the documentation environment.
-The checked-in diagrams need Graphviz only when regenerated; Cropbox also
-includes Graphviz in its own dependency graph. Reducing Cropbox's plotting,
+Aqua is test-only. The documentation environment uses Documenter and Graphviz
+to build the manual and its diagrams. Reducing Cropbox's plotting,
 interactive UI, or symbolic-solver dependencies requires a separate upstream
 change, not another Phenology workflow implementation.
 
@@ -56,22 +61,22 @@ new general-purpose plotting features belong upstream in Cropbox.
 
 ## 2. Data to calibration to validation
 
-[![Workflow from weather and event observations through calibration, fitted parameters, held-out event estimates, trajectories, evaluation, visualization, and ordinary ensemble aggregation.](assets/diagrams/workflow.svg)](assets/diagrams/workflow.svg)
+[![Workflow from weather and event observations through calibration, fitted parameters, estimates for the validation seasons, trajectories, evaluation, visualization, and ordinary ensemble aggregation.](assets/diagrams/workflow.svg)](assets/diagrams/workflow.svg)
 
 The important boundary is the fitted result: it contains **optimized model
-parameters only**, not training weather, fixed parameters, season definitions,
+parameters only**, not calibration weather, fixed parameters, season definitions,
 or experiment metadata. Validation explicitly recomposes
 `config = (input, fixed, fitted)`. A domain-transfer experiment replaces `input`
 and selects new seasons; the fit itself does not hide that change.
 
-`normalize(observations, valid)` uses those same season windows and timezones
-to select and check held-out observations, returning `year`/`dos` for
+`normalize(observations, validation_seasons)` uses those same season windows and timezones
+to select and check validation observations, returning `year`/`dos` for
 Cropbox evaluation and plotting. Calibration calls the same normalization
-internally on its training seasons.
+on the calibration seasons.
 
 Experiment design remains user code: select sites, cultivars, event stages,
-training years, validation years, optimization budgets, and ensemble weights
-before evaluating held-out outcomes. `retrieve(JMAPhenology; ...)` supplies
+calibration years, validation years, optimization budgets, and ensemble weights
+before examining validation results. `retrieve(JMAPhenology; ...)` supplies
 observations, but quality filtering and cohort selection remain explicit table
 operations. There is no experiment registry, cross-validation object, or
 ensemble class in the public API.
@@ -129,28 +134,20 @@ Phenology.jl/
 ├── test/                       API, input, workflow and equation checks
 │   └── fixtures/              Synthetic independent-reference trajectories
 ├── examples/                   Offline workflows + opt-in live retrieve.jl
-├── docs/
-│   ├── src/                   Documenter pages and rendered SVG diagrams
-│   └── diagrams/              Editable diagram sources and renderer
-└── .github/workflows/          Offline CI, docs build, manual live-data checks
+└── docs/
+    ├── src/                   Markdown sources for the manual
+    └── diagrams/              Editable diagram sources and renderer
 ```
 
-Local `paper/`, `research/`, `data/`, `output/`, and `tmp/` directories,
-environment manifests, and `docs/build/` are excluded from the GitHub tree and
-its package history. They may exist in a development checkout but are not
-required to install, test, or document the package. Documentation CI builds
-the site without deploying it to GitHub Pages.
-
-Adjacent historical workspaces and their restricted data are not runtime
-dependencies or distributable fixtures. Offline examples and reference fixtures
-use generated inputs or synthetic trajectories with documented provenance.
+Offline examples and reference fixtures use generated inputs or synthetic
+trajectories with documented provenance.
 The live example and integration suite retrieve public inputs at runtime and
 retain them only in memory. There are no observation datasets or third-party
-source archives in the distribution. Ignoring a path is not a substitute for
-reviewing the actual release contents. See [data sources](data.md).
+source archives in the distribution. Use `git archive HEAD` for a source
+snapshot, not a ZIP of the working directory. Ignore rules apply to untracked
+files; they do not remove older commits or protect data pasted into source.
+See [data sources](data.md).
 
-The diagrams are maintained in `docs/diagrams/*.dot`; regenerate their SVGs
-with `julia docs/diagrams/render.jl` (Graphviz `dot` must be available).
-Documentation builds use
-the checked-in SVGs without regenerating them. These package diagrams are
-distinct from Cropbox's variable-level dependency graph for a single model.
+The documentation build renders the DOT sources into `docs/build/` alongside
+the HTML. These package diagrams are distinct from Cropbox's variable-level
+dependency graph for a single model.

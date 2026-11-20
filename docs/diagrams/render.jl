@@ -1,12 +1,10 @@
-# Run from the repository root: julia docs/diagrams/render.jl
-# Graphviz is an optional authoring tool, not a package/runtime dependency.
-dot = get(ENV, "PHENOLOGY_GRAPHVIZ", "dot")
+using Graphviz_jll: dot
 
-output = joinpath(@__DIR__, "..", "src", "assets", "diagrams")
-mkpath(output)
-for name in ("architecture", "workflow", "models")
-    source = joinpath(@__DIR__, "$name.dot")
-    target = joinpath(output, "$name.svg")
-    run(`$dot -Tsvg $source -o $target`)
-    println(target)
+function render_diagrams(output)
+    mkpath(output)
+    for source in filter(endswith(".dot"), readdir(@__DIR__; join = true))
+        name = first(splitext(basename(source)))
+        svg = joinpath(output, "$name.svg")
+        run(`$(dot()) -Tsvg $source -o $svg`)
+    end
 end

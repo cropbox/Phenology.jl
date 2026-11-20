@@ -6,8 +6,9 @@ equations, parameters, units, and provenance in one source file. Cropbox provide
 simulation, calibration, evaluation, and visualization; Phenology adds season
 configuration, event-date estimates, and optional data adapters.
 
-Start with a daily estimate below. The [tutorial](docs/src/tutorial.md) then
-walks through simulation, calibration, and held-out evaluation with generated data.
+Start with the daily estimate below, then try the [tutorial](docs/src/tutorial.md)
+for simulation, calibration, and validation. These examples use generated weather;
+no observational datasets are bundled.
 
 ## Install and run from a checkout
 
@@ -59,7 +60,7 @@ can be requested with `target = [:doy, :dos, :reached]`. Cropbox handles the clo
 conversion at any configured step; see the [timestep example](examples/timestep.jl).
 See [event-date conventions](docs/src/interfaces.md#Event-dates-and-year-boundaries).
 `doy` is a display coordinate, not a lossless observation format. When using
-default predictions as synthetic observations, use `normalize(predicted, seasons)`.
+default predictions as synthetic observations, use `normalize(estimated, seasons)`.
 Select `target = :dos` explicitly if other date coordinates were also requested.
 
 Integer years use 1 October of the preceding year through 31 May. For another
@@ -97,26 +98,26 @@ Phenology-specific wrapper.
 
 Keep weather, fixed parameters, and fitted parameters separate when calibrating
 and validating. The following is an API sketch, not a continuation of the
-constant-temperature example: it assumes prepared `observations`, training
-seasons `train`, held-out seasons `valid`, and weather covering both cohorts.
+constant-temperature example: it assumes `observations` and weather covering both the
+`calibration_seasons` and the `validation_seasons`.
 The [tutorial](docs/src/tutorial.md) supplies these inputs and runs the complete
 workflow.
 
 ```julia
 input = TemperatureInput => (; weather = met)
 fixed = GD => (Ds = 0, Tb = 5)
-fitted = calibrate(GD, train, observations;
+fitted = calibrate(GD, calibration_seasons, observations;
     config = (input, fixed), parameters = (Rd = (50, 300),))
-estimated = estimate(GD, valid; config = (input, fixed, fitted))
-heldout = normalize(observations, valid)
-rmse = evaluate(heldout, estimated; index = :year, target = :dos)
+estimated = estimate(GD, validation_seasons; config = (input, fixed, fitted))
+observed = normalize(observations, validation_seasons)
+rmse = evaluate(observed, estimated; index = :year, target = :dos)
 ```
 
-Here `train` and `valid` select seasons. Each training year needs one observed
+Each calibration year needs one observed
 event, supplied as `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year
 `doy`, or continuous `dos`
 (one coordinate column). Calibration compares continuous event days;
-observations outside `train` are not used in fitting. Date-only observations
+observations from other years do not enter the fit. Date-only observations
 mean local midnight; use `time` to specify noon or another reference time.
 Selected events must fall within their configured season; out-of-window
 values are rejected, not silently reassigned to another calendar year.
@@ -125,7 +126,7 @@ requested years. Pass the same season configurations used for prediction;
 use `target = :date` (or another coordinate) when the observation table has
 multiple date representations.
 A fit contains only optimized parameters, never
-training weather or fixed values. The runnable
+calibration weather or fixed values. The runnable
 [calibration example](examples/calibrate.jl) supplies all inputs.
 
 Once each model has been fitted, the same `estimate` function stacks their
@@ -135,7 +136,7 @@ have already been prepared; retain both, since a fit does not store fixed values
 ```julia
 members = estimate(
     (GD => (fixed_gd, fitted_gd), DTS => (fixed_dts, fitted_dts)),
-    valid; config = input,
+    validation_seasons; config = input,
 )
 ```
 
@@ -222,7 +223,8 @@ The [Binder image](.binder/Dockerfile) installs the root `Project.toml` and
 registers a **Phenology** kernel. A fresh build picks up compatible Cropbox
 0.4 releases (minimum 0.4.2) without a second version pin. Binder caches builds
 by repository revision; a dependency release alone does not refresh an existing
-image. Keep private data and API keys out of public sessions.
+image. Only `Project.toml`, package source, example scripts, and the notebook
+enter the build context. Keep private data and API keys out of public sessions.
 
 ## Verification and distribution
 
@@ -245,11 +247,19 @@ Pkg.test("Phenology")
 Run live integrations separately with `include("test/retrieve.jl")` in the
 isolated environment above, or `julia --project=. test/retrieve.jl` in an
 instantiated development checkout.
-KMA is skipped without an API key. Ordinary CI and documentation builds do not
-contact data providers; the manual **Live data adapters** workflow does.
-Retrieved data are not saved by these checks.
+KMA is skipped without an API key. Only the opt-in live suite contacts data
+providers; it does not save retrieved data. Package tests and documentation
+examples run without contacting providers.
 
-Restricted historical inputs and research results are not package assets.
-See the [release checklist](docs/src/release-checklist.md) for dated test results,
-license selection, and clean-CI gates. CI checks the Cropbox 0.4.2 lower bound
-and the latest compatible release.
+### Build the manual
+
+From the root of a clean checkout, without a local development `docs/Manifest.toml`:
+
+```sh
+julia --project=docs -e 'using Pkg; Pkg.instantiate()'
+julia --project=docs docs/make.jl
+```
+
+Open `docs/build/index.html`. Git keeps the Markdown pages, DOT diagrams and
+build code, not the rendered HTML or SVGs. The docs environment uses this
+checkout and supplies Graphviz; no separate `dot` installation is needed.

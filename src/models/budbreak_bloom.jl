@@ -1,28 +1,31 @@
 """
-    ThreeStageChillingForcing
+    BudbreakBloom
 
-Signed-linear chill model with three exclusive phases (`CF`): rest release,
-quiescence to budbreak, and post-budbreak development. Chilling starts October 1
-before the prediction year. Temperature is floored at 0 °C before applying
-the chill/heat divider `Tc`.
+Two-stage chilling–forcing model with an explicit budbreak threshold before
+bloom. `budbreak` marks the intermediate event within forcing; `reached` and
+the date returned by [`estimate`](@ref) refer to bloom. Chilling starts
+October 1 before the prediction year. Temperature is floored at 0 °C before
+applying the chill/heat divider `Tc`.
 
 `Rc < 0` sets both the signed rest-release threshold and, by its magnitude,
 the subsequent quiescence heat requirement. `Rd` is additional heat after
 budbreak. The two heat requirements sum to `-Rc + Rd`, but a threshold-crossing
 interval belongs only to its current phase: excess quiescence heat is not
-carried into development. [`TwoStageChillingForcing`](@ref) omits the separate
-quiescence requirement.
+carried into development. [`ChillingForcing`](@ref) (`CF`) instead accumulates
+heat against one threshold after release. Use `simulate` with `target = :budbreak`
+to inspect budbreak separately.
 
 # References
 
 [Cesaraccio et al. (2004)](https://doi.org/10.1016/j.agrformet.2004.03.002) and
 [Chung et al. (2011)](https://doi.org/10.1371/journal.pone.0027439) provide the
-rest/quiescence and cherry-bloom lineage. This three-stage simplification
-follows [Yun et al. (2017)](https://doi.org/10.1016/j.ecolmodel.2017.08.003).
+rest/quiescence and cherry-bloom lineage. This is the budbreak-to-bloom
+formulation called CF in the Python implementation of
+[Yun et al. (2017)](https://doi.org/10.1016/j.ecolmodel.2017.08.003).
 It uses exclusive interval boundaries, not reused threshold samples, and does
 not implement Cesaraccio's daily-extrema single-triangle calculation.
 """
-@system ThreeStageChillingForcing(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
+@system BudbreakBloom(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     start_date(year) => Date(year - 1, 10, 1) ~ preserve::date
 
     temperature_threshold: Tc   => 4.5  ~ preserve(parameter, u"°C")
@@ -53,5 +56,3 @@ not implement Cesaraccio's daily-extrema single-triangle calculation.
         parameters_valid && budbreak && D >= Rd
     end ~ flag
 end
-
-const CF = ThreeStageChillingForcing

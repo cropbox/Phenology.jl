@@ -189,6 +189,9 @@ calendar conventions are documented in the [data guide](docs/src/data.md).
 The [model pool](docs/src/models.md) compares all 19 systems: a calendar
 baseline, thermal forcing models, chilling--forcing models, and PhenoFlex.
 Short aliases such as `GD`, `CF`, `UN`, and `PF` refer to those same systems.
+The notebook and tutorial model `ChillingForcing` (`CF`) has one heat target
+after dormancy release. `BudbreakBloom` also predicts budbreak, then starts
+a fresh heat sum toward bloom. Both use two thermal stages: chilling → forcing.
 Equations and provenance remain in each model's source and docstring.
 
 Standalone scripts use generated data unless marked **live**:

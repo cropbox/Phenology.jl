@@ -76,8 +76,12 @@ end
 @testset "model names and state vocabulary" begin
     @test (GD, GDD, SM, PM, UN, AM, CF) == (
         DegreeDay, CappedDegreeDay, BetaSequential, BetaParallel,
-        Unified, Alternating, ThreeStageChillingForcing,
+        Unified, Alternating, ChillingForcing,
     )
+    for (model, required, other) in ((CF, :Rf, :Rd), (BudbreakBloom, :Rd, :Rf))
+        parameters = Cropbox.parameters(model; alias = true)[nameof(model)]
+        @test haskey(parameters, required) && !haskey(parameters, other)
+    end
     @test all(
         name -> name ∉ names(Phenology),
         (
@@ -128,7 +132,7 @@ include("models.jl")
     @test isempty(Docs.undocumented_names(Phenology; private = false))
     for model in (
         FixedDelay, GDD, GD, SF, UF, BF, DTS, TP, MPTS,
-        CF, TwoStageChillingForcing, UC, UN, SQ, PA, SM, PM, AM, PF,
+        CF, BudbreakBloom, UC, UN, SQ, PA, SM, PM, AM, PF,
     )
         doc = Base.Docs.doc(model)
         @test !isnothing(doc)

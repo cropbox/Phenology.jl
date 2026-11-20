@@ -23,27 +23,27 @@ are declared in the DSL, and docstrings explain interpretation.
 
 | Alias | Model | Structure |
 |---|---|---|
-| — | [`FixedDelay`](@ref) | event at `season_start + De`; no weather input |
+| — | [`FixedDelay`](@ref) | fixed delay from season start, not a mean calendar DOY; no weather input |
 
 ## Forcing-only models
 
-| Alias | Equation | Start and event |
-|---|---|---|
-| `GD` | ``g(T)=\max(T-T_b,0)`` | `January 1 + Ds`; ``\sum g\Delta t\ge R_d`` |
-| `GDD` | ``g(T)=\max(\min(T,T_o)-T_b,0)`` | `season_start + Ds`; ``\sum g\Delta t\ge R_g`` |
-| `SF` | ``f(T)=\max(L(T),L(0))/\mathrm d``, ``L(T)=[1+\exp(S_t(T-T_b))]^{-1}`` | `January 1 + Ds`; ``\sum f\Delta t\ge R_d`` |
-| `UF` | ``f(T)=[1+\exp(b(T-c))]^{-1}/\mathrm d`` | `January 1 + Ds`; ``\sum f\Delta t\ge F_r`` |
-| `BF` | normalized cardinal-temperature beta response | `January 1 + Ds`; ``\sum f\Delta t\ge R_g`` |
-| `DTS` | ``f(T)=\exp[E_a(T-T_s)/(RTT_s)]/\mathrm d``, absolute temperatures | `January 1 + Ds`; ``\sum f\Delta t\ge R_d`` |
-| `TP` | ``\sum_{j=d-D_n}^{d-1}\max(T_j-T_b,0)\Delta t`` | first complete window at or above ``R_d`` |
-| `MPTS` | cumulative ``\sum\max(T-T_b,0)\Delta t`` plus elapsed period | `season_start + Ds`; period ``\ge D_n`` **and** heat ``\ge R_d`` |
+| Alias | Model | Equation | Start and event |
+|---|---|---|---|
+| `GD` | [`DegreeDay`](@ref) | ``g(T)=\max(T-T_b,0)`` | `January 1 + Ds`; ``\sum g\Delta t\ge R_d`` |
+| `GDD` | [`CappedDegreeDay`](@ref) | ``g(T)=\max(\min(T,T_o)-T_b,0)`` | `season_start + Ds`; ``\sum g\Delta t\ge R_g`` |
+| `SF` | [`SigmoidForcing`](@ref) | ``f(T)=\max(L(T),L(0))/\mathrm d``, ``L(T)=[1+\exp(S_t(T-T_b))]^{-1}`` | `January 1 + Ds`; ``\sum f\Delta t\ge R_d`` |
+| `UF` | [`UniForc`](@ref) | ``f(T)=[1+\exp(b(T-c))]^{-1}/\mathrm d`` | `January 1 + Ds`; ``\sum f\Delta t\ge F_r`` |
+| `BF` | [`BetaForcing`](@ref) | normalized cardinal-temperature beta response | `January 1 + Ds`; ``\sum f\Delta t\ge R_g`` |
+| `DTS` | [`StandardTemperature`](@ref) | ``f(T)=\exp[E_a(T-T_s)/(RTT_s)]/\mathrm d``, absolute temperatures | `January 1 + Ds`; ``\sum f\Delta t\ge R_d`` |
+| `TP` | [`ThermalPeriod`](@ref) | ``\sum_{j=d-D_n}^{d-1}\max(T_j-T_b,0)\Delta t`` | first complete window at or above ``R_d`` |
+| `MPTS` | [`MinimumPeriodThermalSum`](@ref) | cumulative ``\sum\max(T-T_b,0)\Delta t`` plus elapsed period | `season_start + Ds`; period ``\ge D_n`` **and** heat ``\ge R_d`` |
 
 ## Chilling--forcing models
 
 | Alias | Model | Chilling response | Forcing response | Coupling |
 |---|---|---|---|---|
-| — | [`TwoStageChillingForcing`](@ref) | signed linear | signed linear | release gates forcing |
-| `CF` | [`ThreeStageChillingForcing`](@ref) | signed linear | signed linear | three phases |
+| `CF` | [`ChillingForcing`](@ref) | signed linear | signed linear | two stages; forcing directly to target |
+| — | [`BudbreakBloom`](@ref) | signed linear | signed linear | two stages; forcing split at budbreak, final event is bloom |
 | `UC` | [`UniChill`](@ref) | Chuine three-parameter logistic | Chuine two-parameter logistic | release gates forcing |
 | `UN` | [`Unified`](@ref) | Chuine three-parameter logistic | Chuine two-parameter logistic | chilling at fixed `tc` lowers ``F^*`` |
 | `SQ` | [`TriangularSequential`](@ref) | triangular | degree-days | release gates forcing |
@@ -58,7 +58,7 @@ are declared in the DSL, and docstrings explain interpretation.
 |---|---|---|---|---|
 | `PF` | [`PhenoFlex`](@ref) | Dynamic-Model precursor conversion | piecewise GDH | sigmoid chill-to-heat overlap |
 
-`TwoStageChillingForcing`, `CF`, `SM`, `PM`, and `AM` begin on October 1 preceding
+`CF`, `BudbreakBloom`, `SM`, `PM`, and `AM` begin on October 1 preceding
 the season's `year`; `AM` additionally starts its forcing accumulator on
 January 1. Those dates are part of the equations, not fitted parameters. `UC`,
 `SQ`, and `PA` instead begin at a calibrated `January 1 + Ds`, so a negative
@@ -85,12 +85,17 @@ uncovered cutoff gives `NaN` for `chilling_at_cutoff` and no event.
   a minimum-duration gate. `TP` follows Fu et al. (2012) and Yun et al. (2017);
   `MPTS` preserves a different notebook formulation and is not that published TP.
 - `SF` floors its response at the value at 0 °C; `UF` uses the bare logistic.
-- `CF` requires a separate quiescence heat sum for budbreak; the two-stage
-  model proceeds directly to the target forcing requirement.
+- `CF` follows the Cropbox notebook and tutorial convention: one heat sum
+  toward `Rf` after release. The earlier Python CF instead supplies the
+  structure of `BudbreakBloom`: heat reaches `−Rc` at budbreak, then a fresh
+  sum reaches `Rd` at bloom. In this package, excess heat is not carried
+  across budbreak. Even if `Rf = −Rc + Rd`, the two can reach bloom on different
+  dates. Choose the model by its equations when reusing a published fit.
 - `UC` starts forcing after release; `UN` includes the crossing interval
   and uses future chill at a fixed cutoff to set its requirement.
 - `SQ`/`PA` use triangular chilling and degree-days; `SM`/`PM` use beta
-  chilling and logistic forcing. Their parameters are not interchangeable.
+  chilling and logistic forcing. Within either pair, the sequential model
+  waits for release; the parallel model weights forcing by accumulated chill.
 - `PF` is a stateful hourly recurrence; its overlap midpoint is not a
   discrete rest-release threshold.
 

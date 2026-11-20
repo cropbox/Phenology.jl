@@ -173,6 +173,20 @@ end
     end
 end
 
+@testset "budbreak is intermediate in BudbreakBloom" begin
+    season = configure(CF, 2021; start = (10, 1), stop = (1, 1))
+    for (heat, direct_date) in ((5, Date(2020, 10, 7)), (8, Date(2020, 10, 6)))
+        met = weather(Date(2020, 10, 1), Date(2021, 1, 1); temperature = 5.0 + heat)
+        met.temperature[1:2] .= 0.0
+        shared = (weather = met, Tc = 5, Rc = -10)
+        # Both require 20 heat units. Only BudbreakBloom discards excess heat at budbreak.
+        split = estimate(BudbreakBloom, season; config = (; shared..., Rd = 10), target = :date)
+        direct = estimate(CF, season; config = (; shared..., Rf = 20), target = :date)
+        @test only(split.date) == Date(2020, 10, 7)
+        @test only(direct.date) == direct_date
+    end
+end
+
 @testset "chilling and forcing models are self-contained" begin
     dates = collect(Date(2020, 10, 1):Day(1):Date(2021, 1, 10))
     temperature = map(dates) do date
@@ -184,10 +198,10 @@ end
     s = configure(PhenologyModel, 2021; start = (10, 1), stop = (1, 10))
 
     fixtures = (
-        (CF, CF => (Tc = 5, Rc = -10, Rd = 10), Date(2021, 1, 5)),
+        (BudbreakBloom, BudbreakBloom => (Tc = 5, Rc = -10, Rd = 10), Date(2021, 1, 5)),
         (
-            TwoStageChillingForcing,
-            TwoStageChillingForcing => (Tc = 5, Rc = -10, Rf = 10),
+            CF,
+            CF => (Tc = 5, Rc = -10, Rf = 10),
             Date(2021, 1, 3),
         ),
         (SM, SM => (To = 5, Tnd = 5, Txd = 5, Tb = 5, St = 0, Rc = 2, Rf = 1), Date(2020, 10, 7)),
@@ -228,7 +242,7 @@ end
         SM => (To = 5, Tnd = 0, Txd = 5, Tb = 5, St = 0, Rc = 2, Rf = 1),
         PM => (To = 5, Tnd = 5, Txd = 5, Tb = 5, St = 0, Rc = 2, Rf = 1, Km = 2),
         SM => (To = 1e308, Tnd = 1, Txd = 1),
-        CF => (Tc = NaN, Rc = -10, Rd = 10),
+        BudbreakBloom => (Tc = NaN, Rc = -10, Rd = 10),
         AM => (Tb = 5, Tc = 5, Fa = 0, Fb = NaN, Fr = 0),
     )
         @test !only(estimate(first(parameters), s;
@@ -245,29 +259,29 @@ end
     )
     @test all(isfinite, stable_am.forcing_requirement)
 
-    cf_states = simulate(
-        CF;
-        config = (s, input(met), CF => (Tc = 5, Rc = -10, Rd = 10)),
+    bloom_states = simulate(
+        BudbreakBloom;
+        config = (s, input(met), BudbreakBloom => (Tc = 5, Rc = -10, Rd = 10)),
         target = [:dormancy_released, :budbreak, :reached],
         index = :date,
         stop = :stop,
         verbose = false,
     )
-    @test cf_states.date[findfirst(cf_states.dormancy_released)] == Date(2020, 10, 3)
-    @test cf_states.date[findfirst(cf_states.budbreak)] == Date(2021, 1, 3)
-    @test cf_states.date[findfirst(cf_states.reached)] == Date(2021, 1, 5)
+    @test bloom_states.date[findfirst(bloom_states.dormancy_released)] == Date(2020, 10, 3)
+    @test bloom_states.date[findfirst(bloom_states.budbreak)] == Date(2021, 1, 3)
+    @test bloom_states.date[findfirst(bloom_states.reached)] == Date(2021, 1, 5)
 
-    two_stage_states = simulate(
-        TwoStageChillingForcing;
-        config = (s, input(met), TwoStageChillingForcing => (Tc = 5, Rc = -10, Rf = 10)),
+    direct_states = simulate(
+        CF;
+        config = (s, input(met), CF => (Tc = 5, Rc = -10, Rf = 10)),
         target = [:dormancy_released, :reached],
         index = :date,
         stop = :stop,
         verbose = false,
     )
-    @test two_stage_states.date[findfirst(two_stage_states.dormancy_released)] ==
+    @test direct_states.date[findfirst(direct_states.dormancy_released)] ==
         Date(2020, 10, 3)
-    @test two_stage_states.date[findfirst(two_stage_states.reached)] == Date(2021, 1, 3)
+    @test direct_states.date[findfirst(direct_states.reached)] == Date(2021, 1, 3)
 
     sm_states = simulate(
         SM;

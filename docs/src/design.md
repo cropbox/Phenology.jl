@@ -199,6 +199,11 @@ Here is a small model that reaches its event after two warm days. The base
 supplies the calendar and event reporting; the model supplies only its
 parameters, temperature response, and terminal condition.
 
+Use `using Phenology` in the module that declares the new system, as below.
+If you import only selected names, such as `using Phenology: PhenologyModel, TemperatureInput`,
+also add `import Phenology` there: the inherited equations refer to the package
+by name. This is not required just to run a built-in model.
+
 ```@example extension
 using Cropbox, DataFrames, Dates, Phenology
 

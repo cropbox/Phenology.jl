@@ -126,6 +126,7 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
     year         ~ preserve::int(parameter)
     season_start ~ preserve::date(parameter)
 
+    # Cropbox evaluates inherited equations in the concrete model's module.
     season_valid(
         year,
         season_start,
@@ -133,14 +134,14 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
         t1 = calendar.last,
         dt = calendar.step,
     ) => begin
-        _validate_season(year, season_start, t0, t1, dt)
+        Phenology._validate_season(year, season_start, t0, t1, dt)
     end ~ preserve::bool
-    time(t = calendar.time, season_valid) => t       ~ track::datetime
-    date(t = time)                        => Date(t) ~ track::date
+    time(t = calendar.time, season_valid) => t                 ~ track::datetime
+    date(t = time)                        => Phenology.Date(t) ~ track::date
 
     start_date => nothing ~ preserve::date(optional)
     start_covered(d0 = start_date, t0 = calendar.init, t1 = calendar.last) => begin
-        isnothing(d0) || !isnothing(_season_midnight(d0, t0, t1))
+        isnothing(d0) || !isnothing(Phenology._season_midnight(d0, t0, t1))
     end ~ preserve::bool
     started(start_covered, d = date, d0 = start_date) => begin
         start_covered && (isnothing(d0) || d >= d0)
@@ -149,7 +150,7 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
     reached                              => false    ~ flag
     stop(r = reached, s = calendar.stop) => (r || s) ~ flag
     day_of_year(reached, d = date): doy => begin
-        reached ? Float64(Dates.dayofyear(d)) : NaN
+        reached ? Float64(Phenology.dayofyear(d)) : NaN
     end ~ track(u"d")
     day_of_season(reached, t = time, t0 = calendar.init): dos => begin
         reached ? t - t0 + 1u"d" : NaN * u"d"
@@ -185,7 +186,7 @@ Use [`resample`](@ref) explicitly when reconstruction is justified.
         t1 = calendar.last,
         dt = calendar.step,
     ) => begin
-        _prepare_temperature(weather, t0, t1, dt)
+        Phenology._prepare_temperature(weather, t0, t1, dt)
     end ~ preserve::DataFrame
     temperature_source(series = temperature_series) => series ~ provide(
         index = :time,

@@ -21,6 +21,7 @@ makedocs(
         "Architecture" => "architecture.md",
         "Models" => [
             "Model pool" => "models.md",
+            "Parameter defaults" => "parameters.md",
             "Reference" => "reference.md",
         ],
         "Design" => "design.md",

@@ -22,6 +22,28 @@ using Test, Cropbox, DataFrames, Dates, Phenology
 end
 end
 
+module ExtensionCaller
+using Test, Cropbox
+import DataFrames, Dates, Phenology
+using Phenology: PhenologyModel, TemperatureInput, configure, estimate
+
+@system FirstWarmDate(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
+    start_date(season_start) => season_start          ~ preserve::date
+    reached(started, T)      => started && T > 0u"°C" ~ flag
+end
+
+@testset "public mixins with selective imports in an external module" begin
+    dates = [Dates.Date(2020, 1, d) for d in 1:3]
+    met = DataFrames.DataFrame(date = dates, temperature = [-2, 2, 3])
+    season = configure(FirstWarmDate, 2020; start = (1, 1), stop = (1, 3))
+    event = estimate(FirstWarmDate, season; config = (weather = met,),
+        target = [:start_covered, :reached, :date, :doy])
+    @test only(event.start_covered) && only(event.reached)
+    @test only(event.date) == dates[2]
+    @test only(event.doy) == 2u"d"
+end
+end
+
 using Test
 using Aqua
 using Cropbox

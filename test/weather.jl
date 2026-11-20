@@ -331,7 +331,6 @@ end
     @test all(==(127.0), table.longitude)
     @test all(==(:lst), table.time_standard)
 
-    # Both supported JSON versions expose string-keyed dictionaries.
     data = JSON.parse(response)
     delete!(data, "header")
     fallback = Phenology._power_table(data,

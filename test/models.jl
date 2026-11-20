@@ -521,9 +521,10 @@ end
     fixed = (ac = 0, bc = 0, bf = 0, Cr = 0.25, k = -1, w = 0.1)
     for tc in (-1, 0, 1, 2, 3)
         estimated = only(eachrow(estimate(UN, s; config = (weather = met, fixed..., tc = tc),
-            target = [:parameters_valid, :cutoff_covered, :reached, :dos])))
+            target = [:parameters_valid, :cutoff_covered, :chilling_at_cutoff, :reached, :dos])))
         @test estimated.parameters_valid == (tc > 0)
         @test estimated.cutoff_covered == (0 <= tc <= 2)
+        @test isequal(estimated.chilling_at_cutoff, estimated.cutoff_covered ? 0.5 * tc : NaN)
         @test estimated.reached == (1 <= tc <= 2)
         @test isfinite(Phenology._eventloss(nothing, [s])([2u"d"], [estimated.dos]))
     end
@@ -535,6 +536,35 @@ end
     replayed = estimate(UN, s; config = (input(met), UN => fixed, fitted))
     @test only(replayed.reached)
     @test only(replayed.dos) == 2u"d"
+end
+
+@testset "Unified integrates only until the local cutoff" begin
+    for (zone, start, tc, elapsed, steps) in (
+        (tz"UTC", DateTime(2021, 1, 1), 1, 1u"d", (12u"hr", 1u"d", 2u"d")),
+        (tz"UTC", DateTime(2021, 1, 1, 12), 1, 12u"hr", (12u"hr", 1u"d")),
+        (tz"America/New_York", DateTime(2021, 3, 13), 2, 47u"hr", (1u"hr", 1u"d")),
+    )
+        t0 = ZonedDateTime(start, zone)
+        t1 = t0 + Hour(96)
+        cutoff = ZonedDateTime(DateTime(Date(t0) + Day(tc)), zone)
+        for step in steps
+            base = configure(UN, 2021; start = (month(t0), day(t0)), step, timezone = zone)
+            season = @config(base, :Calendar => (init = t0, last = t1))
+            times = collect(t0:convert(Millisecond, step):t1)
+            met = DataFrame(time = times, temperature = ifelse.(times .< cutoff, 5.0, 6.0))
+            # Half a chill unit per day at 5 °C; the next interval's 6 °C must not leak in.
+            expected = Cropbox.deunitfy(elapsed, u"d") / 2
+            fixed = (weather = met, tc = tc, ac = 0, bc = log(3), cc = 5, bf = 0, w = 0.1, k = -1)
+            for (Cr, released) in ((expected, true), (expected + 0.01, false))
+                event = only(eachrow(estimate(UN, season; config = (; fixed..., Cr),
+                    target = [:cutoff_covered, :chilling_at_cutoff, :release_by_cutoff, :reached])))
+                @test event.cutoff_covered
+                @test event.chilling_at_cutoff ≈ expected
+                @test event.release_by_cutoff == released
+                @test event.reached == released
+            end
+        end
+    end
 end
 
 function phenoflex_golden(scenario)

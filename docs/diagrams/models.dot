@@ -34,8 +34,8 @@ digraph models {
   chilling [label=<
     <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
       <TR><TD ALIGN="LEFT" COLSPAN="2"><B>CHILLING + FORCING / 10</B></TD></TR>
-      <TR><TD ALIGN="LEFT">--</TD><TD ALIGN="LEFT">TwoStageChillingForcing</TD></TR>
-      <TR><TD ALIGN="LEFT">CF</TD><TD ALIGN="LEFT">ThreeStageChillingForcing</TD></TR>
+      <TR><TD ALIGN="LEFT">CF</TD><TD ALIGN="LEFT">ChillingForcing (2 stages; budbreak within forcing)</TD></TR>
+      <TR><TD ALIGN="LEFT">--</TD><TD ALIGN="LEFT">DirectChillingForcing (2 stages; one heat target)</TD></TR>
       <TR><TD ALIGN="LEFT">UC</TD><TD ALIGN="LEFT">UniChill</TD></TR>
       <TR><TD ALIGN="LEFT">UN</TD><TD ALIGN="LEFT">Unified</TD></TR>
       <TR><TD ALIGN="LEFT">SQ</TD><TD ALIGN="LEFT">TriangularSequential</TD></TR>

@@ -26,7 +26,9 @@ those differences.
 
 Model names distinguish variants: `DegreeDay` versus `CappedDegreeDay`,
 `BetaSequential` versus `TriangularSequential`, and
-`TwoStageChillingForcing` versus `ThreeStageChillingForcing`.
+`ChillingForcing` versus `DirectChillingForcing`. The latter pair both use
+two thermal stages (chilling → forcing); only `ChillingForcing` separates
+forcing before and after budbreak.
 Established names such as `UniChill` and `PhenoFlex` are retained. Literature
 abbreviations (`GD`, `SM`, `PF`, etc.) remain short aliases, not separate models.
 

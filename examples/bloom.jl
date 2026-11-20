@@ -17,7 +17,7 @@ years = 1990:2021
 input = TemperatureInput => (; weather = met)
 
 # Synthetic observations check the workflow, not biological predictive skill.
-truth = ThreeStageChillingForcing => (Tc = 5, Rc = -120, Rd = 180)
+truth = CF => (Tc = 5, Rc = -120, Rd = 180)
 recorded = estimate(CF, years; config = (input, truth))
 observations = select(recorded, :year, :dos)
 
@@ -29,7 +29,7 @@ fitted = calibrate(
     parameters = (Tc = (0, 10), Rc = (-300, 0), Rd = (0, 400)),
     optim = (MaxSteps = 150, TraceMode = :silent),
 )
-println("fitted: ", fitted[:ThreeStageChillingForcing])
+println("fitted: ", fitted[nameof(CF)])
 
 estimated = estimate(CF, validation_years; config = (input, fitted))
 observed = normalize(observations, validation_years)

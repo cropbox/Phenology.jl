@@ -1,14 +1,15 @@
 """
-    TwoStageChillingForcing
+    DirectChillingForcing
 
-Signed-linear chill-then-force model from the Cropbox peak-bloom tutorials.
-Chilling starts October 1 before the prediction year. Temperature is floored
-at 0 °C before applying the common divider `Tc`.
+Two-stage chilling–forcing variant from the Cropbox peak-bloom tutorials.
+After dormancy release, heat accumulates directly to the target event, without
+an intermediate budbreak threshold. Chilling starts October 1 before the
+prediction year. Temperature is floored at 0 °C before applying `Tc`.
 
 `Rc` is the signed rest-release requirement; zero releases immediately.
 `Rf` is the post-release heat requirement. The release-crossing interval is
-not reused for forcing. Unlike [`ThreeStageChillingForcing`](@ref), there is
-no separate `-Rc` heat requirement for budbreak.
+not reused for forcing. Unlike [`ChillingForcing`](@ref) (`CF`), no heat is
+discarded at an intervening budbreak boundary.
 
 # References
 
@@ -19,7 +20,7 @@ The simplified response follows the
 [Chung et al. (2011)](https://doi.org/10.1371/journal.pone.0027439) are biological
 lineage, not claims of equation-level identity with their daily-extrema models.
 """
-@system TwoStageChillingForcing(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
+@system DirectChillingForcing(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     start_date(year) => Date(year - 1, 10, 1) ~ preserve::date
 
     temperature_threshold: Tc => 5    ~ preserve(parameter, u"°C")

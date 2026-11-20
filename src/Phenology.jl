@@ -30,12 +30,12 @@ include("models/beta_forcing.jl")
 include("models/standard_temperature.jl")
 include("models/thermal_period.jl")
 include("models/minimum_period_thermal_sum.jl")
-include("models/three_stage_chilling_forcing.jl")
+include("models/chilling_forcing.jl")
+include("models/direct_chilling_forcing.jl")
 include("models/unichill.jl")
 include("models/unified.jl")
 include("models/triangular_sequential.jl")
 include("models/triangular_parallel.jl")
-include("models/two_stage_chilling_forcing.jl")
 include("models/beta_sequential.jl")
 include("models/beta_parallel.jl")
 include("models/alternating.jl")
@@ -48,7 +48,7 @@ export retrieve, resample, configure, normalize, estimate
 export FixedDelay, DegreeDay, CappedDegreeDay
 export SigmoidForcing, UniForc, BetaForcing
 export StandardTemperature, ThermalPeriod, MinimumPeriodThermalSum
-export ThreeStageChillingForcing, TwoStageChillingForcing
+export ChillingForcing, DirectChillingForcing
 export UniChill, Unified, TriangularSequential, TriangularParallel
 export BetaSequential, BetaParallel, Alternating
 export PhenoFlex

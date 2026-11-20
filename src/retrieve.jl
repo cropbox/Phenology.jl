@@ -38,32 +38,25 @@ function _api_key(key, variable, provider)
     value
 end
 
-function _redact_secret(message, secret)
-    isnothing(secret) && return message
-    replace(
-        message,
-        String(secret) => "[REDACTED]",
-        _query_escape(secret) => "[REDACTED]",
-    )
-end
-
-function _request_bytes(url; secret = nothing)
+function _request_bytes(source, url; request = Downloads.request)
     output = IOBuffer()
     response = try
-        Downloads.request(url; output)
-    catch error
-        # Download errors can echo the URL, including its API key.
-        message = _redact_secret(sprint(showerror, error), secret)
-        throw(ArgumentError("data source request failed: $message"))
+        request(url; output, throw = false)
+    catch err
+        err isa InterruptException && rethrow()
+        nothing
     end
+    # A transport exception can contain the full URL. Leave its exception stack
+    # before reporting the failure; never format the URL, body or original error.
+    response isa Downloads.Response || throw(ArgumentError("$(nameof(source)) transport failed"))
     200 <= response.status < 300 || throw(ArgumentError(
-        "data source returned HTTP status $(response.status)",
+        "$(nameof(source)) returned HTTP status $(response.status)",
     ))
     take!(output)
 end
 
-function _request_text(url; secret = nothing)
-    text = String(_request_bytes(url; secret))
+function _request_text(source, url)
+    text = String(_request_bytes(source, url))
     isvalid(text) || throw(ArgumentError("data source returned invalid UTF-8 text"))
     text
 end
@@ -173,7 +166,7 @@ function retrieve(
     !(start isa Bool || stop isa Bool) && 1953 <= start <= stop <= 9999 ||
         throw(ArgumentError("year bounds must satisfy 1953 <= start <= stop <= 9999"))
     url = "https://www.data.jma.go.jp/sakura/data/ruinenchi/$(lpad(item, 3, '0')).csv"
-    _jma_phenology_table(_request_bytes(url), station, item, start, stop)
+    _jma_phenology_table(_request_bytes(JMAPhenology, url), station, item, start, stop)
 end
 
 """
@@ -257,9 +250,8 @@ function retrieve(
         "time_standard must be :lst or :utc",
     ))
 
-    data = JSON.parse(_request_text(
-        _power_url(latitude, longitude, start, stop, time_standard),
-    ))
+    url = _power_url(latitude, longitude, start, stop, time_standard)
+    data = JSON.parse(_request_text(NASAPower, url))
     _power_table(data, start, stop, latitude, longitude, time_standard)
 end
 
@@ -318,13 +310,12 @@ function _kma_asos_rows(text, expected_station)
         length(fields) == 6 || throw(ArgumentError(
             "KMA ASOS response contains an unexpected data row",
         ))
-        timestamp, station, metadata, value = try
-            (DateTime(fields[1], dateformat"yyyymmddHHMM"),
-                parse(Int, fields[2]), parse.(Float64, fields[3:5]),
-                parse(Float64, fields[6]))
-        catch
+        timestamp = tryparse(DateTime, fields[1], dateformat"yyyymmddHHMM")
+        station = tryparse(Int, fields[2])
+        metadata = tryparse.(Float64, fields[3:5])
+        value = tryparse(Float64, fields[6])
+        (isnothing(timestamp) || isnothing(station) || any(isnothing, metadata) || isnothing(value)) &&
             throw(ArgumentError("KMA ASOS response contains an invalid data row"))
-        end
         timestamp == floor(timestamp, Hour) || throw(ArgumentError(
             "KMA ASOS response contains a timestamp off the hourly grid",
         ))
@@ -375,7 +366,8 @@ end
 Retrieve one station's hourly temperature for inclusive, hour-aligned
 `DateTime` bounds in KST. Long intervals are requested in 30-day chunks.
 `key` overrides `KMA_API_KEY` in the environment; credentials are not
-included in results or diagnostics.
+included in results or adapter diagnostics. The format is checked against
+the ASOS specification; an authenticated live check has not been confirmed.
 
 Returns `time::ZonedDateTime` in fixed KST (`UTC+09:00`), numeric Celsius `temperature`, `status`,
 `source_status`, `source = :kma_asos`, `station`, and `time_standard = :kst`.
@@ -402,9 +394,7 @@ function retrieve(
     api_key = _api_key(key, "KMA_API_KEY", "KMA API Hub")
 
     payloads = map(_kma_asos_chunks(start, stop)) do (chunk_start, chunk_stop)
-        _request_text(
-            _kma_asos_url(station, chunk_start, chunk_stop, api_key); secret = api_key,
-        )
+        _request_text(KMAASOS, _kma_asos_url(station, chunk_start, chunk_stop, api_key))
     end
     _kma_asos_table(payloads, start, stop, station)
 end

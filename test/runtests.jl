@@ -27,6 +27,7 @@ using Aqua
 using Cropbox
 using DataFrames
 using Dates
+import Downloads
 import JSON
 using Phenology
 using TimeZones

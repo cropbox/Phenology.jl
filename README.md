@@ -154,7 +154,7 @@ The package distributes **no weather or phenology observation datasets**.
 |---|---|---|
 | `NASAPower` | Daily temperature at latitude/longitude | No account or key |
 | `JMAPhenology` | Annual phenological observations at a station | No account or key |
-| `KMAASOS` | Hourly station temperature | `key` keyword or `KMA_API_KEY` environment variable |
+| `KMAASOS` | Hourly station temperature; authenticated live check pending | `key` keyword or `KMA_API_KEY` environment variable |
 
 ```julia
 met = retrieve(NASAPower;

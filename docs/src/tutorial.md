@@ -330,7 +330,7 @@ are also accepted. The same
 normalization works for cross-year and subdaily events below. Other years are
 ignored during fitting; `normalize(observations, validation_years)` applies the shared
 checks to the validation cohort. For synthetic observations from default
-estimates, use `normalize(recorded, years)`. Select `target = :dos` only
+estimates, use `normalize(recorded, years)`. Select `from = :dos` only
 when the table contains additional date coordinates.
 An unfiltered metric becomes `NaN` when any event is non-reached; always report
 both reached and requested counts. Cropbox's table evaluation joins on `year`

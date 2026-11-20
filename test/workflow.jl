@@ -931,6 +931,10 @@ end
     met = weather(Date(2019, 10, 1), Date(2021, 5, 31))
     trajectory = simulate(GD, 2020; config = (weather = met, Ds = 0, Tb = 5, Rd = 20),
         target = [:forcing, :forcing_requirement, :reached])
+    missed = simulate(GD, 2020; config = (weather = met, Ds = 0, Tb = 5, Rd = 100_000),
+        target = [:reached])
+    @test findall(trajectory.reached) == [nrow(trajectory)]
+    @test !any(missed.reached)
     members = estimate((GD => (Rd = 20,), DTS => (Rd = 10,)), 2020:2021;
         config = input(met))
     member = first(groupby(members, :model))
@@ -946,8 +950,8 @@ end
             figure = visualize(trajectory, :date, [:forcing, :forcing_requirement];
                 kind = :line, names = ["Accumulated", "Required"], backend)
             @test figure isa Cropbox.Plot
-            @test visualize!(figure, last(trajectory.date), last(trajectory.forcing),
-                "Event"; align = :right) === figure
+            @test visualize!(figure, last(trajectory, 1), :date, :forcing;
+                kind = :scatter, name = "Event") === figure
             @test visualize(trajectory, :date, :reached; kind = :step, backend) isa Cropbox.Plot
             @test visualize(members, :year, :dos; group = :model,
                 kind = :scatterline, backend) isa Cropbox.Plot

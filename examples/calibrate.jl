@@ -1,7 +1,6 @@
 # Calibrate one parameter, predict held-out years, and evaluate the result.
 
 using Cropbox, DataFrames, Dates, Phenology
-using Random
 
 climatology(date) = 12 - 11cospi(2 * (Dates.dayofyear(date) - 15) / 365)
 dates = collect(Date(2009, 10, 1):Day(1):Date(2021, 5, 31))
@@ -15,7 +14,6 @@ recorded = estimate(GD, years; config = (input, fixed, truth))
 observations = select(recorded, :year, :dos)
 
 train, valid = 2010:2016, 2017:2021
-Random.seed!(42)
 fitted = calibrate(
     GD, train, observations;
     config = (input, fixed),

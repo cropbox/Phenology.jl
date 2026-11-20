@@ -203,17 +203,17 @@ end
         config = input(daily), target = targets)
     @test isequal(select(shared_members[2:2, :], Not(:model)), coarse)
 
-    # Seeded fits demonstrate the same configuration path in calibration.
-    # Narrow bounds exercise the adapter, not optimizer convergence or skill.
+    # Narrow bounds exercise the same configuration path, not optimizer convergence.
     observations = select(by_year, :year, :time)
     fit(seasons) = calibrate(PF, seasons, observations;
         config = (input(hourly), PF => (yc = 1,)), parameters = (zc = (1.9, 2.1),),
         optim = (MaxSteps = 10, TraceMode = :silent))
-    Random.seed!(42)
     implicit_fit = fit(2020)
-    Random.seed!(42)
     explicit_fit = fit(pf)
-    @test implicit_fit == explicit_fit
+    for (season, fitted) in ((2020, implicit_fit), (pf, explicit_fit))
+        @test estimate(PF, season; config = (input(hourly), PF => (yc = 1,), fitted),
+            target = targets) == by_year
+    end
     @test Set(system for (system, _) in implicit_fit) == Set([:PhenoFlex])
     @test Set(keys(implicit_fit[:PhenoFlex])) == Set([:zc])
 end
@@ -721,10 +721,8 @@ end
     winter = configure.(FixedDelay, 2019:2021; start = (12, 29), stop = (1, 5))
     recorded = DataFrame(year = 2019:2021, date = Date.(2018:2020, 12, 30))
     training = normalize(recorded, winter[1:2])
-    Random.seed!(17)
     raw_fit = calibrate(FixedDelay, winter[1:2], recorded;
         parameters = (De = (0, 6),), optim = (MaxSteps = 50, TraceMode = :silent))
-    Random.seed!(17)
     normalized_fit = calibrate(FixedDelay, winter[1:2], training;
         parameters = (De = (0, 6),), optim = (MaxSteps = 50, TraceMode = :silent))
     @test raw_fit == normalized_fit

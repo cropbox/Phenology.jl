@@ -351,6 +351,16 @@ contract. These are not freely overrideable Cropbox keywords: use native
 Cropbox calls for a different sampling or objective design. Optimizer options
 are passed to Cropbox through `optim`; model parameter bounds are explicit.
 
+Give bounds for the selected model as a named tuple, e.g.
+`parameters = (De = (48u"hr", 72u"hr"),)` for `FixedDelay`. These bounds
+mean 2–3 days whether supplied bare, as `FixedDelay => (...)`, or in its
+named configuration section. Use native Cropbox for multi-system searches.
+
+Cropbox 0.4.2 calls `Random.seed!(0)` immediately before starting its
+optimizer. A caller's `Random.seed!` or a simulation `seed` is **not** an
+independent optimization start. Use a separate RNG for generated weather
+or sampling years, and record the optimizer budget and package versions.
+
 The calibration loss is summed squared error in days, replacing each
 non-reached prediction with `penalty^2`. By default, `penalty = nothing` selects
 the longest fitted season's elapsed duration plus one day. This also works for

@@ -24,7 +24,6 @@ observations = select(recorded, :year, :dos)
 
 train, test = 1990:2010, 2011:2021
 
-Random.seed!(42)
 fitted = calibrate(
     CF, train, observations;
     config = input,
@@ -39,7 +38,6 @@ rmse = evaluate(heldout, estimated; index = :year, target = :dos, metric = :rmse
 println("held out: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")
 
 # A mean propagates NaN: one unreached member leaves the ensemble unreached.
-Random.seed!(43)
 fitted_dts = calibrate(
     DTS, train, observations;
     config = input,

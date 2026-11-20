@@ -1,4 +1,4 @@
-# Opt-in downloads, kept in memory: julia --project=. examples/retrieve.jl
+# Opt-in downloads, kept in memory: julia --project=examples examples/retrieve.jl
 # JMA Tokyo cherry full bloom + NASA POWER gridded daily temperature.
 # A workflow demonstration, not a station-weather or model-skill benchmark.
 using Cropbox, DataFrames, Dates, Phenology, TimeZones

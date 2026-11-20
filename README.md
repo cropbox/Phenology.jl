@@ -20,15 +20,13 @@ from the checkout's root directory, then run:
 
 ```julia
 using Pkg
-Pkg.activate(; temp = true)
-Pkg.add(["Cropbox", "DataFrames", "Statistics", "TimeZones"])
-Pkg.develop(path = pwd())
+Pkg.activate("examples")
+Pkg.instantiate()
 ```
 
-This installs the examples' dependencies without using or changing a local
-development manifest. Installation needs internet access; the example below
-does not. Use a named environment outside the checkout in place of
-`temp = true` if you want to reuse it across Julia sessions.
+This installs the examples' dependencies and uses Phenology from this checkout.
+Installation needs internet access; the example below does not. For later
+sessions, start `julia --project=examples` from the same directory.
 
 ## Predict an event
 
@@ -242,16 +240,14 @@ The runtime directly declares Cropbox, DataFrames, TimeZones, JSON, Dates, and
 Downloads. With registered Cropbox 0.4, these add no external packages beyond
 Cropbox's existing dependency graph. Aqua is test-only; Documenter is docs-only.
 
-To test without changing local manifests, use the isolated environment prepared
-above (with registered shared dependencies) and run:
+From the examples environment prepared above, run:
 
 ```julia
 Pkg.test("Phenology")
 ```
 
-Run live integrations separately with `include("test/retrieve.jl")` in the
-isolated environment above, or `julia --project=. test/retrieve.jl` in an
-instantiated development checkout.
+Run live integrations separately with `julia --project=examples test/retrieve.jl`
+from the checkout root.
 KMA is skipped without an API key. Only the opt-in live suite contacts data
 providers; it does not save retrieved data. Package tests and documentation
 examples run without contacting providers.

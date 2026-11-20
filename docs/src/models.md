@@ -18,6 +18,7 @@ is a base or midpoint temperature depending on the equation, `Ds` is a whole-day
 start offset, and `Rd`/`Rf`/`Rg` is a terminal requirement. A shared alias does
 not mean parameters are interchangeable between equations; units and constraints
 are declared in the DSL, and docstrings explain interpretation.
+See [parameter defaults](parameters.md) for each model's symbols, values and units.
 
 ## Calendar baseline
 

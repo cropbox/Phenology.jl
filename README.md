@@ -14,9 +14,9 @@ no observational datasets are bundled.
 
 ## Install and run from a checkout
 
-Use Julia 1.13 or later (required by Cropbox 0.4) and a local checkout; these
-instructions do not assume a registered Phenology release. Start `julia`
-from the checkout's root directory, then run:
+Use Julia 1.13 or later and Cropbox 0.4.3 or later in the 0.4 series. From
+a local checkout (no registered Phenology release required), start `julia`
+in the root directory and run:
 
 ```julia
 using Pkg
@@ -154,7 +154,7 @@ The package distributes **no weather or phenology observation datasets**.
 |---|---|---|
 | `NASAPower` | Daily temperature at latitude/longitude | No account or key |
 | `JMAPhenology` | Annual phenological observations at a station | No account or key |
-| `KMAASOS` | Hourly station temperature; authenticated live check pending | `key` keyword or `KMA_API_KEY` environment variable |
+| `KMAASOS` | Hourly station temperature in KST ([verification scope](docs/src/data.md#tests-without-bundled-observations)) | `key` keyword or `KMA_API_KEY` environment variable |
 
 ```julia
 met = retrieve(NASAPower;
@@ -225,9 +225,9 @@ installation, and is saved without outputs. The Binder badge targets the same
 notebook but cannot launch while the repository is private.
 
 The [Binder image](.binder/Dockerfile) installs the root `Project.toml` and
-registers a **Phenology** kernel. A fresh build picks up compatible Cropbox
-0.4 releases (minimum 0.4.2) without a second version pin. Binder caches builds
-by repository revision; a dependency release alone does not refresh an existing
+registers a **Phenology** kernel. A fresh build uses the package's Cropbox
+compatibility range without a second version pin. Binder caches builds by
+repository revision; a dependency release alone does not refresh an existing
 image. Only `Project.toml`, package source, example scripts, and the notebook
 enter the build context. Keep private data and API keys out of public sessions.
 

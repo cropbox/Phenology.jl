@@ -366,14 +366,14 @@ end
 Retrieve one station's hourly temperature for inclusive, hour-aligned
 `DateTime` bounds in KST. Long intervals are requested in 30-day chunks.
 `key` overrides `KMA_API_KEY` in the environment; credentials are not
-included in results or adapter diagnostics. The format is checked against
-the ASOS specification; an authenticated live check has not been confirmed.
+included in results or adapter diagnostics.
 
 Returns `time::ZonedDateTime` in fixed KST (`UTC+09:00`), numeric Celsius `temperature`, `status`,
 `source_status`, `source = :kma_asos`, `station`, and `time_standard = :kst`.
 Omitted hours and non-finite values remain `missing`, with `:absent` or
-`:nonfinite` as the source reason. Rejected or unrecognized responses are
-errors, not missing observations.
+`:nonfinite` as the source reason. No numeric missing-value code has been
+verified for this route. Rejected or unrecognized responses are errors, not
+missing observations.
 
 See the [API Hub usage guide](https://apihub.kma.go.kr/apiInfo.do) and
 [ASOS specification](https://apihub.kma.go.kr/apiList.do?apiSeq=2).

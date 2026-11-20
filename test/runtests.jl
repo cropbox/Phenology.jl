@@ -1,5 +1,4 @@
-# Run before importing the model into Main: Cropbox 0.4.2 looks up symbol-keyed
-# units there. A normal interactive import would mask the package-caller regression.
+# Keep the model out of Main while testing symbol-keyed bounds from another module.
 module CalibrationCaller
 using Test, Cropbox, DataFrames, Dates, Phenology
 
@@ -17,6 +16,7 @@ using Test, Cropbox, DataFrames, Dates, Phenology
         end
     end
     @test_throws ArgumentError fit((;))
+    @test_throws ArgumentError fit(:FixedDelay => (elapsed = (1, 3),))
     @test_throws ArgumentError fit(:OtherModel => (De = (2, 3),))
     @test_throws ArgumentError fit((FixedDelay => (De = (2, 3),), :OtherModel => (De = (2, 3),)))
 end
@@ -51,6 +51,7 @@ using DataFrames
 using Dates
 import Downloads
 import JSON
+import Random
 using Phenology
 using TimeZones
 

@@ -317,7 +317,7 @@ end
 
 """
     calibrate(Model, seasons_or_years, observations; parameters, config = (),
-              penalty = nothing, kwargs...) -> Cropbox.Config
+              penalty = nothing, seed = 0, kwargs...) -> Cropbox.Config
 
 Fit event timing with Cropbox's optimizer on the season-day coordinate.
 Observations follow the [`normalize`](@ref) contract: integer season `year`
@@ -342,7 +342,9 @@ than every fitted season's elapsed duration, so non-reach cannot cost less
 than an in-window event error. Set one explicit penalty when comparing losses
 across calibration datasets with different season lengths.
 
-Optimizer options pass through. The adapter owns `configs`, `index`,
+With the same inputs and optimizer step budget, a fixed `seed` (default `0`)
+repeats the fit without advancing the caller's random stream. Use `seed = nothing`
+to draw from that stream. The adapter owns `configs`, `index`,
 `target`, `metric`, `stop`, `snap`, `snatch`, `long`, and `pareto`;
 use `Cropbox.calibrate(Model, observations; ...)` for other fitting contracts.
 """
@@ -367,8 +369,6 @@ function calibrate(
     bounds = _modelconfig(S, parameters; purpose = "calibration parameters")
     length(bounds) == 1 && haskey(bounds, nameof(S)) && !isempty(bounds[nameof(S)]) ||
         throw(ArgumentError("calibration parameters must be nonempty bounds for $S"))
-    # Config keys are symbols. Use the actual type for unit conversion, even outside Main.
-    bounds = configure(S => bounds[nameof(S)])
     fitted = Cropbox.calibrate(
         S,
         observed,

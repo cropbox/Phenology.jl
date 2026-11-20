@@ -226,9 +226,11 @@ trajectories, not weather or event datasets. Package tests and Documenter stay
 independent of public-service availability.
 
 **KMA verification status:** the [ASOS specification](https://apihub.kma.go.kr/apiList.do?apiSeq=2)
-documents six fields for the element query. An authenticated live run, including
-how this route signals missing temperatures, has not been confirmed. Codes from
-other routes are not assumed to be missing here.
+documents six fields for the element query. An authenticated check at Seoul
+(station 108) returned 48 hourly temperatures; these were resampled to two
+daily means and used in a degree-day simulation. Neither day had missing
+temperatures, so this check does not establish a numeric missing-value code.
+The adapter does not apply codes from other KMA routes.
 
 In the [prepared checkout environment](https://github.com/tomyun/Phenology.jl#install-and-run-from-a-checkout),
 run from the checkout root:

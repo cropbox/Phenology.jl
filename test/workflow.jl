@@ -807,6 +807,22 @@ end
     end
 end
 
+@testset "fractional DOY on the last calendar day" begin
+    for year in (2020, 2021)
+        final_day = daysinyear(year)
+        base = configure(FixedDelay, year; start = (12, 29), stop = (12, 31), step = 1u"hr")
+        noon = DateTime(year, 12, 31, 12)
+        season = @config(base, :Calendar => (last = ZonedDateTime(noon, tz"UTC"),))
+        timed = normalize(DataFrame(year = [year], time = [noon]), season)
+        @test only(timed.dos) == 3.5u"d"
+        for (coordinate, value) in (:doy => final_day + 0.5, :day_of_year => (final_day + 0.5) * u"d")
+            @test normalize(DataFrame(:year => [year], coordinate => [value]), season) == timed
+        end
+        @test_throws r"outside season" normalize(DataFrame(year = [year], doy = [final_day + 0.75]), season)
+        @test_throws r"observation doy" normalize(DataFrame(year = [year], doy = [final_day + 1]), season)
+    end
+end
+
 @testset "observations stay inside the configured season" begin
     season = configure(FixedDelay, 2020; start = (12, 29), stop = (1, 5))
     for (coordinate, invalid) in (

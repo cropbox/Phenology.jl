@@ -201,10 +201,11 @@ Calibration accepts exactly one coordinate column alongside `year`:
 - `time`: a `DateTime` interpreted in the season's timezone, or a
   `ZonedDateTime` representing the instant in any timezone. Use a zoned
   timestamp to disambiguate a repeated local time at a DST transition.
-- `doy`: finite days in 1–365 (1–366 for a leap `year`), interpreted **within
-  that calendar year**. A preceding-year event must use `date` or `dos`;
-  its year is never guessed from DOY. An integer labels local midnight;
-  a fractional part adds that fraction of an elapsed day.
+- `doy`: a finite value **within that calendar year**: `1 ≤ doy < 366`,
+  or `1 ≤ doy < 367` in a leap year. An integer labels local midnight; its
+  fractional part adds elapsed time. For example, in UTC, December 31 at noon
+  is `365.5` or `366.5` in a leap year. The season window still applies.
+  A preceding-year event must use `date` or `dos`; its year is never guessed.
 - `dos`: finite numeric days or time quantities, at least 1 day and within
   the configured season. Six hours after the season starts is `1.25u"d"`
   or `30u"hr"`. Fractional values are retained.

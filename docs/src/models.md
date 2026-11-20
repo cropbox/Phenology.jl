@@ -42,8 +42,8 @@ are declared in the DSL, and docstrings explain interpretation.
 
 | Alias | Model | Chilling response | Forcing response | Coupling |
 |---|---|---|---|---|
-| `CF` | [`ChillingForcing`](@ref) | signed linear | signed linear | two stages; forcing split at budbreak |
-| — | [`DirectChillingForcing`](@ref) | signed linear | signed linear | two stages; forcing directly to target |
+| `CF` | [`ChillingForcing`](@ref) | signed linear | signed linear | two stages; forcing directly to target |
+| — | [`BudbreakBloom`](@ref) | signed linear | signed linear | two stages; forcing split at budbreak, final event is bloom |
 | `UC` | [`UniChill`](@ref) | Chuine three-parameter logistic | Chuine two-parameter logistic | release gates forcing |
 | `UN` | [`Unified`](@ref) | Chuine three-parameter logistic | Chuine two-parameter logistic | chilling at fixed `tc` lowers ``F^*`` |
 | `SQ` | [`TriangularSequential`](@ref) | triangular | degree-days | release gates forcing |
@@ -58,7 +58,7 @@ are declared in the DSL, and docstrings explain interpretation.
 |---|---|---|---|---|
 | `PF` | [`PhenoFlex`](@ref) | Dynamic-Model precursor conversion | piecewise GDH | sigmoid chill-to-heat overlap |
 
-`CF`, `DirectChillingForcing`, `SM`, `PM`, and `AM` begin on October 1 preceding
+`CF`, `BudbreakBloom`, `SM`, `PM`, and `AM` begin on October 1 preceding
 the season's `year`; `AM` additionally starts its forcing accumulator on
 January 1. Those dates are part of the equations, not fitted parameters. `UC`,
 `SQ`, and `PA` instead begin at a calibrated `January 1 + Ds`, so a negative
@@ -85,11 +85,12 @@ uncovered cutoff gives `NaN` for `chilling_at_cutoff` and no event.
   a minimum-duration gate. `TP` follows Fu et al. (2012) and Yun et al. (2017);
   `MPTS` preserves a different notebook formulation and is not that published TP.
 - `SF` floors its response at the value at 0 °C; `UF` uses the bare logistic.
-- Both chilling–forcing variants have two temperature-driven stages. After
-  release, `CF` accumulates `−Rc` heat to budbreak, then starts a fresh sum
-  toward `Rd`. Heat above the budbreak threshold is not carried forward.
-  `DirectChillingForcing` accumulates toward `Rf` once. Even if `Rf = −Rc + Rd`,
-  the two can therefore reach the event on different days.
+- `CF` follows the Cropbox notebook and tutorial convention: one heat sum
+  toward `Rf` after release. The earlier Python CF instead supplies the
+  structure of `BudbreakBloom`: heat reaches `−Rc` at budbreak, then a fresh
+  sum reaches `Rd` at bloom. In this package, excess heat is not carried
+  across budbreak. Even if `Rf = −Rc + Rd`, the two can reach bloom on different
+  dates. Choose the model by its equations when reusing a published fit.
 - `UC` starts forcing after release; `UN` includes the crossing interval
   and uses future chill at a fixed cutoff to set its requirement.
 - `SQ`/`PA` use triangular chilling and degree-days; `SM`/`PM` use beta

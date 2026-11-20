@@ -34,8 +34,8 @@ digraph models {
   chilling [label=<
     <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
       <TR><TD ALIGN="LEFT" COLSPAN="2"><B>CHILLING + FORCING / 10</B></TD></TR>
-      <TR><TD ALIGN="LEFT">CF</TD><TD ALIGN="LEFT">ChillingForcing (2 stages; budbreak within forcing)</TD></TR>
-      <TR><TD ALIGN="LEFT">--</TD><TD ALIGN="LEFT">DirectChillingForcing (2 stages; one heat target)</TD></TR>
+      <TR><TD ALIGN="LEFT">CF</TD><TD ALIGN="LEFT">ChillingForcing (one heat target)</TD></TR>
+      <TR><TD ALIGN="LEFT">--</TD><TD ALIGN="LEFT">BudbreakBloom (forcing split at budbreak)</TD></TR>
       <TR><TD ALIGN="LEFT">UC</TD><TD ALIGN="LEFT">UniChill</TD></TR>
       <TR><TD ALIGN="LEFT">UN</TD><TD ALIGN="LEFT">Unified</TD></TR>
       <TR><TD ALIGN="LEFT">SQ</TD><TD ALIGN="LEFT">TriangularSequential</TD></TR>
@@ -56,7 +56,7 @@ digraph models {
   chilling -> resolution [style=invis];
 
   notes [shape=plain, fillcolor="white", fontsize=11,
-         label="19 systems = 1 calendar + 8 forcing + 10 chilling-forcing. The 17 aliases are names, not extra implementations.\nAll model files share src/models; there are no ForcingOnly / ChillingForcing base types.\nUN uses chilling at a fixed cutoff and is retrospective; it can require weather after its predicted event."];
+         label="19 systems = 1 calendar + 8 forcing + 10 chilling-forcing. The 17 aliases are names, not extra implementations.\nAll model files share src/models; family labels are not base types.\nUN uses chilling at a fixed cutoff and is retrospective; it can require weather after its predicted event."];
   baseline -> notes [style=invis];
   resolution -> notes [style=invis];
 }

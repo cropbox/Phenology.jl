@@ -15,7 +15,7 @@
     )
     for model in (
         PhenologyModel, FixedDelay, GD, GDD, SF, UF, BF, DTS, TP, MPTS,
-        CF, DirectChillingForcing, UC, UN, SQ, PA, SM, PM, AM,
+        CF, BudbreakBloom, UC, UN, SQ, PA, SM, PM, AM,
     )
         @test configure(model, 2021) == expected
     end
@@ -280,11 +280,11 @@ end
 
     # A season starting after the model's own start rule accumulates nothing.
     inert = simulate(
-        DirectChillingForcing;
+        CF;
         config = (
             configure(PhenologyModel, 2021; start = (1, 1), stop = (1, 2)),
             input(weather(Date(2021, 1, 1), Date(2021, 1, 2))),
-            DirectChillingForcing => (Tc = 5, Rc = 0, Rf = 0),
+            CF => (Tc = 5, Rc = 0, Rf = 0),
         ),
         target = [:start_covered, :started, :reached],
         index = :date,
@@ -356,7 +356,7 @@ end
     )
     autumn_times = collect(DateTime(2020, 10, 1, 12):Hour(12):DateTime(2021, 1, 1))
     autumn_met = DataFrame(time = autumn_times, temperature = fill(10.0, length(autumn_times)))
-    for model in (CF, DirectChillingForcing, SM, PM, AM)
+    for model in (CF, BudbreakBloom, SM, PM, AM)
         estimated = only(eachrow(estimate(model, autumn; config = (weather = autumn_met,), target)))
         @test !estimated.start_covered && !estimated.started && !estimated.reached
         @test isnan(estimated.dos)

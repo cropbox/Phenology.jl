@@ -31,7 +31,7 @@ include("models/standard_temperature.jl")
 include("models/thermal_period.jl")
 include("models/minimum_period_thermal_sum.jl")
 include("models/chilling_forcing.jl")
-include("models/direct_chilling_forcing.jl")
+include("models/budbreak_bloom.jl")
 include("models/unichill.jl")
 include("models/unified.jl")
 include("models/triangular_sequential.jl")
@@ -48,7 +48,7 @@ export retrieve, resample, configure, normalize, estimate
 export FixedDelay, DegreeDay, CappedDegreeDay
 export SigmoidForcing, UniForc, BetaForcing
 export StandardTemperature, ThermalPeriod, MinimumPeriodThermalSum
-export ChillingForcing, DirectChillingForcing
+export ChillingForcing, BudbreakBloom
 export UniChill, Unified, TriangularSequential, TriangularParallel
 export BetaSequential, BetaParallel, Alternating
 export PhenoFlex

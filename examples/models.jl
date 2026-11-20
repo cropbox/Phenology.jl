@@ -14,7 +14,7 @@ input = TemperatureInput => (; weather = met)
 
 pool = (
     FixedDelay, GD, GDD, SF, UF, BF, DTS, TP, MPTS,
-    DirectChillingForcing, CF, UC, UN, SQ, PA, SM, PM, AM,
+    CF, BudbreakBloom, UC, UN, SQ, PA, SM, PM, AM,
 )
 summary = estimate(pool, s; config = input)
 

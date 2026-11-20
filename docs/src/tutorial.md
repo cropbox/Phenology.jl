@@ -266,8 +266,6 @@ This is the same setup as
 [`examples/calibrate.jl`](https://github.com/tomyun/Phenology.jl/blob/main/examples/calibrate.jl).
 
 ```@example tutorial
-using Random
-
 climatology(date) = 12 - 11cospi(2 * (Dates.dayofyear(date) - 15) / 365)
 dates = collect(Date(2009, 10, 1):Day(1):Date(2021, 5, 31))
 met = DataFrame(date = dates, temperature = climatology.(dates))
@@ -290,7 +288,6 @@ to the day-valued `dos` used by `estimate` and table-based `evaluate`.
 ### Fit on the calibration years
 
 ```@example tutorial
-Random.seed!(42)
 fitted = calibrate(
     GD, calibration_years, observations;
     config = (input, fixed),
@@ -301,9 +298,10 @@ fitted[:DegreeDay]
 ```
 
 Only `Rd` is fitted; `Ds` and `Tb` remain fixed. The bounds are a deliberate
-choice for this toy problem, not recommended species parameters. The seed and
-small optimizer budget make this a reproducible demonstration, not a convergence
-study. Event dates are discrete: different requirements can produce the same
+choice for this toy problem, not recommended species parameters. Cropbox 0.4.2
+starts the optimizer from its own fixed seed: changing the caller's seed does
+not make independent fits. The small budget demonstrates the interface, not
+convergence. Event dates are discrete: different requirements can produce the same
 day, so a good fit need not recover exactly `Rd = 120`.
 
 ### Compare observed and estimated dates for the validation years
@@ -489,7 +487,6 @@ reference temperature, and temperature sensitivity, and fit only its requirement
 
 ```@example tutorial
 fixed_dts = DTS => (Ds = 0, Ts = 10, Ea = 20)
-Random.seed!(43)
 fitted_dts = calibrate(
     DTS, calibration_years, observations;
     config = (input, fixed_dts), parameters = (Rd = (10, 150),),
@@ -659,7 +656,7 @@ include("examples/retrieve.jl")
 
 That script retrieves JMA Tokyo cherry full bloom and NASA POWER daily
 temperature without registration, selects usable standard-species observations,
-and converts numeric DOY to day-valued quantities for evaluation. It then fixes
+and normalizes observed DOY to the validation seasons' `dos`. It fixes
 GD's start and base temperature, fits `Rd` on **2016–2018**, and predicts
 **2019–2020** with an explicit January-start season matching weather coverage.
 The [example](https://github.com/tomyun/Phenology.jl/blob/main/examples/retrieve.jl)

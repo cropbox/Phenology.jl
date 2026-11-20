@@ -1,7 +1,6 @@
 # Calibrate one parameter and evaluate event dates in the validation years.
 
 using Cropbox, DataFrames, Dates, Phenology
-using Random
 
 climatology(date) = 12 - 11cospi(2 * (Dates.dayofyear(date) - 15) / 365)
 dates = collect(Date(2009, 10, 1):Day(1):Date(2021, 5, 31))
@@ -15,7 +14,6 @@ recorded = estimate(GD, years; config = (input, fixed, truth))
 observations = select(recorded, :year, :dos)
 
 calibration_years, validation_years = 2010:2016, 2017:2021
-Random.seed!(42)
 fitted = calibrate(
     GD, calibration_years, observations;
     config = (input, fixed),

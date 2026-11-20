@@ -23,7 +23,6 @@ observations = select(recorded, :year, :dos)
 
 calibration_years, validation_years = 1990:2010, 2011:2021
 
-Random.seed!(42)
 fitted = calibrate(
     CF, calibration_years, observations;
     config = input,
@@ -38,7 +37,6 @@ rmse = evaluate(observed, estimated; index = :year, target = :dos, metric = :rms
 println("validation: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")
 
 # A mean propagates NaN: one unreached member leaves the ensemble unreached.
-Random.seed!(43)
 fitted_dts = calibrate(
     DTS, calibration_years, observations;
     config = input,

@@ -1,7 +1,7 @@
 # Opt-in downloads, kept in memory: julia --project=. examples/retrieve.jl
 # JMA Tokyo cherry full bloom + NASA POWER gridded daily temperature.
 # A workflow demonstration, not a station-weather or model-skill benchmark.
-using Cropbox, DataFrames, Dates, Phenology, Random, TimeZones
+using Cropbox, DataFrames, Dates, Phenology, TimeZones
 
 recorded = retrieve(JMAPhenology; station = 662, item = 5, start = 2016, stop = 2020)
 # Keep standard-species observations, including nearby reference trees.
@@ -16,7 +16,6 @@ fixed = GD => (Ds = 0, Tb = 5)
 calibration_seasons = configure.(GD, 2016:2018; start = (1, 1), timezone = tz"Asia/Tokyo")
 validation_seasons = configure.(GD, 2019:2020; start = (1, 1), timezone = tz"Asia/Tokyo")
 
-Random.seed!(42)
 fitted = calibrate(GD, calibration_seasons, observations;
     config = (input, fixed), parameters = (Rd = (50, 600),),
     optim = (MaxSteps = 40, TraceMode = :silent))

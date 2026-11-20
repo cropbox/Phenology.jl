@@ -108,8 +108,8 @@ does not mean a homogeneous species or observation protocol.
 
 The live [tutorial](tutorial.md) and `examples/retrieve.jl` pair Tokyo JMA
 full-bloom observations with NASA POWER temperature. They fit a single GD
-threshold on 2016–2018 and predict 2019–2020. The seed and short optimization
-budget are fixed to demonstrate the interface, not convergence or predictive
+threshold on 2016–2018 and predict 2019–2020. The short optimization
+budget demonstrates the interface, not convergence or predictive
 superiority. POWER is a gridded product, not the reference tree's measured
 microclimate; local solar time is not Japan's civil timezone. Station matching,
 forcing-day alignment, choice of calibration years, and independent validation remain

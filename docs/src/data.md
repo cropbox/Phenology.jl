@@ -97,7 +97,7 @@ convert it to day of season (`dos`) using the same season configurations as
 the predictions; attaching a day unit alone does not change the origin.
 
 ```julia
-observed = normalize(observations, validation_seasons; target = :doy)
+observed = normalize(observations, validation_seasons; from = :doy)
 evaluate(observed, estimated; index = :year, target = :dos, metric = :rmse)
 ```
 

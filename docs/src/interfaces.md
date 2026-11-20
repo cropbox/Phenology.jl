@@ -16,7 +16,7 @@ the [reference](reference.md) contains full docstrings and the
 | `estimate((ModelA => fitA, ModelB => fitB), seasons; ...)` | Stacked rows with an additional `model` column | Same `estimate` function; not an ensemble mean |
 | `simulate(Model, one_season; ...)` | State trajectory up to the event or horizon by default | Phenology method on `Cropbox.simulate` |
 | `calibrate(Model, seasons, observations; ...)` | Fitted model parameters as a `Cropbox.Config` | Phenology checks and event loss; Cropbox optimizer |
-| `normalize(observations, seasons; target = nothing)` | Selected, validated `year`/`dos` observations | Phenology; same conversion used by `calibrate` |
+| `normalize(observations, seasons; from = nothing)` | Selected, validated `year`/`dos` observations | Phenology; same conversion used by `calibrate` |
 | `evaluate(observed, estimated; ...)` | Requested metric | Cropbox re-export |
 | `visualize(table, x, y; ...)` | Figure | Cropbox re-export |
 | `visualize!(figure, table, x, y; ...)` | Existing figure with another series | Cropbox re-export |
@@ -235,10 +235,12 @@ local times raise an `ArgumentError`; supply an explicit `ZonedDateTime`
 in a `time` column rather than silently choosing a DST occurrence.
 
 If a table contains multiple coordinate columns, select the intended one with
-`normalize(observations, seasons; target = :date)`, or select that column before
-calibration. No precedence or consistency is inferred: the explicit `target`
+`normalize(observations, seasons; from = :date)`, or select that column before
+calibration. No precedence or consistency is inferred: the explicit `from`
 chooses the interpretation and other coordinate columns are ignored.
 Normalization returns only `year` and `dos` without modifying the input.
+If you also use `LinearAlgebra`, write `Phenology.normalize` to distinguish
+observation conversion from the vector operation of the same name.
 If `reached` is supplied, every selected row must have `reached = true`. A terminal
 `date` from an unreached simulation is **not** an observed event.
 
@@ -262,7 +264,7 @@ See the executable [winter example](tutorial.md#Events-across-New-Year) and
 [timestep comparison](tutorial.md#Subdaily-timing-and-update-intervals).
 Default estimates can be used directly as synthetic observations:
 `normalize(estimated, validation_seasons)`. If additional coordinates were requested,
-select one explicitly, for example `target = :dos`. Calendar-only output
+select one explicitly, for example `from = :dos`. Calendar-only output
 (`target = [:doy, :reached]`) is for display, not cross-year or subdaily errors.
 
 ## Seasons, configuration, and time
@@ -310,8 +312,12 @@ explicit `ZonedDateTime` values, not row-order hints for repeated DST hours.
 KMA returns instants in fixed KST (`UTC+09:00`); configure KST season boundaries
 with `timezone = tz"UTC+09:00"`. Provider metadata does not configure the
 season or realign its clock. NASA's local solar time is not a civil timezone.
-The model's own start date is also distinct from the supplied season window;
-see [models](models.md).
+The model's biological start is distinct from the supplied season window.
+For example, `CF` starts chilling on October 1 before the event year.
+Starting its simulation in November excludes that date; it does not restart
+chilling in November. Request `target = [:start_date, :start_covered, :reached]`
+to distinguish an uncovered start from a covered season with insufficient
+heat or chill. See [model start rules](models.md).
 
 Keep configuration ownership explicit:
 
@@ -346,6 +352,12 @@ The [visualization guide](visualization.md) gives executable accumulation,
 multi-model, and observation–prediction plots, including non-reach handling
 using the minimum supported Cropbox 0.4.2. Grouped long-table plots and
 observation–prediction comparisons need no plotting-specific data wrapper.
+
+Argument order selects the fitting contract. Use
+`calibrate(Model, seasons, observations; ...)` for event dates and the
+non-reach penalty. `Cropbox.calibrate(Model, observations, configs; target, ...)`
+is the native model-fitting method; it does not normalize event observations
+or apply that penalty automatically.
 
 The calibration adapter owns the year index, continuous `dos` target,
 terminal sampling, and calibration loss. `estimate` likewise owns the terminal index/sampling

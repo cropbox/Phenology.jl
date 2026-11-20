@@ -154,7 +154,7 @@ function _eventloss(penalty, seasons = ())
 end
 
 """
-    normalize(observations, seasons_or_years; target = nothing) -> DataFrame
+    normalize(observations, seasons_or_years; from = nothing) -> DataFrame
 
 Select one observation per requested season and return `year` and unitful
 `dos` columns for Cropbox `evaluate` and `visualize`. This is the same
@@ -174,7 +174,7 @@ Observations need integer season `year` identifiers and one coordinate:
 The descriptive names `day_of_year` and `day_of_season` are also accepted.
 
 Numeric coordinates accept plain numbers in days or time quantities. With
-multiple coordinate columns, choose one explicitly, e.g. `target = :time`;
+multiple coordinate columns, choose one explicitly, e.g. `from = :time`;
 the other columns are ignored, not cross-checked. The output contains only
 `year` and `dos`, in the selected observations' row order.
 
@@ -194,22 +194,22 @@ observed = normalize(observations, validation_seasons)
 evaluate(observed, estimated; index = :year, target = :dos)
 ```
 """
-function normalize(observations::AbstractDataFrame, seasons; target = nothing)
+function normalize(observations::AbstractDataFrame, seasons; from = nothing)
     configs = _seasonconfigs(PhenologyModel, seasons, ())
     columns = propertynames(observations)
     :year in columns || throw(ArgumentError("observations must contain a year column"))
     coordinates = filter(in(columns), (:date, :time, :doy, :dos, :day_of_year, :day_of_season))
-    column = if isnothing(target)
+    column = if isnothing(from)
         length(coordinates) == 1 || throw(ArgumentError(
             "observations must contain exactly one date, time, doy/day_of_year, or dos/day_of_season column; " *
-            "select the intended coordinate with target",
+            "select the intended coordinate with from",
         ))
         only(coordinates)
     else
-        target in coordinates || throw(ArgumentError(
-            "target must name an existing date, time, doy/day_of_year, or dos/day_of_season column",
+        from in coordinates || throw(ArgumentError(
+            "from must name an existing date, time, doy/day_of_year, or dos/day_of_season column",
         ))
-        target
+        from
     end
     coordinate = column == :day_of_year ? :doy : column == :day_of_season ? :dos : column
 
@@ -322,7 +322,7 @@ end
 Fit event timing with Cropbox's optimizer on the season-day coordinate.
 Observations follow the [`normalize`](@ref) contract: integer season `year`
 identifiers and exactly one of `date`, `time`, `doy`, or `dos`. To select from
-multiple coordinate columns, normalize the table with an explicit `target` first.
+multiple coordinate columns, normalize the table with an explicit `from` first.
 
 Normalization selects the calibration years, checks complete observation coverage
 and season windows, and converts to continuous `dos` without rounding

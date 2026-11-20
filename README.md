@@ -63,7 +63,7 @@ conversion at any configured step; see the [timestep example](examples/timestep.
 See [event-date conventions](docs/src/interfaces.md#Event-dates-and-year-boundaries).
 `doy` is a display coordinate, not a lossless observation format. When using
 default predictions as synthetic observations, use `normalize(estimated, seasons)`.
-Select `target = :dos` explicitly if other date coordinates were also requested.
+Select `from = :dos` explicitly if other date coordinates were also requested.
 
 Integer years use 1 October of the preceding year through 31 May. For another
 window or time step, pass a configuration instead:
@@ -76,6 +76,8 @@ estimate(GD, season; config = (weather = met, Ds = 0, Tb = 5, Rd = 100))
 Models default to daily steps except for `PhenoFlex` (`PF`), which defaults to
 its published hourly recurrence. Weather must cover every configured clock
 boundary, including the terminal boundary. No call resamples weather implicitly.
+The default season describes Northern Hemisphere spring events. Moving the
+simulation window does not move a model's fixed biological start.
 See the [interface guide](docs/src/interfaces.md) for time and input contracts.
 
 ## One modeling workflow
@@ -125,7 +127,7 @@ Selected events must fall within their configured season; out-of-window
 values are rejected, not silently reassigned to another calendar year.
 `normalize` uses the same checks for validation, including missing or duplicate
 requested years. Pass the same season configurations used for prediction;
-use `target = :date` (or another coordinate) when the observation table has
+use `from = :date` (or another coordinate) when the observation table has
 multiple date representations.
 A fit contains only optimized parameters, never
 calibration weather or fixed values. The runnable

@@ -568,7 +568,7 @@ end
     expected = DataFrame(year = [2020], dos = [3]u"d")
     for coordinate in (:dos, :day_of_season)
         @test normalize(select(estimated, :year, coordinate), season) == expected
-        @test normalize(estimated, season; target = coordinate) == expected
+        @test normalize(estimated, season; from = coordinate) == expected
     end
     @test normalize(DataFrame(year = [2020], day_of_year = [1]), season).dos == [4]u"d"
 
@@ -703,15 +703,15 @@ end
     repeated = DataFrame(year = [2020], date = [Date(2019, 12, 31)],
         time = [DateTime(2019, 12, 31, 12)], doy = [366], dos = [92.5])
     original = deepcopy(repeated)
-    @test_throws r"select the intended coordinate with target" normalize(repeated, 2020)
-    @test only(normalize(repeated, 2020; target = :date).dos) == 92u"d"
-    @test only(normalize(repeated, 2020; target = :time).dos) == 92.5u"d"
-    @test normalize(repeated, 2020; target = :time) == normalize(repeated, 2020; target = :dos)
-    @test_throws r"outside season" normalize(repeated, 2020; target = :doy)
-    for target in (:temperature, :missing, [:time], "time")
-        @test_throws r"target must name" normalize(repeated, 2020; target)
+    @test_throws r"select the intended coordinate with from" normalize(repeated, 2020)
+    @test only(normalize(repeated, 2020; from = :date).dos) == 92u"d"
+    @test only(normalize(repeated, 2020; from = :time).dos) == 92.5u"d"
+    @test normalize(repeated, 2020; from = :time) == normalize(repeated, 2020; from = :dos)
+    @test_throws r"outside season" normalize(repeated, 2020; from = :doy)
+    for from in (:temperature, :missing, [:time], "time")
+        @test_throws r"from must name" normalize(repeated, 2020; from)
     end
-    @test_throws r"target must name" normalize(observations, seasons; target = :time)
+    @test_throws r"from must name" normalize(observations, seasons; from = :time)
     @test repeated == original
 
     # A requested validation gap must not silently shrink the scored cohort.
@@ -737,7 +737,7 @@ end
     @test Cropbox.option(replay_fit, :FixedDelay, :De) == 1u"d"
     missed = estimate(FixedDelay, winter[3]; config = (De = 10,))
     @test isnan(only(missed.dos)) && !only(missed.reached)
-    @test_throws r"reached=true" normalize(missed, winter[3]; target = :dos)
+    @test_throws r"reached=true" normalize(missed, winter[3]; from = :dos)
 end
 
 @testset "observation date coordinates" begin

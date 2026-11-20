@@ -49,8 +49,7 @@ JSON instead of maintaining a second JSON stack through JSON3 and StructTypes.
 Packages used directly remain explicit dependencies; they are not accessed
 through Cropbox's private imports merely to shorten `Project.toml`.
 
-Aqua is test-only. The documentation environment uses Documenter and Graphviz
-to build the manual and its diagrams. Reducing Cropbox's plotting,
+Aqua is test-only; Documenter and Graphviz are docs-only. Reducing Cropbox's plotting,
 interactive UI, or symbolic-solver dependencies requires a separate upstream
 change, not another Phenology workflow implementation.
 
@@ -147,7 +146,3 @@ source archives in the distribution. Use `git archive HEAD` for a source
 snapshot, not a ZIP of the working directory. Ignore rules apply to untracked
 files; they do not remove older commits or protect data pasted into source.
 See [data sources](data.md).
-
-The documentation build renders the DOT sources into `docs/build/` alongside
-the HTML. These package diagrams are distinct from Cropbox's variable-level
-dependency graph for a single model.

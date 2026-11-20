@@ -1,3 +1,5 @@
+<a href="https://github.com/cropbox/Cropbox.jl"><img src="https://github.com/cropbox/Cropbox.jl/raw/main/docs/src/assets/logo.svg" alt="Cropbox" width="150"></a>
+
 # Phenology.jl
 
 Phenological event models written as
@@ -250,16 +252,3 @@ instantiated development checkout.
 KMA is skipped without an API key. Only the opt-in live suite contacts data
 providers; it does not save retrieved data. Package tests and documentation
 examples run without contacting providers.
-
-### Build the manual
-
-From the root of a clean checkout, without a local development `docs/Manifest.toml`:
-
-```sh
-julia --project=docs -e 'using Pkg; Pkg.instantiate()'
-julia --project=docs docs/make.jl
-```
-
-Open `docs/build/index.html`. Git keeps the Markdown pages, DOT diagrams and
-build code, not the rendered HTML or SVGs. The docs environment uses this
-checkout and supplies Graphviz; no separate `dot` installation is needed.

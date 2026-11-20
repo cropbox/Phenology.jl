@@ -74,7 +74,9 @@ non-midnight instant. They have no independent `start_date` (`nothing`).
 `UN`'s cutoff `tc` is a whole-day offset from the civil `season_start` date,
 matching the daily reference convention. `cutoff_covered` checks that the
 cutoff's unambiguous local midnight is inside the season, even when the event
-precedes it. No second biological start parameter is added.
+precedes it. Chilling is integrated from `Calendar.init` up to that instant;
+a step crossing midnight contributes only its pre-cutoff duration. An
+uncovered cutoff gives `NaN` for `chilling_at_cutoff` and no event.
 
 ## Reading the differences
 

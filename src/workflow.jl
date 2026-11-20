@@ -166,7 +166,8 @@ Observations need integer season `year` identifiers and one coordinate:
 
 - `date`: the actual event `Date`, interpreted at local midnight;
 - `time`: a local `DateTime` or an explicit `ZonedDateTime`;
-- `doy`: days within that calendar `year` (1–365, or 1–366 in leap years);
+- `doy`: a day in that calendar `year`, with January 1 = 1. A fraction adds
+  elapsed time from local midnight, including on December 31;
 - `dos`: elapsed time from the configured season start, plus one day.
   Fractional values are valid; an in-season event is at least 1 day.
 
@@ -264,8 +265,9 @@ function normalize(observations::AbstractDataFrame, seasons; target = nothing)
                 "observation $coordinate for year $year must be finite",
             ))
             if coordinate == :doy
-                1 <= value <= Dates.daysinyear(year) || throw(ArgumentError(
-                    "observation doy for year $year must be between 1 and $(Dates.daysinyear(year)); " *
+                limit = Dates.daysinyear(year) + 1
+                1 <= value < limit || throw(ArgumentError(
+                    "observation doy for year $year must be in [1, $limit); " *
                     "use date or dos for an event outside that calendar year",
                 ))
                 whole = floor(Int, value)

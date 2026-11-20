@@ -405,9 +405,10 @@ end
 
         cutoff = only(eachrow(estimate(UN, s;
             config = (weather = met, tc = 1, Cr = 0.01, w = 0.001),
-            target = [:parameters_valid, :cutoff_covered, :reached, :dos])))
+            target = [:parameters_valid, :cutoff_covered, :chilling_at_cutoff, :reached, :dos])))
         @test cutoff.parameters_valid
         @test !cutoff.cutoff_covered && !cutoff.reached
+        @test isnan(cutoff.chilling_at_cutoff)
         @test isnan(cutoff.dos)
 
         # The next unambiguous midnight is accepted at the exact horizon.
@@ -803,6 +804,22 @@ end
     for invalid in (false, missing, 1)
         @test_throws ArgumentError normalize(
             DataFrame(year = [2020], date = [Date(2020, 1, 1)], reached = [invalid]), seasons[1:1])
+    end
+end
+
+@testset "fractional DOY on the last calendar day" begin
+    for year in (2020, 2021)
+        final_day = daysinyear(year)
+        base = configure(FixedDelay, year; start = (12, 29), stop = (12, 31), step = 1u"hr")
+        noon = DateTime(year, 12, 31, 12)
+        season = @config(base, :Calendar => (last = ZonedDateTime(noon, tz"UTC"),))
+        timed = normalize(DataFrame(year = [year], time = [noon]), season)
+        @test only(timed.dos) == 3.5u"d"
+        for (coordinate, value) in (:doy => final_day + 0.5, :day_of_year => (final_day + 0.5) * u"d")
+            @test normalize(DataFrame(:year => [year], coordinate => [value]), season) == timed
+        end
+        @test_throws r"outside season" normalize(DataFrame(year = [year], doy = [final_day + 0.75]), season)
+        @test_throws r"observation doy" normalize(DataFrame(year = [year], doy = [final_day + 1]), season)
     end
 end
 

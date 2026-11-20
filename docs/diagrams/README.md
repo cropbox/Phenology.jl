@@ -1,8 +1,6 @@
 # Architecture diagrams
 
-Edit the DOT files here. [Build the manual](../../README.md#build-the-manual)
-to render them with Graphviz. The SVGs are in `docs/build/assets/diagrams/`;
-preview them there and commit only the sources.
+The manual's three architecture figures use these editable DOT sources:
 
 - `architecture.dot`: implementation ownership and selected dependencies;
 - `workflow.dot`: data contracts, calibration, validation, and analysis;

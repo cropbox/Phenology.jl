@@ -84,7 +84,7 @@ figure = visualize(observed, members, :dos; index = :year, group = :model,
 Cropbox matches season keys, not row positions, and supplies equal axes and a
 1:1 reference, with limits derived from both tables. For one model, pass its
 prediction table and omit `group`.
-This is an comparison of observed and estimated dates, not a time-series overlay.
+This compares observed and estimated dates; it is not a time-series overlay.
 
 Before plotting or scoring real data, normalize against the intended validation
 seasons, then check one prediction per model and year and equal year coverage.
@@ -93,20 +93,35 @@ complete coverage. The table-based `evaluate` warns about partial matches;
 it does not have a `group` interface. Use the grouped-view evaluation in the
 [tutorial](tutorial.md) for one score per model. Data columns retain their units.
 
-## Non-reach and presentation
+## Validation residuals and reach coverage
 
-Keep the original estimates and their `reached` flags. Do not replace an
-unreached date with the simulation horizon or silently draw a line through it.
-Automatic bounds ignore non-finite values without removing them from the
-series. Keep `NaN` rows so a line breaks at an unreached season:
+A residual is the predicted minus observed day of season (`dos`): positive
+means late, negative means early. Normalize the observed dates against the
+same season windows used by the models. Keep one row per requested model and
+season, including non-reach: its residual is `NaN`, not the season end or zero.
 
-```@example plots
-partly_reached = copy(estimated)
-partly_reached.dos[3] = NaN * u"d"
-partly_reached.reached[3] = false
-visualize(partly_reached, :year, :dos; kind = :scatterline,
-    xlab = "Year", ylab = "Day of season", name = "GD")
+This [runnable example](https://github.com/tomyun/Phenology.jl/blob/main/examples/validation.jl)
+uses generated temperatures and fixed parameters, without refitting. The legend
+reports reached/requested seasons **before** any non-finite points are omitted
+from the drawing.
+
+```@example validation
+using Phenology
+include(joinpath(pkgdir(Phenology), "examples", "validation.jl"))
 ```
+
+GD never reaches the target in the cold 2021 season, so its line breaks.
+FixedDelay reaches in all three seasons. Every plotted error has magnitude one
+day: a reached-only RMSE of one day would hide the difference between **2/3** and
+**3/3**. The same rows identify exactly which model and year did not reach:
+
+```@example validation
+@assert coverage.reached == [2, 3] && coverage.requested == [3, 3] # hide
+@assert isequal(validation.residual, [-1., NaN, 1., 1., -1., -1.]u"d") # hide
+unstack(validation, :year, :model, :reached)
+```
+
+## Non-reach and presentation
 
 If **every** event is unreached, supply bounds on both axes for a portable
 empty panel: preserve the requested years and choose limits covering the season.

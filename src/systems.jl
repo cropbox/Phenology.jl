@@ -40,6 +40,29 @@ function _validate_season(event_year, season_start, first_time, last_time, step)
     true
 end
 
+function _weather_rows(times, first_time, last_time)
+    isempty(times) && return Int[]
+    first(times) isa ZonedDateTime && return findall(t -> first_time <= t <= last_time, times)
+
+    # A clock rollback can put the same wall time on either side of a season
+    # boundary. Split there; keep spring gaps inside so naive input still errors.
+    zone = TimeZones.timezone(first_time)
+    spans = Tuple{DateTime, DateTime}[]
+    left, cursor = DateTime(first_time), first_time
+    while cursor < last_time
+        transition = next_transition_instant(cursor + Millisecond(1))
+        (isnothing(transition) || transition > last_time) && break
+        cursor = astimezone(transition, zone) # the transition itself displays the old offset
+        right = DateTime(transition - Millisecond(1))
+        if DateTime(cursor) <= right
+            push!(spans, (left, right))
+            left = DateTime(cursor)
+        end
+    end
+    push!(spans, (left, DateTime(astimezone(last_time, zone))))
+    findall(t -> any(span -> first(span) <= t <= last(span), spans), times)
+end
+
 function _prepare_temperature(weather, first_time, last_time, step)
     :temperature in propertynames(weather) || throw(ArgumentError(
         "temperature forcing must contain a :temperature column",
@@ -47,7 +70,9 @@ function _prepare_temperature(weather, first_time, last_time, step)
 
     period = Millisecond(_milliseconds(step, "temperature step"))
     timezone = TimeZones.timezone(first_time)
-    times = map(_timestamps(weather)) do time
+    times = _timestamps(weather)
+    rows = _weather_rows(times, first_time, last_time)
+    selected = map(times[rows]) do time
         try
             time isa ZonedDateTime ? astimezone(time, timezone) : ZonedDateTime(time, timezone)
         catch error
@@ -57,9 +82,8 @@ function _prepare_temperature(weather, first_time, last_time, step)
             ))
         end
     end
-    rows = findall(t -> first_time <= t <= last_time, times)
     table = DataFrame(
-        time = times[rows], temperature = weather[!, :temperature][rows]; copycols = false,
+        time = selected, temperature = weather[!, :temperature][rows]; copycols = false,
     )
     issorted(table.time) || sort!(table, :time)
 
@@ -168,9 +192,10 @@ The table needs `temperature` and either `date::Date` (local midnight) or
 supplied, `date` must equal `Date.(time)`; `time` sets the clock boundaries.
 Rename nonstandard columns with DataFrames before passing the table.
 
-Naive times use the season timezone; zoned times are converted to it. Ambiguous
-or nonexistent local times require an explicit `ZonedDateTime`; row order
-never selects a DST occurrence.
+Zoned times are selected by instant. Naive times are selected on the season's
+local clock before conversion: a DST gap or repeated hour outside the window
+is ignored. Inside the window supply unambiguous times; use `ZonedDateTime`
+to identify a repeated hour. Row order never selects its occurrence.
 Every requested clock boundary, including the horizon, must have one finite
 temperature above absolute zero. Invalid or incomplete forcing raises an
 error before simulation; gaps outside the requested season are harmless.

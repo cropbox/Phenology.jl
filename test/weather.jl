@@ -49,16 +49,21 @@ end
     run(table) = simulate(GD, season; config = (weather = table, Rd = 1e6),
         index = :time, target = :temperature)
 
-    # Extra-season temperatures are unused, but every timestamp must be interpretable.
     outside = DataFrame(time = fill(DateTime(2019, 12, 31), 2), temperature = [missing, -300.0])
     shuffled = vcat(met, outside)[[5, 3, 1, 4, 2], :]
     original = deepcopy(shuffled)
     @test run(shuffled) == run(met)
     @test isequal(shuffled, original)
-    for t in (DateTime(2020, 3, 8, 2), DateTime(2020, 11, 1, 1))
-        invalid = DataFrame(time = [t], temperature = [10.0])
-        @test_throws r"explicit ZonedDateTime" run(vcat(met, invalid))
+    for t in (DateTime(2019, 11, 3, 1), DateTime(2020, 3, 8, 2))
+        unused = DataFrame(time = [t], temperature = [missing])
+        @test run(vcat(unused, met)) == run(met)
     end
+
+    # Midnight itself can be missing in a date-only weather series.
+    daily = weather(Date(2020, 1, 1), Date(2020, 1, 3))
+    santiago = configure(GD, 2020; start = (1, 1), stop = (1, 3), timezone = tz"America/Santiago")
+    event(table) = estimate(GD, santiago; config = (weather = table, Tb = 5, Rd = 5))
+    @test event(vcat(daily, DataFrame(date = [Date(2020, 9, 6)], temperature = [missing]))) == event(daily)
 
     @test_throws r"more than one row" run(vcat(met, met[1:1, :]))
     extra = DataFrame(time = [first(times) + Hour(1)], temperature = [10.0])
@@ -102,6 +107,26 @@ end
         @test all(==(zone), TimeZones.timezone.(blocks.time))
         @test Time(blocks.time[2]) != Time(0)
     end
+end
+
+@testset "weather at a partial repeated hour" begin
+    zone = tz"America/New_York"
+    # 01:45 EDT through 01:15 EST: the wall clock runs backwards within the window.
+    t0 = ZonedDateTime(DateTime(2020, 11, 1, 1, 45), zone, 1)
+    t1 = ZonedDateTime(DateTime(2020, 11, 1, 1, 15), zone, 2)
+    season = @config(
+        configure(GD, 2020; start = (11, 1), stop = (11, 2), step = 15u"minute", timezone = zone),
+        Calendar => (init = t0, last = t1),
+    )
+    run(times) = simulate(GD, season; config = (weather = DataFrame(time = times, temperature = 10),),
+        index = :time, target = :T)
+    instants = collect(t0:Minute(15):t1)
+    @test run(astimezone.(instants, Ref(tz"UTC"))).time == instants
+    for t in DateTime.(instants)
+        @test_throws r"explicit ZonedDateTime" run([t])
+    end
+    # Neither occurrence of 01:30 belongs to this season; the actual grid is missing.
+    @test_throws r"temperature forcing is missing" run([DateTime(2020, 11, 1, 1, 30)])
 end
 
 @testset "temperature support resampling" begin

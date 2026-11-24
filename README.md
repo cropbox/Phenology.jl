@@ -197,7 +197,7 @@ Equations and provenance remain in each model's source and docstring.
 Standalone scripts use generated data unless marked **live**:
 
 - [Estimate](examples/estimate.jl) and [inspect a trajectory](examples/trajectory.jl)
-- [Calibrate and validate](examples/calibrate.jl)
+- [Calibrate and validate](examples/calibrate.jl), then [plot validation residuals and reach coverage](examples/validation.jl)
 - [Stack models and form an ensemble](examples/ensemble.jl)
 - [Resample and interpolate weather](examples/resample.jl)
 - [Run PhenoFlex hourly](examples/phenoflex.jl)

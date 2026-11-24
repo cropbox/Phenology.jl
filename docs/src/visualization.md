@@ -159,11 +159,14 @@ No export wrapper is needed in Phenology. In a notebook, simply leave
 
 Unlike plotting a result table, a model-based visualization runs new
 simulations. Supply a season configuration and terminal sampling explicitly
-to map event DOY over base temperature and heat requirement:
+to map the day of season (`dos`) over base temperature and heat requirement.
+Keep the season origin fixed when comparing parameter settings. For example,
+with a 30 December 2020 start, delaying the event from 31 December to 1 January
+moves `dos` from 2 to 3 days; calendar `doy` jumps from 366 to 1.
 
 ```@example plots
 config = @config(input, configure(GD, 2020), GD => (Ds = 0,))
-visualize(GD, :Tb, :Rd, :doy; config,
+visualize(GD, :Tb, :Rd, :dos; config,
     xstep = GD => :Tb => [3, 5, 7], ystep = GD => :Rd => [80, 120, 160],
     stop = :stop, snap = :stop)
 ```
@@ -175,7 +178,7 @@ analysis result:
 ```@example plots
 using Random
 
-sensitivity = Cropbox.analyze(GD; config, target = :doy,
+sensitivity = Cropbox.analyze(GD; config, target = :dos,
     parameters = GD => (Tb = (3, 7), Rd = (80, 160)), stop = :stop,
     method = :morris, gsa = (rng = Xoshiro(42),))
 @assert nrow(sensitivity.table) == 2 && all(isfinite, sensitivity.table.means_star) # hide

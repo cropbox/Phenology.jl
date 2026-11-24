@@ -306,9 +306,12 @@ season duration**. `year` labels the season. For subdaily timing, request
 `time` as an event. `simulate` uses `index = :date` by default; select
 `index = :time` to distinguish multiple boundaries within one day.
 
-Naive input timestamps are interpreted in the season timezone; zoned inputs
-are converted to it. Ambiguous or nonexistent local times are errors; provide
-explicit `ZonedDateTime` values, not row-order hints for repeated DST hours.
+Zoned weather is selected by instant, even if supplied in another timezone.
+Naive timestamps use the season's local clock. For example, a repeated November
+hour in a multi-year weather table does not affect a January run. If either
+occurrence falls within the season, supply explicit `ZonedDateTime` values;
+row order cannot distinguish the two. A nonexistent local time in the season
+is an error and is never shifted to a valid hour.
 KMA returns instants in fixed KST (`UTC+09:00`); configure KST season boundaries
 with `timezone = tz"UTC+09:00"`. Provider metadata does not configure the
 season or realign its clock. NASA's local solar time is not a civil timezone.

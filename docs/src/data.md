@@ -131,6 +131,37 @@ as `date` and `time` in model output. A
 measurement quality. A missing `source_status` means no gap reason was
 recorded; it does **not** mean the temperature is missing.
 
+### Which gaps did interpolation fill?
+
+Here is a synthetic half-day with one missing hour at 02:00 and three more
+at 06:00–08:00. Keep hourly support so only the gap policy changes:
+
+```@example gaps
+using Cropbox, DataFrames, Dates, Phenology
+
+hours = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 1, 11))
+raw = DataFrame(time = hours,
+    temperature = [2, 4, missing, 8, 9, 10, missing, missing, missing, 6, 5, 4])
+filled = resample(raw, Hour(1); interpolate = :linear, maxgap = Hour(1))
+points = DataFrame(hour = hour.(filled.time), temperature = coalesce.(filled.temperature, NaN))
+fig = visualize(points, :hour, :temperature; kind = :line, color = :slategray, name = "",
+    xlab = "Hour of day", ylab = "Temperature (°C)")
+observed = points[filled.resample_status .== :observed, :]
+repaired = points[filled.resample_status .== :interpolated, :]
+visualize!(fig, observed, :hour, :temperature; kind = :scatter, color = :steelblue, name = "Input")
+visualize!(fig, repaired.hour; kind = :vline, linestyle = :dot, color = :sienna, name = "")
+visualize!(fig, repaired, :hour, :temperature; kind = :scatter, color = :sienna, name = "Reconstructed")
+@assert filled.temperature[3] == 6 && all(ismissing, filled.temperature[7:9]) # hide
+Cropbox.writeimage("weather-gaps.svg", fig) # hide
+nothing # hide
+```
+
+![An isolated missing hour is reconstructed at 6 °C. The gap from 06:00 through 08:00 remains blank.](weather-gaps.svg)
+
+The point at 02:00 is reconstructed, not observed. The longer gap still
+prevents simulation on this grid. `NaN` is used only to draw the line break;
+the returned weather table retains `missing` and its source status.
+
 ### Hourly weather to daily forcing
 
 This optional live example needs an issued KMA key. The explicit keyword is

@@ -109,3 +109,68 @@ Model-specific references and deliberate departures from source implementations
 are in the [reference](reference.md). Verification uses generated analytical
 fixtures and independent `chillR` trajectories for `UN` and `PF`; it is
 not empirical validation for a site, species, or event stage.
+
+### One heat sum or a separate budbreak threshold?
+
+Give `CF` and `BudbreakBloom` the same two cold days followed by constant
+13 °C. Both release dormancy after 10 chill degree-days (signed `Rc = -10`)
+and nominally require 20 heat degree-days. Only `BudbreakBloom` divides the
+heat requirement into 10 before budbreak and 10 afterwards.
+
+```@example phases
+using Cropbox, DataFrames, Dates, Phenology
+
+season = configure(CF, 2021; start = (10, 1), stop = (1, 1))
+dates = collect(Date(2020, 10, 1):Day(1):Date(2021, 1, 1))
+met = DataFrame(date = dates, temperature = ifelse.(dates .< Date(2020, 10, 3), 0.0, 13.0))
+shared = (weather = met, Tc = 5, Rc = -10)
+direct = simulate(CF, season; config = (; shared..., Rf = 20), target = :forcing)
+split_run = simulate(BudbreakBloom, season; config = (; shared..., Rd = 10),
+    target = [:quiescence, :development, :budbreak])
+fig = visualize(direct, :date, :forcing; kind = :scatterline, name = "CF: total", color = :steelblue,
+    xlim = extrema(split_run.date), xlab = "Date", ylab = "Accumulated heat")
+visualize!(fig, split_run, :date, [:quiescence, :development]; kind = :scatterline,
+    linestyle = [:dash, :dot], colors = [:sienna, :seagreen], names = ["To budbreak", "After budbreak"])
+budbreak = split_run.date[findfirst(split_run.budbreak)]
+visualize!(fig, [budbreak]; kind = :vline, linestyle = :dot, color = :slategray, name = "Budbreak")
+@assert budbreak == Date(2020, 10, 5) # hide
+@assert (last(direct.date), last(split_run.date)) == (Date(2020, 10, 6), Date(2020, 10, 7)) # hide
+Cropbox.writeimage("budbreak-heat.svg", fig) # hide
+nothing # hide
+```
+
+![CF heat rises to 24 degree-days on 6 October. The budbreak model's first sum levels at 16 on 5 October; its second sum reaches 16 on 7 October.](budbreak-heat.svg)
+
+Budbreak occurs on 5 October, when the first heat sum reaches 16. Its 6 excess
+degree-days do **not** carry over. CF reaches its target on 6 October;
+`BudbreakBloom` reaches bloom on 7 October. Budbreak is an event *within*
+the forcing stage, not a third stage of CF.
+
+### Must forcing wait for chill?
+
+`SQ` and `PA` have the same triangular chill response and linear heat response.
+Use a constant 6 °C, which can contribute to both, and keep the final heat
+threshold high so both trajectories cover the same six intervals:
+
+```@example phases
+dates = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 7))
+met = DataFrame(date = dates, temperature = 6.0)
+season = configure(SQ, 2020; start = (1, 1), stop = (1, 7))
+common = (weather = met, To = 6, Tx = 12, Tb = 2, Cr = 3, Fr = 100)
+sq = simulate(SQ, season; config = common, target = :forcing)
+pa = simulate(PA, season; config = (; common..., Ci = 0.25), target = :forcing)
+@assert sq.date == pa.date && (sq.forcing[4], pa.forcing[4]) == (0u"K*d", 9u"K*d") # hide
+heat = DataFrame(date = sq.date, SQ = sq.forcing, PA = pa.forcing)
+fig = visualize(heat, :date, [:SQ, :PA]; kind = :scatterline,
+    linestyle = [:dash, :solid], colors = [:steelblue, :sienna],
+    names = ["Sequential (SQ)", "Parallel (PA)"], xlab = "Date", ylab = "Accumulated heat")
+Cropbox.writeimage("sequential-parallel.svg", fig) # hide
+nothing # hide
+```
+
+![After three intervals SQ has accumulated no heat; PA has already accumulated nine degree-days. The lines then rise at the same rate.](sequential-parallel.svg)
+
+SQ uses the first three intervals for chilling only. PA already accumulates
+weighted heat during those intervals; once chilling is complete, both gain
+4 degree-days per day. For a different coupling, see the hourly
+[PhenoFlex overlap curve](tutorial.md#6.-Run-the-hourly-PhenoFlex-recurrence).

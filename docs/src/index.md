@@ -36,17 +36,22 @@ into a trajectory, calibration--validation split, and multi-model ensemble.
 
 ## Public workflow
 
-- [`retrieve`](@ref) obtains supported public data through one source-oriented
-  call, with `key` only for providers that require authentication.
-- [`resample`](@ref) separates temperature support from its update interval.
-- [`configure`](@ref) defines a prediction window and model-specific clock step.
-- [`estimate`](@ref) returns terminal `year`, `dos`, and `reached` rows.
-- [`simulate`](@ref) exposes model states at the configured step using
-  Cropbox's engine.
-- [`calibrate`](@ref) returns only fitted model parameters.
-- [`normalize`](@ref) selects and converts observations to the same `dos`
-  coordinate used for calibration, evaluation, and comparison plots.
-- Cropbox `evaluate` and `visualize` operate on the result tables.
+```@setup diagrams
+include("../diagrams/render.jl")
+render_diagrams("assets/diagrams")
+```
+
+[![Weather and season settings feed estimate for one event per season or simulate for a trajectory. Optional calibration supplies parameters; validation observations reach evaluation through normalize.](assets/diagrams/workflow.svg)](assets/diagrams/workflow.svg)
+
+For a forecast, supply weather and a season to [`estimate`](@ref). Switch to
+[`simulate`](@ref) to see *why* a threshold was reached. [`retrieve`](@ref) and
+[`resample`](@ref) are optional when your weather already matches the
+[`configure`](@ref) window and clock.
+
+For validation, carry only the fitted parameters from [`calibrate`](@ref)
+into the new run. Convert the validation observations with [`normalize`](@ref)
+against the **same seasons** as the predictions; then use Cropbox's `evaluate`
+or `visualize` on the two tables.
 
 ## Unreached events stay explicit
 
@@ -75,7 +80,7 @@ guide when adapting your own tables, and the model pool/reference when choosing
 a formulation or fitting parameters.
 
 The standalone scripts in `examples/` provide the same workflows outside the
-documentation. Nine use generated data; `examples/retrieve.jl` is a separate,
+documentation. The offline scripts use generated data; `examples/retrieve.jl` is a separate,
 opt-in live workflow using JMA observations and NASA POWER temperature. The
 [README's example list](https://github.com/tomyun/Phenology.jl/blob/main/README.md#models-and-examples)
 links each script and explains how to run it.

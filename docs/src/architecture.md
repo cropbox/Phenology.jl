@@ -7,11 +7,6 @@ files; they do not introduce submodules or an additional model hierarchy.
 
 ## 1. Implementation and ownership
 
-```@setup diagrams
-include("../diagrams/render.jl")
-render_diagrams("assets/diagrams")
-```
-
 The [DOT sources](https://github.com/tomyun/Phenology.jl/tree/main/docs/diagrams)
 are in the repository. In the built manual, select a diagram to open its full-size SVG.
 
@@ -60,7 +55,7 @@ new general-purpose plotting features belong upstream in Cropbox.
 
 ## 2. Data to calibration to validation
 
-[![Workflow from weather and event observations through calibration, fitted parameters, estimates for the validation seasons, trajectories, evaluation, visualization, and ordinary ensemble aggregation.](assets/diagrams/workflow.svg)](assets/diagrams/workflow.svg)
+[![Weather and season settings feed estimate and simulate. Calibration supplies fitted parameters; normalized validation observations are compared with estimated events.](assets/diagrams/workflow.svg)](assets/diagrams/workflow.svg)
 
 The important boundary is the fitted result: it contains **optimized model
 parameters only**, not calibration weather, fixed parameters, season definitions,

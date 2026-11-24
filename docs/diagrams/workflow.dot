@@ -1,53 +1,30 @@
 digraph workflow {
-  graph [rankdir=TB, bgcolor="white", pad=0.3, nodesep=0.4, ranksep=0.55,
-         fontname="Helvetica", fontsize=20, fontcolor="#172C3C",
-         label="Phenology.jl | calibration and validation", labelloc=t,
-         labeljust=l, splines=polyline];
-  node [shape=box, style="rounded,filled", fillcolor="#F4F6F7", color="#C8D3D9",
-        fontname="Helvetica", fontsize=14, fontcolor="#172C3C", margin="0.20,0.16"];
-  edge [color="#647887", arrowsize=0.7, fontname="Helvetica", fontsize=11,
-        fontcolor="#425D6C"];
+  graph [bgcolor="white", pad=0.16, nodesep=0.32, ranksep=0.45,
+         splines=polyline, fontname="Helvetica"];
+  node [shape=box, style="rounded,filled", fontname="Helvetica", fontsize=14,
+        color="#ACC6DA", fontcolor="#192D3C", fillcolor="#EDF5F9", margin="0.15,0.10"];
+  edge [color="#536B76", arrowsize=0.7, fontname="Helvetica", fontsize=11, fontcolor="#344F5D"];
 
-  weather [label="WEATHER TABLE\nUser data or retrieve(NASAPower / KMAASOS; ...)\ndate (Date) or time (full timestamp) + temperature\nOptional resample(...) preprocessing", fillcolor="#EEF5FC", color="#ACC6DA"];
-  observations [label="OBSERVATION TABLE\nUser data or retrieve(JMAPhenology; ...)\nSelect quality + cohort; check nominal years\nyear + one of date / time / doy / dos\nOne site / species / stage per fit"];
-  design [label="USER-DEFINED EXPERIMENT\nModel, fixed values, fitting bounds\nCalibration and validation seasons\nOptimizer seed, budget, loss penalty"];
-  {rank=same; weather; observations; design;}
-  weather -> observations -> design [style=invis, weight=20];
+  inputs [label="Weather + season\nretrieve / resample if needed\nconfigure the window and step"];
+  fit [label="calibrate\ncalibration observations + bounds"];
+  run [label="Run configuration\nweather + fixed parameters\n+ fitted parameters, if any"];
+  obs [label="normalize\nvalidation observations\n→ year, dos"];
+  event [label="estimate\n→ year, dos, reached"];
+  trace [label="simulate\n→ time-indexed model states"];
+  check [label="evaluate / visualize\nmatch seasons; report reach coverage",
+         fillcolor="#ECF5EE", color="#A2C4B0"];
+  inspect [label="visualize\ninspect a trajectory",
+           fillcolor="#ECF5EE", color="#A2C4B0"];
 
-  config [label="EXPLICIT CONFIGURATION\ninput = TemperatureInput => (; weather = met)\nfixed = Model => (...)\nconfigure(Model, year; ...)", fillcolor="#EEF5FC", color="#ACC6DA"];
-  calibrate [label="calibrate(Model, calibration_seasons, observations; ...)\nChecks calibration observations with normalize\nDelegates optimization to Cropbox\nNon-reach contributes penalty squared", fillcolor="#EEF5FC", color="#ACC6DA"];
-  {rank=same; config; calibrate;}
-  weather -> config [label="complete, finite clock grid"];
-  observations -> calibrate [label="calibration observations"];
-  design -> calibrate [label="calibration seasons + bounds"];
-  config -> calibrate;
-
-  fit [label="FITTED Cropbox.Config\nOptimized parameters only\nApplied units and whole-day rounding\nNo weather, split, or fixed parameters", fillcolor="#EEF7F2", color="#A9C9BA"];
-  predictionConfig [label="RECOMPOSE FOR PREDICTION\nconfig = (input, fixed, fitted)\nReplace input explicitly for another domain\nNo refitting on validation outcomes"];
-  calibrate -> fit [label="returns"];
-  fit -> predictionConfig;
-  config -> predictionConfig [style=dashed, label="reuse or replace input"];
-
-  normalize [label="normalize(observations, validation_seasons)\nSame conversion and checks as calibration\nSelected year | dos\nSeason windows + timezones", fillcolor="#EEF5FC", color="#ACC6DA"];
-  estimate [label="estimate(Model, validation_seasons; config)\nOne terminal row per season\nDefault: year | dos | reached\nOptional :doy / :time / :date / states", fillcolor="#EEF5FC", color="#ACC6DA"];
-  simulate [label="simulate(Model, one_season; config, target)\nTrajectory at the declared clock step\ndate | requested states\nDefault: stop at event or horizon", fillcolor="#EEF5FC", color="#ACC6DA"];
-  {rank=same; normalize; estimate; simulate;}
-  observations -> normalize [label="validation seasons"];
-  predictionConfig -> estimate [label="validation seasons"];
-  predictionConfig -> simulate [label="inspect one season"];
-
-  evaluation [label="EVALUATE + REPORT COVERAGE\nCropbox evaluate(observed, estimated; ...)\nPair by year; same coordinate + units\nUse dos for cross-year / subdaily errors", fillcolor="#EEF7F2", color="#A9C9BA"];
-  plots [label="VISUALIZE\nCropbox visualize / visualize!\nObserved vs. estimated events\nOr internal-state trajectories", fillcolor="#EEF7F2", color="#A9C9BA"];
-  {rank=same; evaluation; plots;}
-  normalize -> evaluation [label="observed"];
-  estimate -> evaluation [label="estimated"];
-  estimate -> plots;
-  simulate -> plots;
-
-  ensemble [label="MULTI-MODEL BRANCH  /  ordinary analysis code\nestimate((ModelA => fitA, ModelB => fitB), validation_seasons; config = input)\nStacked model | year | dos | reached  ->  groupby / combine\nAverage dos with shared origins; choose weights and missing-member policy explicitly", fontsize=13, width=10.1];
-  evaluation -> ensemble [style=invis];
-  plots -> ensemble [style=invis];
-  note [shape=plain, fillcolor="white", fontsize=11,
-        label="day_of_season (dos): elapsed time from Calendar.init + 1 day, including fractions.\nNon-reach: reached = false, dos = NaN. Terminal time/date is not an event. No datasets are bundled."];
-  ensemble -> note [style=invis];
+  inputs -> fit [label="calibration input"];
+  inputs -> run [label="prediction input"];
+  inputs -> obs [label="validation seasons", style=dashed];
+  fit -> run [label="parameters only", style=dashed];
+  run -> event;
+  run -> trace;
+  obs -> check;
+  event -> check;
+  trace -> inspect;
+  {rank=same; obs; event; trace}
+  {rank=same; check; inspect}
 }

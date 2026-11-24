@@ -172,20 +172,30 @@ origin directly from `Calendar.init` in a Cropbox `track(u"d")` state; it does
 not count samples or divide by an assumed number of steps per day. This is
 the execution season's start, not a model's biological `start_date`, and not
 January 1 of the season's `year`. That year labels the season's ending year.
-For seasons starting on December 29 of the preceding year, at midnight in UTC:
+Compare both coordinates for five events in a single season starting at
+midnight UTC on **29 December 2020**. `FixedDelay` needs no weather, so only
+the event's distance from the start changes:
 
-| Season `year` | Actual event `date` | `doy` | `dos` |
-|---|---|---|---|
-| 2020 | 2019-12-30 | 364 | 2 |
-| 2020 | 2019-12-31 | 365 | 3 |
-| 2020 | 2020-01-01 | 1 | 4 |
-| 2020 | 2020-01-02 | 2 | 5 |
-| 2021 | 2020-12-31 | 366 | 3 |
+```@example clocks
+using Cropbox, Phenology
 
-December 30 and January 2 are three days apart, not 362. Their mean coordinate
-is `3.5`, not DOY 183. Date arithmetic accounts for leap years; this is not a
-circular DOY distance. `dos` equals `doy` at midnight only when the season
-starts on January 1 in a fixed-offset timezone. At noon it is half a day larger.
+season = configure(FixedDelay, 2021; start = (12, 29), stop = (1, 2))
+events = vcat([estimate(FixedDelay, season; config = (De = delay,), target = [:date, :dos, :doy])
+               for delay in 0:4]...)
+fig = visualize(events, :dos, :doy; kind = :scatterline, name = "", color = :steelblue,
+    xlab = "Day of season", ylab = "Calendar day of year")
+@assert events.dos == (1:5) .* u"d" && events.doy == [364, 365, 366, 1, 2]u"d" # hide
+Cropbox.writeimage("season-clock.svg", fig) # hide
+nothing # hide
+```
+
+![Five consecutive season days run left to right. Calendar day drops from 366 to 1 between season days 3 and 4.](season-clock.svg)
+
+From 31 December to 1 January the event moves **one day later** (`dos` 3 → 4);
+only the calendar label resets (`doy` 366 → 1). Averaging or subtracting raw
+DOY across this boundary gives the wrong result. For a season starting at local
+midnight on January 1, `dos` and `doy` agree at later midnights with the same
+UTC offset as the start. In a fixed-offset timezone, noon adds half a day to `dos`.
 An elapsed day is always 24 hours: across daylight-saving changes the
 coordinate follows actual elapsed time, not the count of civil dates.
 Do not compute this coordinate by subtracting bare `Date` values in a DST

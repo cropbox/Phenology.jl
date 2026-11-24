@@ -4,6 +4,12 @@ Phenology re-exports Cropbox's `visualize` and `visualize!` unchanged. Plot the
 tables returned by `simulate` and `estimate`; no plot-specific result type,
 recipe package, or additional dependency is needed.
 
+For plots that explain an input or a model, see the [weather-gap example](data.md),
+the [season clock](interfaces.md#Event-dates-and-year-boundaries), the [chilling and forcing
+comparisons](models.md), and the [tutorial](tutorial.md) for reconstruction and
+the hourly PhenoFlex response. The examples below focus on inspecting output
+and judging predictions.
+
 ## Accumulation and its threshold
 
 Include the requirement in the simulated output so the graph always reflects
@@ -25,8 +31,11 @@ figure = visualize(trajectory, :date, [:forcing, :forcing_requirement];
 if last(trajectory.reached)
     visualize!(figure, last(trajectory, 1), :date, :forcing; kind = :scatter, name = "Event")
 end
-figure # hide
+Cropbox.writeimage("forcing-threshold.svg", figure) # hide
+nothing # hide
 ```
+
+![Forcing accumulates toward a horizontal requirement. A point marks the first clock boundary that reaches it.](forcing-threshold.svg)
 
 The run stops when the event occurs or the season ends. The point marks the
 actual date and forcing at the event; an unreached season has no point.
@@ -50,7 +59,11 @@ figure = visualize(members, :year, :dos; group = :model,
     kind = :scatterline, names = ["GD", "DTS"],
     xlab = "Year", ylab = "Day of season")
 visualize!(figure, ensemble, :year, :dos; kind = :scatterline, name = "Mean")
+Cropbox.writeimage("member-estimates.svg", figure) # hide
+nothing # hide
 ```
+
+![GD and DTS predict one event per season from 2016 to 2021. Their equally weighted mean lies between their event days.](member-estimates.svg)
 
 The first call computes axes from all members; their mean stays within that
 range. A mean is a chosen aggregation, not a third mechanistic model or an
@@ -79,7 +92,11 @@ observed = normalize(observations, 2016:2021)
 figure = visualize(observed, members, :dos; index = :year, group = :model,
     names = ["GD", "DTS"],
     xlab = "Observed day of season", ylab = "Estimated day of season")
+Cropbox.writeimage("parity.svg", figure) # hide
+nothing # hide
 ```
+
+![Observed season day on the horizontal axis versus estimated season day on the vertical axis. Points above the diagonal are late and those below it early.](parity.svg)
 
 Cropbox matches season keys, not row positions, and supplies equal axes and a
 1:1 reference, with limits derived from both tables. For one model, pass its
@@ -108,7 +125,11 @@ from the drawing.
 ```@example validation
 using Phenology
 include(joinpath(pkgdir(Phenology), "examples", "validation.jl"))
+Cropbox.writeimage("residuals-coverage.svg", figure) # hide
+nothing # hide
 ```
+
+![GD is one day early in 2020 and one day late in 2022, with no event in 2021. FixedDelay has a residual in all three seasons.](residuals-coverage.svg)
 
 GD never reaches the target in the cold 2021 season, so its line breaks.
 FixedDelay reaches in all three seasons. Every plotted error has magnitude one
@@ -132,10 +153,14 @@ unreached = estimate(GD, 2016:2021; config = (input, GD => (Rd = 100_000,)))
 ```
 
 ```@example plots
-visualize(unreached, :year, :dos; kind = :scatter,
+figure = visualize(unreached, :year, :dos; kind = :scatter,
     xlim = extrema(unreached.year), ylim = (1, 244),
     xlab = "Year", ylab = "Day of season", name = "No reached events")
+Cropbox.writeimage("nonreach.svg", figure) # hide
+nothing # hide
 ```
+
+![The year and season-day axes remain visible, with no points: none of the six requested seasons reached its target.](nonreach.svg)
 
 The empty panel is intentional. A reached-only parity plot or error metric
 requires an explicit selection and a separate coverage report.
@@ -166,10 +191,14 @@ moves `dos` from 2 to 3 days; calendar `doy` jumps from 366 to 1.
 
 ```@example plots
 config = @config(input, configure(GD, 2020), GD => (Ds = 0,))
-visualize(GD, :Tb, :Rd, :dos; config,
+figure = visualize(GD, :Tb, :Rd, :dos; config,
     xstep = GD => :Tb => [3, 5, 7], ystep = GD => :Rd => [80, 120, 160],
     stop = :stop, snap = :stop)
+Cropbox.writeimage("forcing-sweep.svg", figure) # hide
+nothing # hide
 ```
+
+![A three-by-three sweep shows predicted event day as both base temperature and the heat requirement vary. The color scale is day of season.](forcing-sweep.svg)
 
 Cropbox's `analyze` can use the same model, weather, and season. Morris
 screening runs new simulations and returns a summary table plus the raw

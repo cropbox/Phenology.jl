@@ -113,6 +113,7 @@ fitted = calibrate(GD, calibration_seasons, observations;
 estimated = estimate(GD, validation_seasons; config = (input, fixed, fitted))
 observed = normalize(observations, validation_seasons)
 rmse = evaluate(observed, estimated; index = :year, target = :dos)
+(reached = count(estimated.reached), requested = nrow(observed), rmse = rmse)
 ```
 
 Each calibration year needs one observed
@@ -144,6 +145,8 @@ members = estimate(
 
 This adds a `model` column, not an implicit ensemble mean. Use ordinary
 DataFrames operations for aggregation, as in the [ensemble example](examples/ensemble.jl).
+The [tutorial](docs/src/tutorial.md) also shows a weighted mean and how to
+compare multiple fits of the same model.
 
 ## Optional data adapters
 

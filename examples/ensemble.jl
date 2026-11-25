@@ -24,14 +24,13 @@ figure = visualize(members, :year, :dos; group = :model,
     kind = :scatterline, names = ["GD", "DTS"], ylab = "Day of season")
 visualize!(figure, ensemble, :year, :dos; kind = :scatterline, name = "Mean")
 
-# The model name cannot distinguish two fits of GD. Label each table before stacking.
-# These illustrative parameters can be replaced by separately calibrated Config values.
-tables = map((:lower => (Rd = 100,), :higher => (Rd = 120,))) do (member, fitted)
-    estimated = estimate(GD, 2020:2021; config = (input, (Ds = 0, Tb = 5), fitted))
-    insertcols!(estimated, 1, :member => member)
-end
-labeled = vcat(tables...)
-@assert nrow(unique(labeled, [:member, :year])) == nrow(labeled)
+# Both members are GD. Tag each illustrative heat requirement alongside its parameters.
+fits = (
+    GD => ((Rd = 100,), :Meta => (member = :lower,)),
+    GD => ((Rd = 120,), :Meta => (member = :higher,)),
+)
+labeled = estimate(fits, 2020:2021; config = (input, (Ds = 0, Tb = 5)), meta = :Meta)
+@assert allunique(labeled, [:member, :year])
 
 println(members)
 println(ensemble)

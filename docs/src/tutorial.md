@@ -623,21 +623,22 @@ runs the daily model pool with defaults as a smoke test, not a fair skill rankin
 
 ### Multiple fits of one model
 
-`model` identifies an equation system, not a particular fit. For repeated GD
-fits, add your own `member` label before stacking. This example contrasts the
-fit on all calibration years with one fitted to the first three. Both are
-evaluated on the same validation years:
+Both fits below are `DegreeDay`: one uses all calibration years, the other
+only the first three. Attach a `:Meta` section to each fit's configuration
+and pass `meta = :Meta` to `estimate`. Cropbox copies the label to each
+prediction row. Both fits use the same weather, fixed parameters, and validation years:
 
 ```@example tutorial
 early_fitted = calibrate(GD, 2010:2012, observations;
     config = (input, fixed), parameters = (Rd = (60, 180),),
     optim = (MaxSteps = 100, TraceMode = :silent))
-tables = map((:all_calibration_years => fitted, :early_calibration_years => early_fitted)) do (member, fit)
-    estimated = estimate(GD, validation_years; config = (input, fixed, fit))
-    insertcols!(estimated, 1, :member => member)
-end
-labeled = vcat(tables...)
-@assert nrow(unique(labeled, [:member, :year])) == nrow(labeled) # hide
+fits = (
+    GD => (fitted, :Meta => (member = :full,)),
+    GD => (early_fitted, :Meta => (member = :early,)),
+)
+labeled = estimate(fits, validation_years; config = (input, fixed), meta = :Meta)
+@assert all(==(:DegreeDay), labeled.model) && Set(labeled.member) == Set([:full, :early]) # hide
+@assert all(m -> sort(m.year) == sort(observed.year), groupby(labeled, :member)) # hide
 labeled
 ```
 
@@ -648,10 +649,12 @@ combine(groupby(labeled, :member)) do member
 end
 ```
 
-`member` is ordinary caller-owned metadata, not another required package
-column. Keep one row per `(member, year)` and group by `member` when scoring or
-plotting these fits. Their mean still uses `groupby(labeled, :year)` with the
-same explicit non-reach policy above. Equal predictions remain distinct fits;
+`model` still names the equation system; `member` is a column name we chose,
+not a model parameter or a default output. Compare each member against the
+**same observations**. Keep one prediction per `(member, year)`; use
+`group = :member` to distinguish the fits in a plot. Their mean still uses
+`groupby(labeled, :year)` with the same non-reach policy as above.
+Equal predictions remain distinct fits;
 their labels do not imply independent evidence or improved ensemble skill.
 
 ## 6. Run the hourly PhenoFlex recurrence

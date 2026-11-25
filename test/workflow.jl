@@ -477,21 +477,22 @@ end
     @test isnan(sum(days) / length(days))
     @test mixed.model == [:DegreeDay, :DegreeDay]
 
-    # Caller-owned member labels distinguish repeated fits without a wrapper type.
-    tables = map((:lower => (Rd = 10,), :higher => (Rd = 20,))) do (member, fitted)
-        estimated = estimate(GD, s; config = (input(met), (Ds = 0, Tb = 5), fitted))
-        insertcols!(estimated, 1, :member => member)
-    end
-    labeled = vcat(tables...)
-    @test propertynames(labeled) == [:member, :year, :dos, :reached]
-    @test labeled.member == [:lower, :higher]
-    @test nrow(unique(labeled, [:member, :year])) == nrow(labeled)
+    fits = (
+        GD => ((Rd = 10,), :Meta => (member = :lower,)),
+        GD => ((Rd = 20,), :Meta => (member = :higher,)),
+    )
+    shared = (input(met), (Ds = 0, Tb = 5))
+    labeled = estimate(fits, s; config = shared, meta = :Meta)
+    unlabeled = estimate(fits, s; config = shared)
+    @test !hasproperty(unlabeled, :member)
+    @test select(labeled, Not(:member)) == unlabeled
+    @test labeled.model == [:DegreeDay, :DegreeDay]
+    @test allunique(labeled, [:member, :year])
     observed = DataFrame(year = [2020], dos = [3u"d"])
     scores = combine(groupby(labeled, :member)) do member
         (; rmse = evaluate(observed, member; index = :year, target = :dos))
     end
-    @test scores.member == labeled.member
-    @test scores.rmse == [0, 2]u"d"
+    @test Dict(zip(scores.member, scores.rmse)) == Dict(:lower => 0u"d", :higher => 2u"d")
 end
 
 @testset "event dates across year boundaries" begin

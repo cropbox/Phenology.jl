@@ -145,8 +145,9 @@ members = estimate(
 
 This adds a `model` column, not an implicit ensemble mean. Use ordinary
 DataFrames operations for aggregation, as in the [ensemble example](examples/ensemble.jl).
-The [tutorial](docs/src/tutorial.md) also shows a weighted mean and how to
-compare multiple fits of the same model.
+For two fits of the same model, attach a label such as `:Meta => (member = :early,)`
+to each fit's configuration and request `meta = :Meta` in `estimate`. The
+[tutorial](docs/src/tutorial.md) shows how to score each `member` and form a weighted mean.
 
 ## Optional data adapters
 

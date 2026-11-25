@@ -103,7 +103,8 @@ or `Model => fitted_parameters` pairs; `config` supplies shared inputs.
 estimate((CF => fit_cf, DTS => fit_dts), years; config = input)
 ```
 
-Form ensembles with ordinary table operations on `dos`, using the same
+To obtain one weighted result per season, compose a [`WeightedEnsemble`](@ref).
+Alternatively aggregate the stacked `dos` with table operations, using the same
 season origin for all members, including when events cross a year boundary.
 A plain mean propagates non-reach (`NaN`); excluding members requires an
 explicit policy.
@@ -165,7 +166,8 @@ timezones. Integer years use `configure(PhenologyModel, year)` defaults.
 Observations need integer season `year` identifiers and one coordinate:
 
 - `date`: the actual event `Date`, interpreted at local midnight;
-- `time`: a local `DateTime` or an explicit `ZonedDateTime`;
+- `time` or `event_time`: an event's local `DateTime` or explicit `ZonedDateTime`.
+  For an ensemble, `event_time` is the prediction, not the terminal clock `time`;
 - `doy`: a day in that calendar `year`, with January 1 = 1. A fraction adds
   elapsed time from local midnight, including on December 31;
 - `dos`: elapsed time from the configured season start, plus one day.
@@ -198,16 +200,16 @@ function normalize(observations::AbstractDataFrame, seasons; from = nothing)
     configs = _seasonconfigs(PhenologyModel, seasons, ())
     columns = propertynames(observations)
     :year in columns || throw(ArgumentError("observations must contain a year column"))
-    coordinates = filter(in(columns), (:date, :time, :doy, :dos, :day_of_year, :day_of_season))
+    coordinates = filter(in(columns), (:date, :time, :event_time, :doy, :dos, :day_of_year, :day_of_season))
     column = if isnothing(from)
         length(coordinates) == 1 || throw(ArgumentError(
-            "observations must contain exactly one date, time, doy/day_of_year, or dos/day_of_season column; " *
+            "observations must contain exactly one date, time/event_time, doy/day_of_year, or dos/day_of_season column; " *
             "select the intended coordinate with from",
         ))
         only(coordinates)
     else
         from in coordinates || throw(ArgumentError(
-            "from must name an existing date, time, doy/day_of_year, or dos/day_of_season column",
+            "from must name an existing date, time/event_time, doy/day_of_year, or dos/day_of_season column",
         ))
         from
     end
@@ -246,7 +248,7 @@ function normalize(observations::AbstractDataFrame, seasons; from = nothing)
             "observation $coordinate for year $year is missing",
         ))
         fraction = 0.0
-        if coordinate in (:date, :time)
+        if coordinate in (:date, :time, :event_time)
             valid = coordinate == :date ? day isa Date : day isa Union{DateTime, ZonedDateTime}
             valid || throw(ArgumentError(
                 "observation $coordinate for year $year must be " *

@@ -25,6 +25,7 @@ weather DataFrame is sufficient. `FixedDelay` does not need weather at all.
 | Shared systems | `src/systems.jl` | `PhenologyModel`, `TemperatureInput`, and strict forcing checks |
 | Model configuration | `src/configure.jl` | Model-dispatched season defaults, parameter scoping, and season/configuration composition; PF's hourly override lives in its model file |
 | Scientific definitions | `src/models/` | Model-local equations, parameters, phases, event rules, and references |
+| Ensemble composition | `src/ensemble.jl` | Named child systems, fixed relative weights, first-event aggregation and reach counts |
 | Event workflow | `src/workflow.jl` | Terminal predictions, shared observation `normalize`, and season-aware `simulate` / `calibrate` methods |
 | Execution and analysis | Cropbox | DSL runtime, configuration, simulation, optimization, metrics, and plots |
 
@@ -72,8 +73,9 @@ Experiment design remains user code: select sites, cultivars, event stages,
 calibration years, validation years, optimization budgets, and ensemble weights
 before examining validation results. `retrieve(JMAPhenology; ...)` supplies
 observations, but quality filtering and cohort selection remain explicit table
-operations. There is no experiment registry, cross-validation object, or
-ensemble class in the public API.
+operations. There is no experiment registry or cross-validation object.
+[Weighted ensembles](ensembles.md) are ordinary Cropbox systems: member models
+keep their own parameters and states, and their parent combines event times.
 
 ## 3. Model composition
 
@@ -122,12 +124,13 @@ Phenology.jl/
 │   ├── retrieve.jl             Two weather adapters and one observation adapter
 │   ├── resample.jl             Temporal support and reconstruction
 │   ├── systems.jl              Two shared systems
+│   ├── ensemble.jl             Weighted aggregation and hourly member clocks
 │   ├── configure.jl            Model-aware season configuration
 │   ├── workflow.jl             Event and workflow adapters
 │   └── models/                 19 self-contained model files in one flat directory
 ├── test/                       API, input, workflow and equation checks
 │   └── fixtures/              Synthetic independent-reference trajectories
-├── examples/                   Offline workflows + opt-in live retrieve.jl
+├── examples/                   Offline workflows, orchard ensemble + opt-in live retrieve.jl
 └── docs/
     ├── src/                   Markdown sources for the manual
     └── diagrams/              Editable diagram sources and renderer

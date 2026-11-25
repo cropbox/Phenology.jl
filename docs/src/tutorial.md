@@ -555,9 +555,10 @@ that season extra weight; even the right total row count can hide an omitted yea
 Do not evaluate the whole stacked table by `year` alone: that would match each
 observation more than once. Score each member separately or aggregate first.
 
-Phenology does not add an ensemble framework. A mean, weighted mean, or other
-aggregation is an explicit DataFrames operation whose missing-event rule stays
-visible:
+For an exploratory comparison, a mean or other aggregation can be an explicit
+DataFrames operation. For a reusable weighted model with inspectable member
+states, see [weighted ensembles](ensembles.md). Here the table mean retains
+the strict missing-event rule:
 
 ```@example tutorial
 using Statistics

@@ -16,8 +16,8 @@ General conventions are discussed by
 claimed as the origin of this exact notebook variant.
 """
 @system CappedDegreeDay(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_delay: Ds              => 0                             ~ preserve::int(parameter, round, u"d")
-    start_date(season_start, Ds) => _offsetdate(season_start, Ds) ~ preserve::date
+    start_delay: Ds              => 0                                       ~ preserve::int(parameter, round, u"d")
+    start_date(season_start, Ds) => Phenology._offsetdate(season_start, Ds) ~ preserve::date
 
     base_temperature: Tb    => 5   ~ preserve(parameter, u"°C")
     ceiling_temperature: To => 30  ~ preserve(parameter, u"°C")

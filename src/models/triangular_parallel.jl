@@ -20,8 +20,8 @@ Parallel structures trace to
 compared by [Fu et al. (2012)](https://doi.org/10.1016/j.ecolmodel.2012.01.010).
 """
 @system TriangularParallel(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
-    start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
+    start_offset: Ds     => 0                              ~ preserve::int(parameter, round, u"d")
+    start_date(year, Ds) => Phenology._yearstart(year, Ds) ~ preserve::date
 
     minimum_temperature: Tn    => -5  ~ preserve(parameter, u"°C")
     optimum_temperature: To    => 2   ~ preserve(parameter, u"°C")

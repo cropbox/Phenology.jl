@@ -27,10 +27,10 @@ Event dates use the package's next-boundary and threshold-equality conventions,
 not `chillR`'s subvector-index offset.
 """
 @system Unified(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    chilling_cutoff: tc           => 100                           ~ preserve::int(parameter, round, u"d")
-    cutoff_date(season_start, tc) => _offsetdate(season_start, tc) ~ preserve::date
+    chilling_cutoff: tc           => 100                                     ~ preserve::int(parameter, round, u"d")
+    cutoff_date(season_start, tc) => Phenology._offsetdate(season_start, tc) ~ preserve::date
     cutoff_time(d = cutoff_date, t0 = calendar.init, t1 = calendar.last) => begin
-        _season_midnight(d, t0, t1)
+        Phenology._season_midnight(d, t0, t1)
     end ~ preserve::datetime(optional)
     cutoff_covered(t = cutoff_time) => !isnothing(t) ~ preserve::bool
 

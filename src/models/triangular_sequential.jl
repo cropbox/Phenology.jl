@@ -22,8 +22,8 @@ Sequential structures were compared by
 [`BetaSequential`](@ref) uses beta chilling and logistic forcing instead.
 """
 @system TriangularSequential(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
-    start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
+    start_offset: Ds     => 0                              ~ preserve::int(parameter, round, u"d")
+    start_date(year, Ds) => Phenology._yearstart(year, Ds) ~ preserve::date
 
     minimum_temperature: Tn  => -5  ~ preserve(parameter, u"°C")
     optimum_temperature: To  => 2   ~ preserve(parameter, u"°C")

@@ -19,8 +19,8 @@ used by `phenor` and `pyPhenology`. [`BetaSequential`](@ref) and
 response functions.
 """
 @system UniChill(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
-    start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
+    start_offset: Ds     => 0                              ~ preserve::int(parameter, round, u"d")
+    start_date(year, Ds) => Phenology._yearstart(year, Ds) ~ preserve::date
 
     chilling_curvature: ac   => 0.1  ~ preserve(parameter, u"K^-2")
     chilling_slope: bc       => -1   ~ preserve(parameter, u"K^-1")

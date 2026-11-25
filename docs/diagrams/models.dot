@@ -56,7 +56,7 @@ digraph models {
   chilling -> resolution [style=invis];
 
   notes [shape=plain, fillcolor="white", fontsize=11,
-         label="19 systems = 1 calendar + 8 forcing + 10 chilling-forcing. The 17 aliases are names, not extra implementations.\nAll model files share src/models; family labels are not base types.\nUN uses chilling at a fixed cutoff and is retrospective; it can require weather after its predicted event."];
+         label="19 individual models = 1 calendar + 8 forcing + 10 chilling-forcing. The 17 aliases are not extra models.\nWeightedEnsemble combines user-selected members; HourlyMember preserves a child's hourly clock.\nUN uses chilling at a fixed cutoff and can require weather after its predicted event."];
   baseline -> notes [style=invis];
   resolution -> notes [style=invis];
 }

@@ -143,11 +143,12 @@ members = estimate(
 )
 ```
 
-This adds a `model` column, not an implicit ensemble mean. Use ordinary
-DataFrames operations for aggregation, as in the [ensemble example](examples/ensemble.jl).
-For two fits of the same model, attach a label such as `:Meta => (member = :early,)`
-to each fit's configuration and request `meta = :Meta` in `estimate`. The
-[tutorial](docs/src/tutorial.md) shows how to score each `member` and form a weighted mean.
+This adds a `model` column, not an implicit mean. For two fits of the same
+model, attach `:Meta => (member = :early,)` to a fit and request `meta = :Meta`.
+The [tutorial](docs/src/tutorial.md) scores the labeled rows and combines them
+as a table. For one weighted prediction per season from a model you can also
+simulate, see [weighted ensembles](docs/src/ensembles.md) and the
+[14-member orchard example](examples/orchard.jl), including hourly PhenoFlex.
 
 ## Optional data adapters
 
@@ -203,6 +204,7 @@ Standalone scripts use generated data unless marked **live**:
 - [Estimate](examples/estimate.jl) and [inspect a trajectory](examples/trajectory.jl)
 - [Calibrate and validate](examples/calibrate.jl), then [plot validation residuals and reach coverage](examples/validation.jl)
 - [Stack models and form an ensemble](examples/ensemble.jl)
+- [Run a weighted 14-model orchard system](examples/orchard.jl)
 - [Resample and interpolate weather](examples/resample.jl)
 - [Run PhenoFlex hourly](examples/phenoflex.jl)
 - [Compare update intervals with unitful event errors](examples/timestep.jl)
@@ -210,8 +212,9 @@ Standalone scripts use generated data unless marked **live**:
 - [Combined bloom workflow](examples/bloom.jl)
 - [Retrieve JMA + NASA data, fit, and validate](examples/retrieve.jl) — **live**, opt-in
 
-In the isolated environment above, run any script with `include`, for example
-`include("examples/calibrate.jl")`. Start with estimate and trajectory, then
+In the isolated environment above, try `include("examples/calibrate.jl")`.
+For the orchard example, `include("examples/orchard.jl")` loads the model;
+call `run_orchard_example()` to run the synthetic forecast. Start with estimate and trajectory, then
 calibrate and ensemble; `bloom.jl` combines those steps into a longer workflow.
 Generated observations demonstrate the API, not predictive skill on real
 plants. The [tutorial](docs/src/tutorial.md) explains inputs and results along

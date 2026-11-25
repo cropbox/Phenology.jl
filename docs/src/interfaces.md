@@ -24,9 +24,11 @@ the [reference](reference.md) contains full docstrings and the
 `configure`, `simulate`, and `calibrate` extend the corresponding Cropbox
 generic functions. Native `configure(config...)`, `simulate(Model; ...)`,
 and other Cropbox methods remain available with their original conventions.
+User-defined [weighted ensembles](ensembles.md) use the same model interface;
+`estimate` returns one combined prediction per season.
 
-The other public names are three source tags (`NASAPower`, `KMAASOS`, `JMAPhenology`), two shared
-systems (`PhenologyModel`, `TemperatureInput`), and the 19 models plus 17
+The package also exports three source tags (`NASAPower`, `KMAASOS`, `JMAPhenology`),
+the shared model and ensemble systems, and the 19 individual models plus 17
 aliases listed in the [model pool](models.md). Source tags are passed as
 types: `retrieve(NASAPower; ...)`, not `retrieve(NASAPower(); ...)`.
 
@@ -104,7 +106,7 @@ time: varying extra metadata columns are rejected rather than averaged.
 | Weather supplied to a model | `date::Date` or `time::DateTime`/`ZonedDateTime`; `temperature`: numeric Celsius or temperature quantities | Exactly one finite, valid temperature per clock boundary throughout the requested season, including its terminal boundary; if both coordinates are present, `date == Date.(time)` |
 | Retrieved / resampled weather | `date::Date` or full timestamp `time`, numeric Celsius `temperature`; `status`, `source_status`; resampling also adds `resample_status` | NASA POWER uses `date`; KMA uses zoned `time`; `missing` remains explicit and constant source metadata is retained |
 | Retrieved JMA observations | `year`, numeric `doy`, original integer `monthday`, `status`, integer `source_status`, `source`, `station`, `item` | One row per requested nominal year; missing and statistically excluded records are retained; select quality and calendar conventions before fitting |
-| Calibration observations | Integer `year` and exactly one of `date::Date`, `time::DateTime`/`ZonedDateTime`, same-year `doy`, or continuous `dos`; numeric coordinates accept days or time quantities | Exactly one observed event per calibration year; other years are ignored. This loss does not handle a missing event or a confirmed non-occurrence in a calibration year |
+| Calibration observations | Integer `year` and exactly one of `date::Date`, `time`/`event_time` as `DateTime` or `ZonedDateTime`, same-year `doy`, or continuous `dos`; numeric coordinates accept days or time quantities | Exactly one observed event per calibration year; other years are ignored. This loss does not handle a missing event or a confirmed non-occurrence in a calibration year |
 | Normalized observations | `year`, day-valued `dos` | One observed event per requested season, retaining observation row order; no metadata or other coordinate columns |
 | Single-model estimates | Default: `year`, day-valued `dos`, Boolean `reached` | One row per supplied season; unreached event gives `reached = false` and `dos = NaN`; request `doy`, `date`, or `time` explicitly if needed |
 | Multi-model estimates | Above, plus `model::Symbol` | Canonical model name, not alias; fit/configuration identifiers are not added automatically |

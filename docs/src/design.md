@@ -114,8 +114,9 @@ code alone would invite a misleading interpretation.
 
 A helper must add a stable phenological operation, not rename an existing
 Cropbox function. Tables are DataFrames and configurations are Cropbox
-`Config` values. Ensemble aggregation and experimental design remain ordinary
-analysis code.
+`Config` values. A reusable [weighted ensemble](ensembles.md) is a model
+system, not a second workflow. Table aggregation and experimental design
+remain available as ordinary analysis code.
 
 `normalize` exposes the observation conversion already needed by calibration;
 it adds no evaluation engine or result type. Native Cropbox table operations

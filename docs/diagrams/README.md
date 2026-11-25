@@ -9,4 +9,4 @@ The manual's three architecture figures use these editable DOT sources:
 These are package-level diagrams, not the per-variable dependency graphs that
 Cropbox can generate from an individual system. Keep them aligned with
 `src/Phenology.jl`, `src/configure.jl`, `src/workflow.jl`, `src/systems.jl`,
-and the model files.
+`src/ensemble.jl`, and the model files.

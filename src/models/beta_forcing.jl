@@ -15,8 +15,8 @@ The fixed lower cardinal and unit maximum rate are the `BF` simplification in
 [Yun et al. (2017)](https://doi.org/10.1016/j.ecolmodel.2017.08.003).
 """
 @system BetaForcing(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
-    start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
+    start_offset: Ds     => 0                              ~ preserve::int(parameter, round, u"d")
+    start_date(year, Ds) => Phenology._yearstart(year, Ds) ~ preserve::date
 
     minimum_temperature: Tn => 0  ~ preserve(u"°C")
     optimum_temperature: To => 20 ~ preserve(parameter, u"°C")

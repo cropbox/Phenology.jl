@@ -119,14 +119,18 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
     @test strict.n_members == 14 && strict.n_reached == count(isfinite, reference)
     @test !strict.reached && ismissing(strict.event_time)
     arrived = filter(isfinite, reference)
-    partial = only(eachrow(estimate(OrchardBloom, season(OrchardBloom);
-        config = (inputs, OrchardBloom => (require_all = false,)), target)))
+    events = estimate(OrchardBloom, season(OrchardBloom);
+        config = (inputs, OrchardBloom => (require_all = false,)), target)
+    partial = only(eachrow(events))
     @test partial.dos ≈ sum(arrived) / length(arrived)
+    predict = orchard_cache(events)
+    @test only(predict(map(_ -> 1, pool))) ≈ partial.dos
 
     weights = (; (Symbol(:w_, k) => Float64(k in (:gd, :pf)) for k in keys(pool))...)
     config = @config(inputs, OrchardBloom => weights)
     pair = only(eachrow(estimate(OrchardBloom, season(OrchardBloom); config, target)))
     @test pair.gd == 2u"d" && pair.pf == 3.25u"d" && pair.dos == 2.625u"d"
+    @test only(predict((; (m => Int(m in (:gd, :pf)) for m in keys(pool))...))) ≈ pair.dos
     @test pair.event_time == ZonedDateTime(2020, 1, 2, 15, tz"UTC")
     @test pair.time == ZonedDateTime(2020, 1, 4, tz"UTC") && pair.n_reached == pair.n_members == 2
     trace = simulate(OrchardBloom, season(OrchardBloom); config, index = :time,
@@ -157,6 +161,33 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
     met = DataFrame(time = offgrid, temperature = fill(10.0, length(offgrid)))
     @test_throws r"parent step of whole hours" estimate(OrchardBloom, fractional;
         config = (inputs, TemperatureInput => (; weather = met)))
+end
+
+@testset "fit weights from terminal predictions alone" begin
+    events = DataFrame(year = 2016:2018, observed = [3.125, 7, 8]u"d")
+    for m in reverse(keys(ORCHARD_MEMBERS))
+        events[!, m] = fill(NaN * u"d", 3)
+    end
+    events.gd = [2, 7, NaN]u"d"
+    events.pf = [6.5, NaN, NaN]u"d"
+    original = copy(events)
+
+    predict = orchard_cache(events)
+    equal = map(_ -> 1, ORCHARD_MEMBERS)
+    @test isequal(predict(equal), [4.25, 7, NaN]u"d")
+    @test isequal(predict(merge(equal, (gd = floatmax(), pf = floatmax()))), predict(equal))
+    weights = fit_orchard_weights(events)
+    @test weights.gd == 3 && all(m -> weights[m] == 1, setdiff(keys(weights), (:gd,)))
+    @test isequal(predict((; reverse(collect(pairs(weights)))...)), predict(weights))
+    @test all(isapprox.(predict(weights), [3.125, 7, NaN]u"d"; nans = true))
+    @test isequal(predict(merge(equal, (gd = 0,))), [6.5, NaN, NaN]u"d")
+    @test_throws ArgumentError predict((gd = 1, pf = 1))
+    @test_throws ArgumentError predict(merge(equal, (gd = -1,)))
+    @test_throws ArgumentError predict(map(_ -> 0, equal))
+    @test fit_orchard_weights(events[[2, 1], :]) == weights
+    @test all(==(1), fit_orchard_weights(events; additions = 0))
+    @test_throws ArgumentError fit_orchard_weights(events[3:3, :])
+    @test isequal(events, original)
 end
 
 end

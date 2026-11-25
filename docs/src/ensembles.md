@@ -96,39 +96,70 @@ fit = calibrate(TwoFits, calibration_seasons, observations; config,
 estimate(TwoFits, validation_seasons; config = (config, fit))
 ```
 
-Only relative weights matter. Use a complementary weight as above, or fix one
-positive reference weight when fitting several; do not try to identify their
-common scale. Choose the policy and learn weights on calibration data only.
-For many candidate weights, keep the out-of-fold member predictions and fit
-weights from that table, then replay them in the same system. The existing
-`estimate((GD, DTS), seasons; ...)` still returns **member rows**, not a
-combined forecast.
+This call reruns the system for each candidate. Only relative weights matter:
+use complementary weights as above, or fix a positive reference weight when
+estimating several continuous weights. If the member models are already
+fitted, the same first-event dates can instead score many candidate weights
+without running Cropbox again.
 
-## Example: a 14-member orchard ensemble
+## OrchardBloom: fit members, fit weights, validate
 
-The [orchard script](https://github.com/tomyun/Phenology.jl/blob/main/examples/orchard.jl)
-defines `OrchardBloom` in the caller's module; it is not part of the Phenology
-API. Include the script to load the declaration without running a forecast.
-Call its demonstration separately to generate synthetic weather and run it:
+The [orchard example](https://github.com/tomyun/Phenology.jl/blob/main/examples/orchard.jl)
+defines a 14-member `OrchardBloom` system in the caller's module, not in the
+package API. All weather and observations are synthetic. The years have three
+distinct jobs:
+
+| Years | What is fitted? | What runs? |
+|---|---|---|
+| 2012–2015 | One model-specific parameter for each of the 14 members | Individual `calibrate` calls; PF uses hourly weather, the other models run daily |
+| 2016–2020 | Relative weights; all member parameters stay fixed | One ensemble trajectory per season yields all 14 member dates. Candidate weights use **only that table** |
+| 2021–2023 | Nothing | The frozen ensemble predicts each new season once. Compare it with equal weights on the same years |
 
 ```@example orchard
 using Phenology
 include(joinpath(pkgdir(Phenology), "examples", "orchard.jl"))
-run_orchard_example()
+result = run_orchard_example();
+result.weights
 ```
 
-The example chooses `fd` (FixedDelay), `gd`, `sf`, `bf`, `dts`, `cf`, `sm`,
-`sq`, `uc`, `pm`, `pa`, `am`, `un`, and `pf`. It defines one scalar weight per
-child (`w_fd`, …, `w_pf`), initially one. To run your own seasons after loading
-the declaration, pass shared daily weather under `TemperatureInput`, **hourly**
-weather under `PhenoFlex`, and your fixed and fitted member parameters:
+The weight-calibration table has one row per year and a column per member
+containing its `dos` (including fractional days for PF). It is an ordinary
+DataFrame; the example neither writes files nor maintains a hidden cache.
+Observations are normalized to the same season origin and joined by year.
+To inspect or try another set
+of weights **without weather or a model call**:
 
-```julia
-config = @config(
-    TemperatureInput => (; weather = daily),
-    PhenoFlex => (; weather = hourly),
-    fixed_gd, fit_gd, fixed_pf, fit_pf,
-    OrchardBloom => (w_gd = 2, w_pf = 1),
-)
-estimate(OrchardBloom, years; config, target = [:event_time, :dos, :n_reached, :n_members])
+```@example orchard
+predict = orchard_cache(result.calibration)
+predict(merge(result.weights, (pf = 2,)))  # change PF only; returns one unitful day per season
 ```
+
+For this short record, the example starts with one vote per member. It adds
+one vote to whichever member most reduces the sum of squared date errors,
+stopping when no addition improves it or after seven additions. This is an
+illustrative, bounded search, not an unrestricted optimum or a preset weighting
+rule. All weights remain positive. The chosen policy is `require_all = false`:
+divide by the weight of **arrived** members in that season, not by total
+weight. A season with no arrivals stays unreached for every candidate; its
+penalty would be constant and cannot change the choice of weights.
+
+```@example orchard
+select(result.validation, :year, :observed, :equal_dos, :dos, :n_reached, :n_members)
+```
+
+```@example orchard
+result.scores
+```
+
+`dos` above is the **actual system's** weighted forecast; the example also
+checks it against the cached calculation. RMSE is in days on reached seasons;
+`reached/requested` keeps any missing forecasts visible. These numbers
+illustrate the workflow, not orchard forecasting skill.
+
+For your own run, replace the generated weather and observations, and choose
+the bounds and years before opening the validation results. Reuse a cache
+only while the member fits, forcing, clocks and season windows are unchanged.
+Build it with **all candidate members active**, so an early stop cannot hide
+a later event. With fewer years, out-of-fold member predictions within the
+calibration period can replace the middle block; the final validation years
+must still be separate.

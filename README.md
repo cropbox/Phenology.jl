@@ -204,7 +204,7 @@ Standalone scripts use generated data unless marked **live**:
 - [Estimate](examples/estimate.jl) and [inspect a trajectory](examples/trajectory.jl)
 - [Calibrate and validate](examples/calibrate.jl), then [plot validation residuals and reach coverage](examples/validation.jl)
 - [Stack models and form an ensemble](examples/ensemble.jl)
-- [Run a weighted 14-model orchard system](examples/orchard.jl)
+- [Fit 14 orchard models, tune weights on saved predictions, and validate on new years](examples/orchard.jl)
 - [Resample and interpolate weather](examples/resample.jl)
 - [Run PhenoFlex hourly](examples/phenoflex.jl)
 - [Compare update intervals with unitful event errors](examples/timestep.jl)
@@ -213,9 +213,10 @@ Standalone scripts use generated data unless marked **live**:
 - [Retrieve JMA + NASA data, fit, and validate](examples/retrieve.jl) — **live**, opt-in
 
 In the isolated environment above, try `include("examples/calibrate.jl")`.
-For the orchard example, `include("examples/orchard.jl")` loads the model;
-call `run_orchard_example()` to run the synthetic forecast. Start with estimate and trajectory, then
-calibrate and ensemble; `bloom.jl` combines those steps into a longer workflow.
+For the orchard example, `include("examples/orchard.jl")` only loads the model
+and example functions. Call `run_orchard_example()` for the full synthetic
+workflow; its `scores` compare equal and fitted weights on separate validation
+years. Start with estimate and trajectory for shorter examples.
 Generated observations demonstrate the API, not predictive skill on real
 plants. The [tutorial](docs/src/tutorial.md) explains inputs and results along
 the same progression. Other guides cover the

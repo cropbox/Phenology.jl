@@ -1017,6 +1017,28 @@ end
     @test isequal((trajectory, members, observations), before)
 end
 
+@testset "seasonal and native calibration dispatch" begin
+    seasons = configure.(FixedDelay, 2020:2021; start = (1, 1), stop = (1, 5))
+    observed = DataFrame(year = 2020:2021, dos = [3, 3]u"d")
+    shuffled = view(observed, 2:-1:1, :)
+    options = (parameters = FixedDelay => (De = (1, 4),), optim = (MaxSteps = 30, TraceMode = :silent))
+    fitted = calibrate(FixedDelay, seasons, shuffled; options...)
+    @test fitted[:FixedDelay][:De] == 2u"d"
+
+    # Paired and label-matched observations are Cropbox features, not seasonal overloads.
+    tables = [view(observed, i:i, :) for i in eachindex(seasons)]
+    if applicable(calibrate, Controller, tables, seasons)
+        paired = calibrate(FixedDelay, tables, seasons; index = :year, target = :dos,
+            stop = :stop, snap = :stop, options...)
+        @test estimate(FixedDelay, seasons; config = paired).dos == observed.dos
+    else
+        @test !applicable(calibrate, FixedDelay, tables, seasons)
+    end
+    if applicable(calibrate, Controller, groupby(shuffled, :year), seasons)
+        @test calibrate(FixedDelay, seasons, shuffled; match = :PhenologyModel => :year, options...) == fitted
+    end
+end
+
 @testset "calibration adapter" begin
     years = 2020:2021
     seasons = configure.(PhenologyModel, years; start = (1, 1), stop = (1, 10))

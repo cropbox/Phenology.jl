@@ -144,6 +144,19 @@ The first mean (2.5 °C) is now repeated at each hourly boundary of its block.
 Changing these is an explicit preprocessing decision, not a change made by
 `estimate` or `configure`.
 
+```@example tutorial
+support = DataFrame(hour = hour.(hours), input = raw_hourly.temperature,
+    held = six_hour_support.temperature)
+fig = visualize(support, :hour, :input; kind = :scatterline, name = "Hourly input", color = :steelblue,
+    xlab = "Hour of day", ylab = "Temperature (°C)")
+visualize!(fig, support, :hour, :held; kind = :step, name = "Six-hour mean", color = :sienna)
+@assert support.held[1:7] == [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 8.5] # hide
+Cropbox.writeimage("support-update.svg", fig) # hide
+nothing # hide
+```
+
+![Hourly input rises from 0 to 23 °C. The six-hour means form four plateaus on the same hourly grid.](support-update.svg)
+
 Both calls conserve each complete block mean, but they define different input
 update contracts. Missing values propagate to the full block unless an
 interpolation policy is explicit. Here one absent hourly timestamp is restored
@@ -181,8 +194,21 @@ daily_points = DataFrame(
 six_hour_linear = resample(
     daily_points, Day(1); update = Hour(6), upsample = :linear,
 )
-six_hour_linear[:, [:time, :temperature, :resample_status]]
+grid = DataFrame(hour = Dates.value.(Hour.(six_hour_linear.time .- first(six_hour_linear.time))),
+    linear = six_hour_linear.temperature)
+for method in (:hold, :nearest)
+    grid[!, method] = resample(daily_points, Day(1); update = Hour(6), upsample = method).temperature
+end
+fig = visualize(grid, :hour, :linear; kind = :scatterline, name = "Linear", color = :steelblue,
+    xlab = "Hours since first value", ylab = "Temperature (°C)")
+visualize!(fig, grid, :hour, [:hold, :nearest]; kind = :step,
+    linestyle = [:solid, :dash], colors = [:sienna, :seagreen], names = ["Hold", "Nearest"])
+@assert Tuple(grid[4, [:hold, :nearest, :linear]]) == (0, 24, 18) # hide
+Cropbox.writeimage("upsampling.svg", fig) # hide
+nothing # hide
 ```
+
+![The three reconstructions agree at hours 0, 24 and 48. At hour 18, hold gives 0 °C, nearest 24 °C and linear 18 °C.](upsampling.svg)
 
 The finer grid now uses full `time` timestamps. Date-only input retains `date`
 when all output boundaries are midnight; timestamp input always retains `time`
@@ -239,9 +265,13 @@ step for this run, and our `config` overrides `Tb` and `Rd`.
 The trajectory is already suitable for `visualize`:
 
 ```@example tutorial
-visualize(trajectory, :date, [:forcing, :forcing_requirement];
+fig = visualize(trajectory, :date, [:forcing, :forcing_requirement];
     kind = :line, names = ["Accumulated", "Required"], xlab = "Date", ylab = "Forcing")
+Cropbox.writeimage("daily-forcing.svg", fig) # hide
+nothing # hide
 ```
+
+![Accumulated heat rises after the model start until it meets the constant forcing requirement.](daily-forcing.svg)
 
 The straight line is a consequence of the constant synthetic temperature,
 not an assumption that every model has a linear temperature response.
@@ -446,9 +476,13 @@ Cropbox's table evaluation retains units. The errors are 15 minutes,
 Display either axis in hours using the existing visualization interface:
 
 ```@example timestep
-visualize(comparison, :step, :rmse; kind = :scatter,
+fig = visualize(comparison, :step, :rmse; kind = :scatter,
     xunit = u"hr", yunit = u"hr", xlab = "Update interval", ylab = "Event error")
+Cropbox.writeimage("clock-errors.svg", fig) # hide
+nothing # hide
 ```
+
+![For the same event, the four updates give errors from 15 minutes on the half-hour grid to 17 hours 45 minutes on the daily grid. Both axes are in hours.](clock-errors.svg)
 
 For calibration, the timestamp can be supplied directly:
 
@@ -505,14 +539,21 @@ members = estimate(
     validation_years;
     config = input,
 )
-@assert nrow(members) == 2 * length(validation_years) # hide
 members
 ```
 
 The `model` column uses canonical names (`DegreeDay`, `StandardTemperature`),
-not their short aliases. Do not evaluate this stacked table by `year` alone:
-that would match each observation more than once. Score each member separately
-or aggregate first.
+not their short aliases. Before scoring, check that every intended member is
+present and has exactly one row for each validation year. A repeated row gives
+that season extra weight; even the right total row count can hide an omitted year.
+
+```@example tutorial
+@assert Set(members.model) == Set([:DegreeDay, :StandardTemperature])
+@assert all(m -> sort(m.year) == sort(observed.year), groupby(members, :model))
+```
+
+Do not evaluate the whole stacked table by `year` alone: that would match each
+observation more than once. Score each member separately or aggregate first.
 
 Phenology does not add an ensemble framework. A mean, weighted mean, or other
 aggregation is an explicit DataFrames operation whose missing-event rule stays
@@ -555,6 +596,19 @@ event boundary or an uncertainty interval. If any member fails to reach the
 event, this explicit mean propagates `NaN` and `all` returns `false`. Available-
 member averaging would require a different policy and a member-count report.
 
+For a weighted mean, key weights by identifier, not by row position. These
+positive weights are fixed **only to illustrate the calculation**; the same
+all-members-must-reach policy applies.
+
+```@example tutorial
+weights = Dict(:DegreeDay => 0.75, :StandardTemperature => 0.25)
+weighted = combine(groupby(members, :year)) do rows
+    w = [weights[m] for m in rows.model]
+    (; dos = sum(w .* rows.dos) / sum(w), reached = all(rows.reached))
+end
+weighted
+```
+
 An ensemble is not guaranteed to improve error. In particular, these synthetic
 observations were generated by GD, so this comparison cannot rank GD and DTS
 biologically. Choose models, bounds, and any learned ensemble weights using
@@ -569,21 +623,22 @@ runs the daily model pool with defaults as a smoke test, not a fair skill rankin
 
 ### Multiple fits of one model
 
-`model` identifies an equation system, not a particular fit. For repeated GD
-fits, add your own `member` label before stacking. This example contrasts the
-fit on all calibration years with one fitted to the first three. Both are
-evaluated on the same validation years:
+Both fits below are `DegreeDay`: one uses all calibration years, the other
+only the first three. Attach a `:Meta` section to each fit's configuration
+and pass `meta = :Meta` to `estimate`. Cropbox copies the label to each
+prediction row. Both fits use the same weather, fixed parameters, and validation years:
 
 ```@example tutorial
 early_fitted = calibrate(GD, 2010:2012, observations;
     config = (input, fixed), parameters = (Rd = (60, 180),),
     optim = (MaxSteps = 100, TraceMode = :silent))
-tables = map((:all_calibration_years => fitted, :early_calibration_years => early_fitted)) do (member, fit)
-    estimated = estimate(GD, validation_years; config = (input, fixed, fit))
-    insertcols!(estimated, 1, :member => member)
-end
-labeled = vcat(tables...)
-@assert nrow(unique(labeled, [:member, :year])) == nrow(labeled) # hide
+fits = (
+    GD => (fitted, :Meta => (member = :full,)),
+    GD => (early_fitted, :Meta => (member = :early,)),
+)
+labeled = estimate(fits, validation_years; config = (input, fixed), meta = :Meta)
+@assert all(==(:DegreeDay), labeled.model) && Set(labeled.member) == Set([:full, :early]) # hide
+@assert all(m -> sort(m.year) == sort(observed.year), groupby(labeled, :member)) # hide
 labeled
 ```
 
@@ -594,10 +649,12 @@ combine(groupby(labeled, :member)) do member
 end
 ```
 
-`member` is ordinary caller-owned metadata, not another required package
-column. Keep one row per `(member, year)` and group by `member` when scoring or
-plotting these fits. Their mean still uses `groupby(labeled, :year)` with the
-same explicit non-reach policy above. Equal predictions remain distinct fits;
+`model` still names the equation system; `member` is a column name we chose,
+not a model parameter or a default output. Compare each member against the
+**same observations**. Keep one prediction per `(member, year)`; use
+`group = :member` to distinguish the fits in a plot. Their mean still uses
+`groupby(labeled, :year)` with the same non-reach policy as above.
+Equal predictions remain distinct fits;
 their labels do not imply independent evidence or improved ensemble skill.
 
 ## 6. Run the hourly PhenoFlex recurrence
@@ -637,15 +694,24 @@ For a subdaily trajectory, retain the full timestamp in the index:
 hourly_trajectory = simulate(
     PF, hourly_season;
     config = (weather = hourly,), index = :time,
-    target = [:precursor, :chilling, :forcing, :reached],
+    target = [:precursor, :chilling, :forcing_weight, :forcing, :reached],
 )
-last(hourly_trajectory, 3)
+overlap = unique(select(hourly_trajectory, :chilling, :forcing_weight))
+fig = visualize(overlap, :chilling, :forcing_weight; kind = :line, name = "", color = :steelblue,
+    xlab = "Accumulated chill (portions)", ylab = "Fraction of potential forcing", ylim = (0, 1))
+visualize!(fig, 0.5; kind = :hline, linestyle = :dash, color = :slategray, name = "Half weight")
+@assert first(overlap.forcing_weight) == 0 && last(overlap.forcing_weight) > 0.5 # hide
+Cropbox.writeimage("phenoflex-overlap.svg", fig) # hide
+nothing # hide
 ```
 
-These states distinguish the reversible chill precursor, accumulated chill
-portions, and forcing. Inspect them when an event is unreached rather than
-substituting the horizon date. This cold-then-warm sequence illustrates the
-hourly API; it is not weather for a particular species or site.
+![The hourly PhenoFlex trajectory gives zero weight to forcing at zero chill, then rises smoothly through half weight near 40 chill portions.](phenoflex-overlap.svg)
+
+The default `yc = 40` is a **midpoint**, not a release date: around 40 chill
+portions, half of an interval's potential forcing contributes. The weight uses
+chill at the start of the interval. Precursor, stable chill and forcing are
+linked states, not three consecutive switches. This synthetic cold-then-warm
+sequence illustrates the hourly API, not a fitted response for a species.
 
 ## 7. Use downloaded data (opt-in)
 

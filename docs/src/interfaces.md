@@ -145,11 +145,12 @@ event values and uniqueness only for the calibration years. Use
 season, not just the years left in an estimate table. Missing requested
 observations are errors; they do not silently reduce the number of seasons scored. Cropbox warns about partial prediction matches but
 does not enforce unique keys; retain one prediction per model and season.
-Repeated fits of the same model need caller-supplied member identifiers;
-`model` alone cannot distinguish them. Add a `member` column before stacking,
-keep `(member, year)` unique, and group by `member` before scoring or plotting.
-This is ordinary table metadata, not a reserved model state or another
-`estimate` keyword; see [multiple fits](tutorial.md#Multiple-fits-of-one-model).
+For repeated fits, put a label such as `:Meta => (member = :early,)` beside
+each fit and pass `meta = :Meta` to `estimate`. Cropbox adds `member` to
+the predictions; `model` still names the equation system. Choose a metadata
+name distinct from output columns such as `year` or `dos`. Keep `(member, year)`
+unique and group by `member` before scoring or plotting; see
+[multiple fits](tutorial.md#Multiple-fits-of-one-model).
 `normalize` accepts numeric observation days and returns day quantities,
 matching the units expected by table-based Cropbox evaluation. It also selects
 and converts retrieved DOY without modifying the source table.
@@ -172,20 +173,30 @@ origin directly from `Calendar.init` in a Cropbox `track(u"d")` state; it does
 not count samples or divide by an assumed number of steps per day. This is
 the execution season's start, not a model's biological `start_date`, and not
 January 1 of the season's `year`. That year labels the season's ending year.
-For seasons starting on December 29 of the preceding year, at midnight in UTC:
+Compare both coordinates for five events in a single season starting at
+midnight UTC on **29 December 2020**. `FixedDelay` needs no weather, so only
+the event's distance from the start changes:
 
-| Season `year` | Actual event `date` | `doy` | `dos` |
-|---|---|---|---|
-| 2020 | 2019-12-30 | 364 | 2 |
-| 2020 | 2019-12-31 | 365 | 3 |
-| 2020 | 2020-01-01 | 1 | 4 |
-| 2020 | 2020-01-02 | 2 | 5 |
-| 2021 | 2020-12-31 | 366 | 3 |
+```@example clocks
+using Cropbox, Phenology
 
-December 30 and January 2 are three days apart, not 362. Their mean coordinate
-is `3.5`, not DOY 183. Date arithmetic accounts for leap years; this is not a
-circular DOY distance. `dos` equals `doy` at midnight only when the season
-starts on January 1 in a fixed-offset timezone. At noon it is half a day larger.
+season = configure(FixedDelay, 2021; start = (12, 29), stop = (1, 2))
+events = vcat([estimate(FixedDelay, season; config = (De = delay,), target = [:date, :dos, :doy])
+               for delay in 0:4]...)
+fig = visualize(events, :dos, :doy; kind = :scatterline, name = "", color = :steelblue,
+    xlab = "Day of season", ylab = "Calendar day of year")
+@assert events.dos == (1:5) .* u"d" && events.doy == [364, 365, 366, 1, 2]u"d" # hide
+Cropbox.writeimage("season-clock.svg", fig) # hide
+nothing # hide
+```
+
+![Five consecutive season days run left to right. Calendar day drops from 366 to 1 between season days 3 and 4.](season-clock.svg)
+
+From 31 December to 1 January the event moves **one day later** (`dos` 3 → 4);
+only the calendar label resets (`doy` 366 → 1). Averaging or subtracting raw
+DOY across this boundary gives the wrong result. For a season starting at local
+midnight on January 1, `dos` and `doy` agree at later midnights with the same
+UTC offset as the start. In a fixed-offset timezone, noon adds half a day to `dos`.
 An elapsed day is always 24 hours: across daylight-saving changes the
 coordinate follows actual elapsed time, not the count of civil dates.
 Do not compute this coordinate by subtracting bare `Date` values in a DST

@@ -23,7 +23,7 @@ digraph architecture {
 
     weather [label="INTERNAL WEATHER UTILITIES\nTimestamp and Celsius normalization\nMissing-value provenance\nweather.jl"];
     shared [label="SHARED SYSTEMS\nPhenologyModel: season / event / stop\nTemperatureInput: strict forcing grid\nsystems.jl"];
-    models [label="MODELS AND ENSEMBLES\n19 individual models: models/*.jl\nWeightedEnsemble and HourlyMember: ensemble.jl\nLocal equations, parameters and states"];
+    models [label="MODELS AND ENSEMBLES\n19 individual models: models/*.jl\nEnsembleModel and HourlyMember: ensemble.jl\nLocal equations, parameters and states"];
     {rank=same; weather; shared; models;}
     weather -> shared [dir=back, label="uses"];
     shared -> models [dir=back, label="composes"];
@@ -48,7 +48,7 @@ digraph architecture {
   models -> runtime [style=dashed, label="DSL equations"];
   adapters -> workflow [style=dashed, label="delegates execution\nand optimization"];
 
-  substrate [label="SHARED / STANDARD DEPENDENCIES\nDataFrames: tables\nDates + TimeZones: time\nDownloads + JSON: retrieval"];
+  substrate [label="SHARED / STANDARD DEPENDENCIES\nDataFrames: tables / Statistics: median\nDates + TimeZones: time\nDownloads + JSON: retrieval"];
   {rank=same; substrate; runtime; workflow;}
   weather -> substrate [style=invis, weight=40];
   models -> workflow [style=invis, weight=40];

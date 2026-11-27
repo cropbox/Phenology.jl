@@ -37,8 +37,8 @@ Cropbox calling convention.
 
 ### Dependency boundary
 
-The runtime declares Cropbox, DataFrames, TimeZones, JSON, Dates, and Downloads.
-Dates and Downloads are Julia standard libraries; the other packages already
+The runtime declares Cropbox, DataFrames, TimeZones, JSON, Dates, Downloads, and Statistics.
+Dates, Downloads, and Statistics are Julia standard libraries; the other packages already
 belong to Cropbox's dependency graph. With registered Cropbox 0.4, Phenology
 therefore adds no external packages beyond that graph. The NASA adapter uses
 JSON instead of maintaining a second JSON stack through JSON3 and StructTypes.
@@ -74,8 +74,8 @@ calibration years, validation years, optimization budgets, and ensemble weights
 before examining validation results. `retrieve(JMAPhenology; ...)` supplies
 observations, but quality filtering and cohort selection remain explicit table
 operations. There is no experiment registry or cross-validation object.
-[Weighted ensembles](ensembles.md) are ordinary Cropbox systems: member models
-keep their own parameters and states, and their parent combines event times.
+[Ensemble models](ensembles.md) are ordinary Cropbox systems: members keep
+their own parameters and states, and their parent takes the mean or median of event times.
 
 ## 3. Model composition
 
@@ -124,7 +124,7 @@ Phenology.jl/
 │   ├── retrieve.jl             Two weather adapters and one observation adapter
 │   ├── resample.jl             Temporal support and reconstruction
 │   ├── systems.jl              Two shared systems
-│   ├── ensemble.jl             Weighted aggregation and hourly member clocks
+│   ├── ensemble.jl             Mean/median event aggregation and hourly member clocks
 │   ├── configure.jl            Model-aware season configuration
 │   ├── workflow.jl             Event and workflow adapters
 │   └── models/                 19 self-contained model files in one flat directory

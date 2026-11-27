@@ -24,8 +24,9 @@ the [reference](reference.md) contains full docstrings and the
 `configure`, `simulate`, and `calibrate` extend the corresponding Cropbox
 generic functions. Native `configure(config...)`, `simulate(Model; ...)`,
 and other Cropbox methods remain available with their original conventions.
-User-defined [weighted ensembles](ensembles.md) use the same model interface;
-`estimate` returns one combined prediction per season.
+User-defined [ensemble models](ensembles.md) use the same interface: set
+`aggregation = :mean` or `:median` in the model configuration, and `estimate`
+returns one combined prediction per season.
 
 The package also exports three source tags (`NASAPower`, `KMAASOS`, `JMAPhenology`),
 the shared model and ensemble systems, and the 19 individual models plus 17

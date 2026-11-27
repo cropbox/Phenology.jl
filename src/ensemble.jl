@@ -1,16 +1,27 @@
-function _active_members(members, start, stop)
+function _active_votes(votes, aggregation)
+    aggregation in (:mean, :median) || throw(ArgumentError("aggregation must be :mean or :median"))
+    all(votes) do (_, w)
+        w isa Real && isfinite(w) && w >= 0
+    end || throw(ArgumentError("ensemble weights must be finite, nonnegative numbers"))
+    active = filter(p -> last(p) > 0, votes)
+    isempty(active) && throw(ArgumentError("an ensemble needs at least one positive-weight member"))
+    aggregation == :median && !allequal(last, active) &&
+        throw(ArgumentError(":median requires equal positive weights; use zero to exclude a member"))
+    active
+end
+
+function _active_members(members, start, stop, aggregation)
+    seen = Base.IdSet{PhenologyModel}()
     for pair in members
         pair isa Pair && first(pair) isa PhenologyModel ||
             throw(ArgumentError("ensemble members must be model => weight pairs"))
-        model, weight = pair
-        weight isa Real && isfinite(weight) && weight >= 0 ||
-            throw(ArgumentError("ensemble weights must be finite, nonnegative numbers"))
+        model = first(pair)
+        model in seen && throw(ArgumentError("the same member instance cannot appear twice; adjust its weight instead"))
+        push!(seen, model)
         model.calendar.init' == start && model.calendar.last' == stop ||
             throw(ArgumentError("ensemble members must share the parent's season boundaries"))
     end
-    active = filter(p -> last(p) > 0, members)
-    isempty(active) && throw(ArgumentError("an ensemble needs at least one positive-weight member"))
-    active
+    _active_votes(members, aggregation)
 end
 
 function _weighted_mean(f, members)
@@ -20,33 +31,48 @@ function _weighted_mean(f, members)
     sum(p -> f(first(p)) * weight(p), members) / sum(weight, members)
 end
 
-"""
-    WeightedEnsemble
+function _ensemble_day(day, active, aggregation, require_all)
+    arrived = filter(p -> isfinite(day(first(p))), active)
+    if isempty(arrived) || (require_all && length(arrived) != length(active))
+        return NaN * u"d"
+    end
+    aggregation == :median && return median(day(first(p)) for p in arrived)
+    _weighted_mean(day, arrived)
+end
 
-A Cropbox system mixin for a weighted mean of first event times. Declare each
-child as a named system and override `members` with a preserved tuple of
-`child => weight` pairs. Use ordinary scalar parameters for adjustable weights;
-weights need not sum to one. Children and weights are fixed for one run.
+"""
+    EnsembleModel
+
+A Cropbox system that combines members' first event times in elapsed season days.
+Declare named children and override `members` with a preserved tuple of
+`child => weight` pairs. Each instance gets one entry; independent fits of
+the same model are allowed. Members and weights are fixed for one run.
+
+The default `aggregation = :mean` uses relative weights (equal weights give
+the ordinary mean). With `:median`, positive weights must be equal; for an
+even number of arrivals, take the midpoint of the two central events.
+A zero weight excludes a vote under either rule.
 
 Only positive-weight members count towards `n_members` and `n_reached`;
 `weight_coverage` is the fraction of their original weight that has reached.
-By default all must reach. With `require_all = false`, remaining members may
-be dropped and the weights renormalized **at the season horizon**, not before.
-No arrivals means no prediction. `dos` is the weighted season day;
+By default all must reach. With `require_all = false`, aggregate the available
+events **at the season horizon**, not before. No arrivals means no prediction.
+`dos` is the combined season day;
 `event_time` is its local timestamp (missing before a prediction, rounded to
 the nearest millisecond), and `doy` is its civil day of year. `time` and
-`date` are still the simulation clock, not the weighted event.
+`date` are still the simulation clock, not the combined event.
 
 For example, `members(a, b, w) => (a => w, b => 1 - w) ~ preserve::Tuple`
 combines two named children. Inspect their original states with targets such
 as `"a.dos"` or `"b.forcing"`. Use [`HourlyMember`](@ref) for a child on an
 hourly clock inside a coarser parent.
 """
-@system WeightedEnsemble(PhenologyModel, Controller) <: PhenologyModel begin
-    members     => ()   ~ preserve::Tuple
-    require_all => true ~ flag(parameter)
-    active_members(members, t0 = calendar.init, t1 = calendar.last) => begin
-        Phenology._active_members(members, t0, t1)
+@system EnsembleModel(PhenologyModel, Controller) <: PhenologyModel begin
+    members     => ()    ~ preserve::Tuple
+    aggregation => :mean ~ preserve::sym(parameter)
+    require_all => true  ~ flag(parameter)
+    active_members(members, t0 = calendar.init, t1 = calendar.last, aggregation) => begin
+        Phenology._active_members(members, t0, t1, aggregation)
     end ~ preserve::Tuple
     n_members(m = active_members) => length(m)                              ~ preserve::int
     n_reached(m = active_members) => count(p -> isfinite(first(p).dos'), m) ~ track::int
@@ -56,13 +82,8 @@ hourly clock inside a coarser parent.
     reached(n = n_reached, n_members, require_all, last = calendar.stop) => begin
         n == n_members || (!require_all && last && n > 0)
     end ~ flag
-    day_of_season(m = active_members, reached): dos => begin
-        if reached
-            arrived = filter(p -> isfinite(first(p).dos'), m)
-            Phenology._weighted_mean(child -> child.dos', arrived)
-        else
-            NaN * u"d"
-        end
+    day_of_season(m = active_members, reached, aggregation, require_all): dos => begin
+        reached ? Phenology._ensemble_day(child -> child.dos', m, aggregation, require_all) : NaN * u"d"
     end ~ track(u"d")
     event_time(dos, t0 = calendar.init) => begin
         if isfinite(dos)
@@ -78,7 +99,7 @@ end
 
 # Cropbox 0.4.3 omits missing scalar cells, losing the timestamp column for
 # an unreached season and preventing it from stacking with a reached season.
-Cropbox.extractable(s::WeightedEnsemble, p) =
+Cropbox.extractable(s::EnsembleModel, p) =
     ismissing(last(p)) || @invoke Cropbox.extractable(s::Cropbox.System, p::Any)
 
 @system MemberHourClock(Clock) <: Clock begin

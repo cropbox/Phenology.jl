@@ -68,7 +68,7 @@ uncovered model starts can also prevent an event.
 - [Tutorial](tutorial.md) — estimate, inspect, calibrate, validate, and ensemble
 - [Visualization](visualization.md) — trajectories, model comparisons, and validation plots
 - [Interface guide](interfaces.md) — public calls, input/output tables, and time contracts
-- [Weighted ensembles](ensembles.md) — compose member models, reuse independent fits, and report event coverage
+- [Ensemble models](ensembles.md) — combine member events by mean or median, reuse fits, and report coverage
 - [Data sources](data.md) — on-demand weather and observations, quality remarks, and terms
 - [Architecture](architecture.md) — package, workflow, and model-composition diagrams
 - [Model pool](models.md) — the 19 systems, their equations and provenance

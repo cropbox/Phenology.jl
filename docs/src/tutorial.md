@@ -556,8 +556,8 @@ Do not evaluate the whole stacked table by `year` alone: that would match each
 observation more than once. Score each member separately or aggregate first.
 
 For an exploratory comparison, a mean or other aggregation can be an explicit
-DataFrames operation. For a reusable weighted model with inspectable member
-states, see [weighted ensembles](ensembles.md). Here the table mean retains
+DataFrames operation. For a reusable mean or median with inspectable member
+states, see [ensemble models](ensembles.md). Here the table mean retains
 the strict missing-event rule:
 
 ```@example tutorial

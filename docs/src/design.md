@@ -114,7 +114,7 @@ code alone would invite a misleading interpretation.
 
 A helper must add a stable phenological operation, not rename an existing
 Cropbox function. Tables are DataFrames and configurations are Cropbox
-`Config` values. A reusable [weighted ensemble](ensembles.md) is a model
+`Config` values. A reusable [ensemble](ensembles.md) is a model
 system, not a second workflow. Table aggregation and experimental design
 remain available as ordinary analysis code.
 

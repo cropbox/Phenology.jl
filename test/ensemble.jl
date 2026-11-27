@@ -6,11 +6,56 @@ import JSON
 @system EarlyGD(DegreeDay) <: PhenologyModel
 @system LateGD(DegreeDay) <: PhenologyModel
 
-@system TwoFits(WeightedEnsemble) <: WeightedEnsemble begin
+@system TwoFits(EnsembleModel) <: EnsembleModel begin
     early(config) ~ ::EarlyGD
     late(config)  ~ ::LateGD
     early_weight => 0.5 ~ preserve(parameter)
     members(early, late, w = early_weight) => (early => w, late => 1 - w) ~ preserve::Tuple
+end
+
+@system MiddleDelay(FixedDelay) <: PhenologyModel
+@system LateDelay(FixedDelay) <: PhenologyModel
+@system ThreeDates(EnsembleModel) <: EnsembleModel begin
+    a(config) ~ ::FixedDelay
+    b(config) ~ ::MiddleDelay
+    c(config) ~ ::LateDelay
+    members(a, b, c) => (a => 1, b => 1, c => 1) ~ preserve::Tuple
+end
+
+@system SameTypeDates(EnsembleModel) <: EnsembleModel begin
+    a(config) ~ ::FixedDelay
+    b(config) ~ ::FixedDelay
+    repeat_a => false ~ flag(parameter)
+    members(a, b, repeat_a) => (a => 1, (repeat_a ? a : b) => 1) ~ preserve::Tuple
+end
+
+@testset "mean and median of first events" begin
+    config = @config(FixedDelay => (De = 99,), MiddleDelay => (De = 100,), LateDelay => (De = 119,))
+    target = [:dos, :event_time, :reached, :n_reached, :weight_coverage]
+    function forecast(stop; options = ())
+        season = configure(ThreeDates, 2021; start = (1, 1), stop)
+        only(eachrow(estimate(ThreeDates, season; config = (config, options), target)))
+    end
+    midpoint = ThreeDates => (aggregation = :median,)
+    available = ThreeDates => (aggregation = :median, require_all = false)
+    @test forecast((5, 1)).dos == 107u"d"
+    result = forecast((5, 1); options = midpoint)
+    @test result.dos == 101u"d" && result.n_reached == 3
+    @test result.event_time == ZonedDateTime(2021, 4, 11, tz"UTC")
+    strict = forecast((4, 15); options = midpoint)
+    @test !strict.reached && ismissing(strict.event_time) && isnan(strict.dos)
+    half = forecast((4, 15); options = available)
+    @test half.reached && half.dos == 100.5u"d" && half.weight_coverage ≈ 2 / 3
+    @test half.event_time == ZonedDateTime(2021, 4, 10, 12, tz"UTC")
+    none = forecast((3, 1); options = available)
+    @test !none.reached && isnan(none.dos) && ismissing(none.event_time)
+    @test_throws r"aggregation must be" forecast((3, 1); options = ThreeDates => (aggregation = :mode,))
+
+    season = configure(SameTypeDates, 2021; start = (1, 1), stop = (5, 1))
+    twins = only(eachrow(estimate(SameTypeDates, season; config, target = [:dos, :n_members])))
+    @test twins.n_members == 2 && twins.dos == 100u"d"
+    @test_throws r"same member instance" estimate(SameTypeDates, season;
+        config = (config, SameTypeDates => (repeat_a = true,)))
 end
 
 @testset "independent fits, weighted event and clock" begin
@@ -43,6 +88,7 @@ end
     @test all(ismissing, trace.event_time[1:3]) && trace.event_time[end] == result.event_time
     @test all(==(2u"d"), trace.early[2:end])
     schema = Cropbox.describe(TwoFits; config)
+    @test any(p -> endswith(p["path"], ".aggregation"), schema["parameters"])
     @test all(path -> any(v -> v["target"] == path, schema["variables"]),
         ["early.forcing", "late.forcing", "n_reached", "event_time"])
     @test all(path -> any(p -> p["path"] == path, schema["parameters"]),
@@ -73,7 +119,10 @@ end
     for weight in (-1, 2, Inf, NaN)
         @test_throws r"weights must be finite, nonnegative" event((config, TwoFits => (; early_weight = weight)))
     end
-    @test_throws r"at least one positive-weight" estimate(WeightedEnsemble, season)
+    @test_throws r"at least one positive-weight" estimate(EnsembleModel, season)
+    @test_throws r"equal positive weights" event((config, TwoFits => (aggregation = :median, early_weight = 0.75)))
+    single = event((config, TwoFits => (aggregation = :median, early_weight = 1,)))
+    @test single.dos == first_only.dos && single.n_members == 1
 
     reported = DataFrame(year = [2021], time = [weighted.time], event_time = [weighted.event_time])
     @test only(normalize(reported, season; from = :event_time).dos) == weighted.dos
@@ -91,10 +140,13 @@ end
     config = @config(TemperatureInput => (weather = DataFrame(time = times, temperature = fill(24.0, length(times))),),
         GD => (Ds = 305, Tb = 0), EarlyGD => (Rd = 1,), LateGD => (Rd = 3,))
     season = configure(TwoFits, 2020; start = (11, 1), stop = (11, 3), timezone = zone, step = 1u"hr")
-    event = only(eachrow(estimate(TwoFits, season; config, target = [:dos, :event_time, :time])))
-    @test event.dos ≈ 1u"d" + 2u"hr"
-    @test event.event_time == ZonedDateTime(DateTime(2020, 11, 1, 1), zone, 2)
-    @test event.time == t0 + Hour(3)
+    for rule in (:mean, :median)
+        event = only(eachrow(estimate(TwoFits, season; config = (config, TwoFits => (aggregation = rule,)),
+            target = [:dos, :event_time, :time])))
+        @test event.dos ≈ 1u"d" + 2u"hr"
+        @test event.event_time == ZonedDateTime(DateTime(2020, 11, 1, 1), zone, 2)
+        @test event.time == t0 + Hour(3)
+    end
 end
 
 include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
@@ -108,10 +160,10 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
     times = DateTime(first(dates)):Hour(1):DateTime(last(dates))
     hourly = DataFrame(time = times, temperature = [fill(5.0, 49); fill(20.0, 48)])
     daily = DataFrame(date = dates, temperature = [5.0, 5.0, (5 + 23 * 20) / 24, 20.0, 20.0])
-    inputs = @config(TemperatureInput => (; weather = daily), GD => (Tb = 0, Rd = 4),
-        PF => (weather = hourly, yc = 1, zc = 2))
+    inputs = @config(TemperatureInput => (; weather = daily), FixedDelay => (De = 0,),
+        GD => (Tb = 0, Rd = 4), PF => (weather = hourly, yc = 1, zc = 2))
     season(model) = configure(model, 2020; start = (1, 1), stop = (1, 5))
-    target = [:dos, :doy, :event_time, :time, :reached, :n_members, :n_reached,
+    target = [:dos, :doy, :event_time, :time, :reached, :n_members, :n_reached, :at_horizon => "calendar.stop",
         [k => string(k, ".dos") for k in keys(pool)]...]
     reference = [only(estimate(m, season(m); config = inputs).dos) for m in pool]
     strict = only(eachrow(estimate(OrchardBloom, season(OrchardBloom); config = inputs, target)))
@@ -123,8 +175,13 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
         config = (inputs, OrchardBloom => (require_all = false,)), target)
     partial = only(eachrow(events))
     @test partial.dos ≈ sum(arrived) / length(arrived)
-    predict = orchard_cache(events)
+    @test isnan(only(orchard_cache(events)()))
+    predict = orchard_cache(events; require_all = false)
     @test only(predict(map(_ -> 1, pool))) ≈ partial.dos
+    median_config = OrchardBloom => (aggregation = :median, require_all = false)
+    median_event = only(estimate(OrchardBloom, season(OrchardBloom); config = (inputs, median_config)).dos)
+    @test only(predict(; aggregation = :median)) == median_event == 2u"d"
+    @test median_event != partial.dos
 
     weights = (; (Symbol(:w_, k) => Float64(k in (:gd, :pf)) for k in keys(pool))...)
     config = @config(inputs, OrchardBloom => weights)
@@ -133,6 +190,10 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
     @test only(predict((; (m => Int(m in (:gd, :pf)) for m in keys(pool))...))) ≈ pair.dos
     @test pair.event_time == ZonedDateTime(2020, 1, 2, 15, tz"UTC")
     @test pair.time == ZonedDateTime(2020, 1, 4, tz"UTC") && pair.n_reached == pair.n_members == 2
+    gd_only = OrchardBloom => (; (Symbol(:w_, k) => Int(k == :gd) for k in keys(pool))...)
+    early = estimate(OrchardBloom, season(OrchardBloom); config = (inputs, gd_only), target)
+    @test only(early.gd) == 2u"d" && isnan(only(early.pf)) && !only(early.at_horizon)
+    @test_throws r"incomplete member predictions" orchard_cache(early)
     trace = simulate(OrchardBloom, season(OrchardBloom); config, index = :time,
         target = [:tick => "pf.context.clock.tick", :chilling => "pf.chilling", :gd => "gd.dos"])
     pf = simulate(PF, season(PF); config = inputs, index = :time, stop = 72, target = :chilling)
@@ -146,6 +207,11 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
     status, _, body = Cropbox.respond(service, "POST", "/api/simulate", JSON.json(request))
     @test status == 200
     @test only(JSON.parse(body)["rows"]) == [2020, 2.625, "2020-01-02T15:00:00+00:00", 2, 3.25]
+    median_params = merge(request["config"]["OrchardBloom"],
+        Dict("aggregation" => Dict("type" => "Symbol", "value" => "median")))
+    median_request = merge(request, Dict("config" => Dict("OrchardBloom" => median_params)))
+    status, _, body = Cropbox.respond(service, "POST", "/api/simulate", JSON.json(median_request))
+    @test status == 200 && only(JSON.parse(body)["rows"])[2] == 2.625
     strict_request = filter(p -> first(p) != "config", request)
     status, _, body = Cropbox.respond(service, "POST", "/api/simulate", JSON.json(strict_request))
     @test status == 200 && only(JSON.parse(body)["rows"])[2:3] == [nothing, nothing]
@@ -164,7 +230,7 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
 end
 
 @testset "fit weights from terminal predictions alone" begin
-    events = DataFrame(year = 2016:2018, observed = [3.125, 7, 8]u"d")
+    events = DataFrame(year = 2016:2018, observed = [3.125, 7, 8]u"d", at_horizon = trues(3))
     for m in reverse(keys(ORCHARD_MEMBERS))
         events[!, m] = fill(NaN * u"d", 3)
     end
@@ -172,9 +238,28 @@ end
     events.pf = [6.5, NaN, NaN]u"d"
     original = copy(events)
 
-    predict = orchard_cache(events)
+    predict = orchard_cache(events; require_all = false)
     equal = map(_ -> 1, ORCHARD_MEMBERS)
     @test isequal(predict(equal), [4.25, 7, NaN]u"d")
+    @test isequal(predict(; aggregation = :median), [4.25, 7, NaN]u"d")
+    @test_throws r"equal positive weights" predict(merge(equal, (pf = 2,)); aggregation = :median)
+    @test_throws r"aggregation must be" predict(; aggregation = :other)
+    @test all(isnan, orchard_cache(events)())  # strict replay of the same terminal rows
+    @test_throws r"at_horizon" orchard_cache(select(events, Not(:at_horizon)))
+    unfinished = copy(events)
+    unfinished.at_horizon[2] = false
+    @test_throws r"incomplete member predictions at row 2" orchard_cache(unfinished)
+    complete = DataFrame([m => [i, 4.0]u"d" for (i, m) in pairs(keys(ORCHARD_MEMBERS))])
+    complete.pf[1] = 70u"d"
+    complete.at_horizon = falses(2)  # all candidates can finish before the horizon
+    known = orchard_cache(complete)
+    @test known() == [11.5, 4]u"d" && known(; aggregation = :median) == [7.5, 4]u"d"
+    @test orchard_cache(select(complete, Not(:at_horizon)))() == known()
+    three = (; (m => Int(m in (:fd, :gd, :pf)) for m in keys(ORCHARD_MEMBERS))...)
+    @test known(three; aggregation = :median) == [2, 4]u"d"
+    invalid = copy(events)
+    invalid.pf[1] = Inf * u"d"
+    @test_throws r"finite season days or NaN" orchard_cache(invalid)
     @test isequal(predict(merge(equal, (gd = floatmax(), pf = floatmax()))), predict(equal))
     weights = fit_orchard_weights(events)
     @test weights.gd == 3 && all(m -> weights[m] == 1, setdiff(keys(weights), (:gd,)))

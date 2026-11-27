@@ -16,7 +16,7 @@ makedocs(
         "Home" => "index.md",
         "Getting started" => "tutorial.md",
         "Interface guide" => "interfaces.md",
-        "Weighted ensembles" => "ensembles.md",
+        "Ensemble models" => "ensembles.md",
         "Visualization" => "visualization.md",
         "Data sources" => "data.md",
         "Architecture" => "architecture.md",

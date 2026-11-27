@@ -3,7 +3,7 @@ using Cropbox, DataFrames, Dates, Phenology
 
 @system OrchardPhenoFlex(PhenoFlex, HourlyMember) <: PhenologyModel
 
-@system OrchardBloom(WeightedEnsemble) <: WeightedEnsemble begin
+@system OrchardBloom(EnsembleModel) <: EnsembleModel begin
     fd(config)                   ~ ::FixedDelay
     gd(config)                   ~ ::DegreeDay
     sf(config)                   ~ ::SigmoidForcing
@@ -75,34 +75,34 @@ end
 
 function orchard_events(years, config, observations)
     target = [:event_time, :dos, :reached, :n_reached, :n_members, :weight_coverage,
+        :at_horizon => "calendar.stop",
         [m => string(m, ".dos") for m in keys(ORCHARD_MEMBERS)]...]
     events = estimate(OrchardBloom, years; config, target)
     observed = rename(normalize(observations, years), :dos => :observed)
     leftjoin(events, observed; on = :year, validate = (true, true), order = :left)
 end
 
-# Terminal events, not clock dates: renormalize arrived weight at the horizon
-# (require_all = false). Keep the member names when trying new weights.
-function orchard_cache(events)
+# A NaN before the horizon is an unfinished forecast, not a known non-arrival.
+function orchard_cache(events; require_all = true)
     members = keys(ORCHARD_MEMBERS)
     days = Matrix(select(events, collect(members)))
-    function predict(weights::NamedTuple)
+    horizons = hasproperty(events, :at_horizon) ? events.at_horizon : nothing
+    for (i, row) in enumerate(eachrow(days))
+        all(d -> d isa Number && (isfinite(d) || isnan(d)), row) ||
+            throw(ArgumentError("member dates must be finite season days or NaN at row $i"))
+        all(isfinite, row) || (!isnothing(horizons) && horizons[i] === true) || throw(ArgumentError(
+            "incomplete member predictions at row $i: a non-arrival needs at_horizon = true from calendar.stop",
+        ))
+    end
+    function predict(weights::NamedTuple = map(_ -> 1, ORCHARD_MEMBERS); aggregation = :mean)
         issetequal(keys(weights), members) || throw(ArgumentError("supply one weight per named member"))
-        w = [weights[m] for m in members]
-        all(x -> x isa Real && isfinite(x) && x >= 0, w) && maximum(w) > 0 ||
-            throw(ArgumentError("weights must be finite, nonnegative and not all zero"))
-        map(eachrow(days)) do row
-            arrived = isfinite.(row) .& (w .> 0)
-            any(arrived) || return NaN * u"d"
-            active = w[arrived]
-            relative = active ./ maximum(active)
-            sum(row[arrived] .* relative) / sum(relative)
-        end
+        active = Phenology._active_votes([i => weights[m] for (i, m) in pairs(members)], aggregation)
+        [Phenology._ensemble_day(i -> row[i], active, aggregation, require_all) for row in eachrow(days)]
     end
 end
 
 function fit_orchard_weights(events; additions = 7)
-    predict = orchard_cache(events)
+    predict = orchard_cache(events; require_all = false)
     votes = map(_ -> 1, ORCHARD_MEMBERS)
     reached = isfinite.(predict(votes))
     any(reached) || throw(ArgumentError("no member reached in any weight-calibration season"))
@@ -135,10 +135,11 @@ function run_orchard_example()
 
     # 3. Only now forecast the validation years, using the actual ensemble system.
     validation = orchard_events(validation_years, (config, fitted), observations)
-    predict = orchard_cache(validation)
-    validation.equal_dos = predict(map(_ -> 1, weights))
+    predict = orchard_cache(validation; require_all = false)
+    validation.equal_dos = predict()
+    validation.median_dos = predict(; aggregation = :median)
     @assert all(isapprox.(validation.dos, predict(weights); nans = true))
-    scores = map((equal = :equal_dos, fitted = :dos)) do col
+    scores = map((equal = :equal_dos, median = :median_dos, fitted = :dos)) do col
         reached = isfinite.(validation[!, col])
         rows = validation[reached, :]
         rmse = isempty(rows) ? missing : evaluate(
@@ -153,6 +154,6 @@ end
 if abspath(PROGRAM_FILE) == @__FILE__
     result = run_orchard_example()
     println("Relative weights: ", result.weights)
-    println(select(result.validation, :year, :observed, :equal_dos, :dos, :n_reached, :n_members))
+    println(select(result.validation, :year, :observed, :equal_dos, :median_dos, :dos, :n_reached, :n_members))
     println("Validation: ", result.scores)
 end

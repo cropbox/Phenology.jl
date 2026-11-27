@@ -103,7 +103,7 @@ or `Model => fitted_parameters` pairs; `config` supplies shared inputs.
 estimate((CF => fit_cf, DTS => fit_dts), years; config = input)
 ```
 
-To obtain one weighted result per season, compose a [`WeightedEnsemble`](@ref).
+To obtain one mean or median event per season, compose an [`EnsembleModel`](@ref).
 Alternatively aggregate the stacked `dos` with table operations, using the same
 season origin for all members, including when events cross a year boundary.
 A plain mean propagates non-reach (`NaN`); excluding members requires an
@@ -323,8 +323,8 @@ end
 
 Fit event timing with Cropbox's optimizer on the season-day coordinate.
 Observations follow the [`normalize`](@ref) contract: integer season `year`
-identifiers and exactly one of `date`, `time`, `doy`, or `dos`. To select from
-multiple coordinate columns, normalize the table with an explicit `from` first.
+identifiers and one event coordinate, e.g. `date`, `time`, `event_time`, `doy`,
+or `dos`. To select from multiple coordinates, normalize with an explicit `from` first.
 
 Normalization selects the calibration years, checks complete observation coverage
 and season windows, and converts to continuous `dos` without rounding

@@ -146,8 +146,8 @@ members = estimate(
 This adds a `model` column, not an implicit mean. For two fits of the same
 model, attach `:Meta => (member = :early,)` to a fit and request `meta = :Meta`.
 The [tutorial](docs/src/tutorial.md) scores the labeled rows and combines them
-as a table. For one weighted prediction per season from a model you can also
-simulate, see [weighted ensembles](docs/src/ensembles.md) and the
+as a table. For one mean or median prediction per season from a model you can
+also simulate, see [ensemble models](docs/src/ensembles.md) and the
 [14-member orchard example](examples/orchard.jl), including hourly PhenoFlex.
 
 ## Optional data adapters
@@ -204,7 +204,7 @@ Standalone scripts use generated data unless marked **live**:
 - [Estimate](examples/estimate.jl) and [inspect a trajectory](examples/trajectory.jl)
 - [Calibrate and validate](examples/calibrate.jl), then [plot validation residuals and reach coverage](examples/validation.jl)
 - [Stack models and form an ensemble](examples/ensemble.jl)
-- [Fit 14 orchard models, tune weights on saved predictions, and validate on new years](examples/orchard.jl)
+- [Fit 14 orchard models and compare the mean, median, and fitted weights on new years](examples/orchard.jl)
 - [Resample and interpolate weather](examples/resample.jl)
 - [Run PhenoFlex hourly](examples/phenoflex.jl)
 - [Compare update intervals with unitful event errors](examples/timestep.jl)
@@ -246,8 +246,8 @@ and workflows using generated inputs. UN/PF reference fixtures contain synthetic
 numerical trajectories, not observations. These tests establish software
 behavior, not empirical skill for a species, site, or event stage.
 
-The runtime directly declares Cropbox, DataFrames, TimeZones, JSON, Dates, and
-Downloads. With registered Cropbox 0.4, these add no external packages beyond
+The runtime directly declares Cropbox, DataFrames, TimeZones, JSON, Dates,
+Downloads, and Statistics. With registered Cropbox 0.4, these add no external packages beyond
 Cropbox's existing dependency graph. Aqua is test-only; Documenter is docs-only.
 
 From the examples environment prepared above, run:

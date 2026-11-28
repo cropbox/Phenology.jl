@@ -14,6 +14,7 @@ estimate
 simulate(::Type{<:PhenologyModel}, ::Union{Integer, Cropbox.Config})
 calibrate(::Type{<:PhenologyModel}, ::Union{Integer, Cropbox.Config, AbstractVector, Tuple}, ::AbstractDataFrame)
 normalize
+reweight
 ```
 
 `evaluate`, `visualize` and `visualize!` are Cropbox functions. See [worked validation plots](visualization.md), [simulation and evaluation](https://cropbox.github.io/Cropbox.jl/stable/reference/simulation/), and [visualization](https://cropbox.github.io/Cropbox.jl/stable/reference/visualization/).

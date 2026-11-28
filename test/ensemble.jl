@@ -190,8 +190,9 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
     @test :observed ∉ propertynames(events)
     partial = only(eachrow(events))
     @test partial.dos ≈ sum(arrived) / length(arrived)
-    @test isnan(only(orchard_cache(events)()))
-    predict = orchard_cache(events; require_all = false)
+    labels = keys(ORCHARD_MEMBERS)
+    @test isnan(only(reweight(events, labels)()))
+    predict = reweight(events, labels; require_all = false)
     @test only(predict(map(_ -> 1, pool))) ≈ partial.dos
     median_config = OrchardBloom => (aggregation = :median, require_all = false)
     median_event = only(estimate(OrchardBloom, season(OrchardBloom); config = (inputs, median_config)).dos)
@@ -208,7 +209,7 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
     gd_only = OrchardBloom => (; (Symbol(:w_, k) => Int(k == :gd) for k in keys(pool))...)
     early = estimate(OrchardBloom, season(OrchardBloom); config = (inputs, gd_only), target)
     @test only(early.gd) == 2u"d" && isnan(only(early.pf)) && !only(early.at_horizon)
-    @test_throws r"incomplete member predictions" orchard_cache(early)
+    @test_throws r"incomplete member predictions" reweight(early, labels)
     trace = simulate(OrchardBloom, season(OrchardBloom); config, index = :time,
         target = [:tick => "pf.context.clock.tick", :chilling => "pf.chilling", :gd => "gd.dos"])
     pf = simulate(PF, season(PF); config = inputs, index = :time, stop = 72, target = :chilling)
@@ -244,6 +245,23 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
         config = (inputs, TemperatureInput => (; weather = met)))
 end
 
+@testset "reweight named day columns" begin
+    events = DataFrame(year = 2020:2022, a = [2.0, 4.0, NaN], b = [96, 48, 144]u"hr",
+        at_horizon = [false, false, true])
+    predict = reweight(events, [:b, :a]; require_all = false)
+    @test predict() == [3, 3, 6]u"d"
+    @test predict((a = 3, b = 1)) ≈ [2.5, 3.5, 6]u"d"
+    @test predict(; aggregation = :median) == predict()
+    @test isequal(reweight(events, (:a, :b))(), [3, 3, NaN]u"d")
+    events.a[1] = 7
+    @test first(predict()) == 3u"d"  # reusing a snapshot, not a view into a mutable table
+    @test first(reweight(events, (:a, :b))()) == 5.5u"d"
+    @test_throws ArgumentError reweight(events, ())
+    @test_throws ArgumentError reweight(events, (:a, :a))
+    @test_throws r"column c is missing" reweight(events, (:a, :c))
+    @test_throws r"numeric season days" reweight(DataFrame(a = [missing]), (:a,))
+end
+
 @testset "fit weights from terminal predictions alone" begin
     events = DataFrame(year = 2016:2018, observed = [3.125, 7, 8]u"d", at_horizon = trues(3))
     for m in reverse(keys(ORCHARD_MEMBERS))
@@ -253,34 +271,35 @@ end
     events.pf = [6.5, NaN, NaN]u"d"
     original = copy(events)
 
-    predict = orchard_cache(events; require_all = false)
+    labels = keys(ORCHARD_MEMBERS)
+    predict = reweight(events, labels; require_all = false)
     equal = map(_ -> 1, ORCHARD_MEMBERS)
     @test isequal(predict(equal), [4.25, 7, NaN]u"d")
     @test isequal(predict(; aggregation = :median), [4.25, 7, NaN]u"d")
     @test_throws r"equal positive weights" predict(merge(equal, (pf = 2,)); aggregation = :median)
     @test_throws r"aggregation must be" predict(; aggregation = :other)
-    @test all(isnan, orchard_cache(events)())  # strict replay of the same terminal rows
-    @test_throws r"at_horizon" orchard_cache(select(events, Not(:at_horizon)))
+    @test all(isnan, reweight(events, labels)())  # strict replay of the same terminal rows
+    @test_throws r"at_horizon" reweight(select(events, Not(:at_horizon)), labels)
     unfinished = copy(events)
     unfinished.at_horizon[2] = false
-    @test_throws r"incomplete member predictions at row 2" orchard_cache(unfinished)
+    @test_throws r"incomplete member predictions at row 2" reweight(unfinished, labels)
     complete = DataFrame([m => [i, 4.0]u"d" for (i, m) in pairs(keys(ORCHARD_MEMBERS))])
     complete.pf[1] = 70u"d"
     complete.at_horizon = falses(2)  # all candidates can finish before the horizon
-    known = orchard_cache(complete)
+    known = reweight(complete, labels)
     @test known() == [11.5, 4]u"d" && known(; aggregation = :median) == [7.5, 4]u"d"
-    @test orchard_cache(select(complete, Not(:at_horizon)))() == known()
+    @test reweight(select(complete, Not(:at_horizon)), labels)() == known()
     three = (; (m => Int(m in (:fd, :gd, :pf)) for m in keys(ORCHARD_MEMBERS))...)
     @test known(three; aggregation = :median) == [2, 4]u"d"
     invalid = copy(events)
     invalid.pf[1] = Inf * u"d"
-    @test_throws r"finite season days or NaN" orchard_cache(invalid)
+    @test_throws r"finite season days or NaN" reweight(invalid, labels)
     invalid.pf[1] = 0.5u"d"
-    @test_throws r"day 1 or later" orchard_cache(invalid)
+    @test_throws r"day 1 or later" reweight(invalid, labels)
     mixed_units = copy(events)
     mixed_units.gd = [48, 168, NaN]u"hr"
     mixed_units.pf = [6.5, NaN, NaN]  # numeric season days
-    @test isequal(orchard_cache(mixed_units; require_all = false)(), predict())
+    @test isequal(reweight(mixed_units, labels; require_all = false)(), predict())
     @test isequal(predict(merge(equal, (gd = floatmax(), pf = floatmax()))), predict(equal))
     weights = fit_orchard_weights(events)
     @test weights.gd == 3 && all(m -> weights[m] == 1, setdiff(keys(weights), (:gd,)))

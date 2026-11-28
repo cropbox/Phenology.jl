@@ -12,4 +12,5 @@ render_diagrams("assets/diagrams")
 1. [Install the example environment](installation.md), then work through the [Quick start](quickstart.md).
 2. [Choose a model](models.md) by the biological process and event you want to predict.
 3. [Prepare weather](weather.md) or [retrieve observations](data.md) for your own site and seasons.
-4. [Plot predictions and validation errors](visualization.md), or look up the [table conventions](interfaces.md) and [public API](reference.md).
+4. [Build an ensemble forecast](ensembles.md) with mean, median or fitted weights.
+5. [Plot predictions and validation errors](visualization.md), or look up the [table conventions](interfaces.md) and [public API](reference.md).

@@ -15,8 +15,8 @@ This variant follows the `DTS` implementation of
 [Yun et al. (2017)](https://doi.org/10.1016/j.ecolmodel.2017.08.003).
 """
 @system StandardTemperature(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
-    start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
+    start_offset: Ds     => 0                              ~ preserve::int(parameter, round, u"d")
+    start_date(year, Ds) => Phenology._yearstart(year, Ds) ~ preserve::date
 
     standard_temperature: Ts          => 15   ~ preserve(parameter, u"°C")
     activation_energy: Ea             => 20   ~ preserve(parameter, u"kJ/mol")

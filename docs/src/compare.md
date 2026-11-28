@@ -32,4 +32,4 @@ tagged = estimate(fits, years; config = (input, (Tb = 5,)), meta = :Meta)
 select(tagged, :year, :model, :member, :dos, :reached)
 ```
 
-The `model` label is `DegreeDay` for both fits. `member` identifies a particular parameterization. A result from `calibrate` can take the place of either named tuple. Score one group at a time and report [error with coverage](visualization.md).
+The `model` label is `DegreeDay` for both fits. `member` identifies a particular parameterization. A result from `calibrate` can take the place of either named tuple. To combine the members inside a Cropbox system, including mean, median and reach policies, see [Forecast with an ensemble](ensembles.md). Score one group at a time and report [error with coverage](visualization.md).

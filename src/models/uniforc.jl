@@ -15,8 +15,8 @@ The bare logistic is evaluated below freezing too; the 0 °C response floor of
 parameterization used by `phenor` and `pyPhenology`.
 """
 @system UniForc(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
-    start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
+    start_offset: Ds     => 0                              ~ preserve::int(parameter, round, u"d")
+    start_date(year, Ds) => Phenology._yearstart(year, Ds) ~ preserve::date
 
     forcing_slope: b        => -0.2 ~ preserve(parameter, u"K^-1")
     forcing_midpoint: c     => 10   ~ preserve(parameter, u"°C")

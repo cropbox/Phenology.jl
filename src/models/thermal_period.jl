@@ -20,8 +20,8 @@ The day-length term of the underlying Nizinski and Saugier (1988) oak model is
 not represented.
 """
 @system ThermalPeriod(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
-    start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
+    start_offset: Ds     => 0                              ~ preserve::int(parameter, round, u"d")
+    start_date(year, Ds) => Phenology._yearstart(year, Ds) ~ preserve::date
 
     base_temperature: Tb    => 5   ~ preserve(parameter, u"°C")
     window_length: Dn       => 50  ~ preserve::int(parameter, round, u"d")
@@ -30,21 +30,21 @@ not represented.
         all(isfinite, (Ds, Tb, Dn, Rd)) && Dn > 0u"d" && Rd >= 0u"K*d"
     end ~ preserve::bool
 
-    window_ready(d = date, d0 = start_date, Dn) => d >= d0 + Day(_wholedays(Dn)) ~ flag
-    forcing_rate(T, Tb)                         => max(T - Tb, 0u"K")            ~ track(u"K")
+    window_ready(d = date, d0 = start_date, Dn) => d >= Phenology._offsetdate(d0, Dn) ~ flag
+    forcing_rate(T, Tb)                         => max(T - Tb, 0u"K")                 ~ track(u"K")
     temperature_by_date(series = temperature_series, step = calendar.step) => begin
         step == 1u"d" || throw(ArgumentError(
             "ThermalPeriod requires daily forcing and a one-day step",
         ))
         temperature = Dict(Date(row.time) => row.temperature for row in eachrow(series))
-        length(temperature) == nrow(series) || throw(ArgumentError(
+        length(temperature) == length(series.time) || throw(ArgumentError(
             "ThermalPeriod requires exactly one temperature per civil date",
         ))
         temperature
     end ~ preserve::Dict{Date, Float64}
     forcing(start_covered, window_ready, temperatures = temperature_by_date, d = date, Tb, Dn) => begin
         if start_covered && window_ready && Dn > 0u"d"
-            sum((d - Day(_wholedays(Dn))):Day(1):(d - Day(1)); init = 0u"K*d") do day
+            sum(Phenology._offsetdate(d, -Dn):(d - Phenology.Day(1)); init = 0u"K*d") do day
                 max(temperatures[day] * u"°C" - Tb, 0u"K") * 1u"d"
             end
         else

@@ -33,5 +33,7 @@ resample
 ```@docs
 PhenologyModel
 TemperatureInput
+EnsembleModel
+HourlyMember
 Phenology
 ```

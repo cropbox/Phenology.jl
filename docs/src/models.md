@@ -10,7 +10,7 @@ Match the event definition and the data you can supply before comparing fit. A d
 | Is an intermediate budbreak date needed as well as bloom? | [`BudbreakBloom`](@ref) versus [`ChillingForcing`](@ref) (`CF`) | A separate budbreak threshold within the forcing stage versus one heat sum. Both are two-stage chilling–forcing models. |
 | Can the run supply hourly temperatures for an interacting chill and heat response? | [PhenoFlex](phenoflex.md) | Hourly precursor, stable chill and chill-weighted heat rather than a single daily chill index. |
 
-The pool has **19 individual models**: one weather-free baseline, eight forcing-only models, nine chilling–forcing models and PhenoFlex. The 18 non-PF models use a daily reference step; `TP` specifically requires a one-day step. A different clock or daily mean can change both the date and the fitted parameters. None of these equations includes photoperiod, water stress or explicit dormancy induction.
+An [ensemble](ensembles.md) combines event dates from a chosen pool and is not counted as another individual model. The pool has **19 individual models**: one weather-free baseline, eight forcing-only models, nine chilling–forcing models and PhenoFlex. The 18 non-PF models use a daily reference step; `TP` specifically requires a one-day step. A different clock or daily mean can change both the date and the fitted parameters. None of these equations includes photoperiod, water stress or explicit dormancy induction.
 
 A temperature assigned to an interval contributes to the state at the *next* boundary. In the following example an off-grid biological start makes that distinction visible.
 

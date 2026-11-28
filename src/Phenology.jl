@@ -14,6 +14,7 @@ using DataFrames
 using Dates
 using Downloads
 import JSON
+using Statistics: median
 using TimeZones
 
 include("weather.jl")
@@ -40,9 +41,11 @@ include("models/beta_sequential.jl")
 include("models/beta_parallel.jl")
 include("models/alternating.jl")
 include("models/phenoflex.jl")
+include("ensemble.jl")
 include("workflow.jl")
 
 export PhenologyModel, TemperatureInput
+export EnsembleModel, HourlyMember
 export NASAPower, KMAASOS, JMAPhenology
 export retrieve, resample, configure, normalize, estimate
 export FixedDelay, DegreeDay, CappedDegreeDay

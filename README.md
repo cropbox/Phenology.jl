@@ -33,6 +33,7 @@ The event occurs on **21 January 2020** (`dos = 113 d`, `reached = true`). Start
 | Estimate, calibrate, and validate a model | [Quick start](docs/src/quickstart.md) |
 | Choose a model or look up a parameter | [Model guide](docs/src/models.md) · [Parameter defaults](docs/src/parameters.md) |
 | Download or prepare inputs | [Data sources](docs/src/data.md) · [Table and time conventions](docs/src/interfaces.md) |
+| Combine member predictions or fit ensemble weights | [Ensemble guide and 14-member orchard example](docs/src/ensembles.md) |
 | Compare observations and predictions | [Validation plots](docs/src/visualization.md) |
 
 [Browse the manual](docs/src/index.md) or open the [quick-start notebook](examples/tutorial.ipynb). The worked examples use synthetic inputs; observational datasets are not distributed with the package.

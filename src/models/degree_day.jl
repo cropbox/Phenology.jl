@@ -16,8 +16,8 @@ For degree-day interpretation and limitations, see
 [Bonhomme (2000)](https://doi.org/10.1016/S1161-0301(00)00058-7).
 """
 @system DegreeDay(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
-    start_offset: Ds     => 0                    ~ preserve::int(parameter, round, u"d")
-    start_date(year, Ds) => _yearstart(year, Ds) ~ preserve::date
+    start_offset: Ds     => 0                              ~ preserve::int(parameter, round, u"d")
+    start_date(year, Ds) => Phenology._yearstart(year, Ds) ~ preserve::date
 
     base_temperature: Tb    => 4.5 ~ preserve(parameter, u"°C")
     forcing_requirement: Rd => 250 ~ preserve(parameter, u"K*d")

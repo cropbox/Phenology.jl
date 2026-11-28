@@ -1,6 +1,6 @@
 # Design and verification
 
-`PhenologyModel` defines seasonal time and event reporting. `TemperatureInput` supplies temperatures on that clock. Each concrete model declares its parameters, equations and biological event in one file under `src/models/`. Shared `configure`, `simulate` and `calibrate` methods specialize Cropbox for seasons and observed event dates; Cropbox supplies integration, optimization, evaluation and plotting.
+`PhenologyModel` defines seasonal time and event reporting. `TemperatureInput` supplies temperatures on that clock. Each concrete model declares its parameters, equations and biological event in one file under `src/models/`. Shared `configure`, `simulate` and `calibrate` methods specialize Cropbox for seasons and observed event dates; Cropbox supplies integration, optimization, evaluation and plotting. `EnsembleModel` combines member events; `HourlyMember` keeps an hourly child clock under a coarser parent. [See the orchard example](ensembles.md).
 
 [![Package architecture: user code calls the Phenology data, season and event interfaces; scientific systems and workflow methods use Cropbox.](assets/diagrams/architecture.svg)](assets/diagrams/architecture.svg)
 

@@ -140,8 +140,8 @@ horizon termination. `day_of_year` (`doy`) is the event's calendar day of year;
 `day_of_season` (`dos`) counts elapsed time from `Calendar.init`, with that
 instant = 1 day. It retains subdaily timing and remains continuous across year
 boundaries. The season origin is independent of each model's biological start.
-Both coordinates are `NaN` when `reached = false`; `date` and `time` still
-identify the terminal boundary.
+Both coordinates are `NaN` until first reach and then keep that event, even
+if a parent system continues running. `date` and `time` always follow the clock.
 Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent.
 """
 @system PhenologyModel begin
@@ -173,12 +173,10 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
 
     reached                              => false    ~ flag
     stop(r = reached, s = calendar.stop) => (r || s) ~ flag
-    day_of_year(reached, d = date): doy => begin
-        reached ? Float64(Phenology.dayofyear(d)) : NaN
-    end ~ track(u"d")
-    day_of_season(reached, t = time, t0 = calendar.init): dos => begin
-        reached ? t - t0 + 1u"d" : NaN * u"d"
-    end ~ track(u"d")
+    day_of_year(d = date): doy => Phenology.dayofyear(d) ~ remember(init = NaN, when = reached, u"d")
+    day_of_season(t = time, t0 = calendar.init): dos => begin
+        t - t0 + 1u"d"
+    end ~ remember(init = NaN, when = reached, u"d")
 end
 
 """

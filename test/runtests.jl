@@ -32,6 +32,8 @@ using Phenology: PhenologyModel, TemperatureInput, configure, estimate
     reached(started, T)      => started && T > 0u"°C" ~ flag
 end
 
+@system LocalThermalPeriod(Phenology.ThermalPeriod) <: PhenologyModel
+
 @testset "public mixins with selective imports in an external module" begin
     dates = [Dates.Date(2020, 1, d) for d in 1:3]
     met = DataFrames.DataFrame(date = dates, temperature = [-2, 2, 3])
@@ -41,6 +43,8 @@ end
     @test only(event.start_covered) && only(event.reached)
     @test only(event.date) == dates[2]
     @test only(event.doy) == 2u"d"
+    local_tp = estimate(LocalThermalPeriod, season; config = (weather = met, Dn = 1, Tb = 0, Rd = 1))
+    @test only(local_tp.dos) == 3u"d"
 end
 end
 
@@ -151,6 +155,7 @@ include("weather.jl")
 include("observations.jl")
 include("workflow.jl")
 include("models.jl")
+include("ensemble.jl")
 
 @testset "public documentation" begin
     @test isempty(Docs.undocumented_names(Phenology; private = false))

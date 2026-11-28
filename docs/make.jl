@@ -21,6 +21,7 @@ makedocs(
         "Guides" => [
             "Prepare weather" => "weather.md", "Use downloaded data" => "data.md",
             "Winter and subdaily events" => "tutorial.md", "Compare models" => "compare.md",
+            "Forecast with an ensemble" => "ensembles.md",
             "Validate and plot" => "visualization.md", "Parameter sensitivity" => "sensitivity.md",
             "Write a model" => "design.md", "Troubleshooting" => "troubleshooting.md",
         ],

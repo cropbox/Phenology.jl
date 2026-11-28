@@ -15,7 +15,7 @@ A `start` month/day on or after `stop` starts in the preceding year; equal dates
 | Coordinate | Interpretation |
 |---|---|
 | `date` | Actual civil `Date` (including its calendar year), at local midnight. |
-| `time` | A naive `DateTime` in the season's zone or a `ZonedDateTime` representing an instant. Specify a zoned instant to disambiguate local time. |
+| `time` / `event_time` | A naive `DateTime` in the season's zone or a `ZonedDateTime` representing an instant. Specify a zoned instant to disambiguate local time. |
 | `doy` / `day_of_year` | Day in the calendar of the supplied `year`; fractional days allowed up to, but excluding, the next year. Use an actual date or instant for a preceding-year event. |
 | `dos` / `day_of_season` | One day plus elapsed time from the configured initial instant. May be fractional or exceed 366. All members of a season must share the origin. |
 
@@ -26,6 +26,7 @@ A `start` month/day on or after `stop` starts in the preceding year; equal dates
 | Output | Grain and conventions |
 |---|---|
 | `estimate(Model, seasons)` | One terminal row per season: `year`, `dos`, `reached`. For multiple models, also `model`. Requested `date`/`time` report the terminal **clock**, so they are event timestamps only if `reached`. |
+| `estimate(MyEnsemble, seasons)` | Request `event_time` for the combined prediction, not `date` or `time` (the decision boundary). `n_reached`, `n_members` and `weight_coverage` describe the votes. See [ensemble rules](ensembles.md). |
 | `simulate(Model, season)` | A trajectory until the event or season end by default. Use `index = :time` for a subdaily run and `target` to select states. |
 | `calibrate(Model, seasons, observations)` | Normalizes observed dates, samples terminal `dos` and fits supplied bounds using Cropbox. Recombine the returned parameters with fixed values and weather for validation. |
 | `evaluate(observed, estimated; index = :year, target = :dos)` | Cropbox joins keys, removes `missing` pairs and scores; unreached `NaN` propagates. Verify unique keys and equal coverage first. |

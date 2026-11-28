@@ -171,8 +171,8 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
     @test strict.n_members == 14 && strict.n_reached == count(isfinite, reference)
     @test !strict.reached && ismissing(strict.event_time)
     arrived = filter(isfinite, reference)
-    events = estimate(OrchardBloom, season(OrchardBloom);
-        config = (inputs, OrchardBloom => (require_all = false,)), target)
+    events = orchard_events(season(OrchardBloom), (inputs, OrchardBloom => (require_all = false,)))
+    @test :observed ∉ propertynames(events)
     partial = only(eachrow(events))
     @test partial.dos ≈ sum(arrived) / length(arrived)
     @test isnan(only(orchard_cache(events)()))
@@ -270,6 +270,12 @@ end
     @test_throws ArgumentError predict(merge(equal, (gd = -1,)))
     @test_throws ArgumentError predict(map(_ -> 0, equal))
     @test fit_orchard_weights(events[[2, 1], :]) == weights
+    @test_throws r"one weight-calibration row" fit_orchard_weights(events[[1, 1, 2], :])
+    for bad in (missing, NaN * u"d", Inf * u"d")
+        invalid_obs = allowmissing(events, :observed)
+        invalid_obs.observed[2] = bad
+        @test_throws r"finite observed day" fit_orchard_weights(invalid_obs)
+    end
     @test all(==(1), fit_orchard_weights(events; additions = 0))
     @test_throws ArgumentError fit_orchard_weights(events[3:3, :])
     @test isequal(events, original)

@@ -73,13 +73,11 @@ function orchard_inputs(years)
     inputs, observed
 end
 
-function orchard_events(years, config, observations)
+function orchard_events(years, config)
     target = [:event_time, :dos, :reached, :n_reached, :n_members, :weight_coverage,
         :at_horizon => "calendar.stop",
         [m => string(m, ".dos") for m in keys(ORCHARD_MEMBERS)]...]
-    events = estimate(OrchardBloom, years; config, target)
-    observed = rename(normalize(observations, years), :dos => :observed)
-    leftjoin(events, observed; on = :year, validate = (true, true), order = :left)
+    estimate(OrchardBloom, years; config, target)
 end
 
 # A NaN before the horizon is an unfinished forecast, not a known non-arrival.
@@ -102,6 +100,9 @@ function orchard_cache(events; require_all = true)
 end
 
 function fit_orchard_weights(events; additions = 7)
+    allunique(events.year) || throw(ArgumentError("expected one weight-calibration row per year"))
+    all(d -> !ismissing(d) && isfinite(d), events.observed) ||
+        throw(ArgumentError("each weight-calibration year needs a finite observed day of season"))
     predict = orchard_cache(events; require_all = false)
     votes = map(_ -> 1, ORCHARD_MEMBERS)
     reached = isfinite.(predict(votes))
@@ -128,13 +129,19 @@ function run_orchard_example()
     end
     config = @config(inputs, fits, OrchardBloom => (require_all = false,))
 
+    function with_observations(events, years)
+        observed = rename(normalize(observations, years), :dos => :observed)
+        leftjoin(events, observed; on = :year, validate = (true, true), order = :left)
+    end
+
     # 2. Run the fitted members once per weight-fitting year, then tune weights on the table.
-    calibration = orchard_events(weight_years, config, observations)
+    calibration = with_observations(orchard_events(weight_years, config), weight_years)
     weights = fit_orchard_weights(calibration)
     fitted = OrchardBloom => (; (Symbol(:w_, m) => w for (m, w) in pairs(weights))...)
 
     # 3. Only now forecast the validation years, using the actual ensemble system.
-    validation = orchard_events(validation_years, (config, fitted), observations)
+    forecast = orchard_events(validation_years, (config, fitted))
+    validation = with_observations(forecast, validation_years)
     predict = orchard_cache(validation; require_all = false)
     validation.equal_dos = predict()
     validation.median_dos = predict(; aggregation = :median)

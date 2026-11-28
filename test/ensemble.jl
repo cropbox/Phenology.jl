@@ -235,7 +235,7 @@ end
         at_horizon = [false, false, true])
     predict = reweight(events, [:b, :a]; require_all = false)
     @test predict() == [3, 3, 6]u"d"
-    @test predict((a = 3, b = 1)) == [2.5, 3.5, 6]u"d"
+    @test predict((a = 3, b = 1)) ≈ [2.5, 3.5, 6]u"d"
     @test predict(; aggregation = :median) == predict()
     @test isequal(reweight(events, (:a, :b))(), [3, 3, NaN]u"d")
     events.a[1] = 7

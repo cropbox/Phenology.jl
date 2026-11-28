@@ -16,6 +16,7 @@ using Downloads
 import JSON
 using Statistics: median
 using TimeZones
+using Unitful: unit
 
 include("weather.jl")
 include("retrieve.jl")

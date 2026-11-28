@@ -42,6 +42,18 @@
     end
 end
 
+@testset "weather follows the exact clock step" begin
+    t0 = ZonedDateTime(2020, 1, 1, tz"UTC")
+    for step in (Minute(1), Minute(20))
+        time = collect(t0:step:t0 + Day(1))
+        weather = DataFrame(; time, temperature = range(5, 15; length = length(time)))
+        season = configure(GD, 2020; start = (1, 1), stop = (1, 2), step)
+        trace = simulate(GD, season; config = (; weather), index = :time, target = :T)
+        @test trace.time == time
+        @test Cropbox.deunitfy.(trace.T) == weather.temperature
+    end
+end
+
 @testset "season weather selection preserves validation" begin
     season = configure(GD, 2020; start = (1, 1), stop = (1, 3), timezone = tz"America/New_York")
     times = DateTime(2020, 1, 1):Day(1):DateTime(2020, 1, 3)
@@ -130,6 +142,10 @@ end
 end
 
 @testset "temperature support resampling" begin
+    t0 = DateTime(2020, 1, 1)
+    fine = DataFrame(time = [t0, t0 + Millisecond(500)], temperature = [2.0, 4.0])
+    @test resample(fine, Second(1); update = Millisecond(500)).temperature == [3, 3]
+
     timestamps = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 1, 11))
     hourly = DataFrame(
         time = timestamps,

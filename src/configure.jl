@@ -31,16 +31,27 @@ function _seasonconfigs(S, seasons, config)
     end
 end
 
+function _season_date(year, md, name; stop = nothing)
+    md isa Tuple{Integer, Integer} && !any(x -> x isa Bool, md) ||
+        throw(ArgumentError("$name must be a (month, day) tuple of integers"))
+    y = !isnothing(stop) && md >= stop ? year - 1 : year
+    m, d = md
+    1 <= m <= 12 && 1 <= d <= daysinmonth(Date(y, m)) ||
+        throw(ArgumentError("$name = $md is not a valid date in $y"))
+    Date(y, m, d)
+end
+
 """
     configure(Model, year; start = (10, 1), stop = (5, 31), step = 1u"d",
               timezone = tz"UTC") -> Cropbox.Config
 
 Build the execution configuration for one prediction season of `Model`.
 The default step is daily, except for [`PhenoFlex`](@ref), which uses its
-hourly reference recurrence. An explicit `step` always takes precedence;
-weather is never resampled implicitly.
+hourly reference recurrence. Supply a positive, finite step with explicit
+units that resolves to a whole number of seconds (e.g. `6u"hr"` or
+`Hour(6)`). Weather is never resampled implicitly.
 
-`start` and `stop` are `(month, day)` tuples. `stop` always falls in `year`;
+`start` and `stop` are integer `(month, day)` tuples. `stop` always falls in `year`;
 `start` falls in `year - 1` when it is the same as or later in the calendar than
 `stop`, so the default describes a northern-hemisphere spring season running
 from 1 October of the preceding year to 31 May. Equal month-day endpoints
@@ -75,8 +86,10 @@ function configure(
     step = 1u"d",
     timezone = tz"UTC",
 )
-    t1 = Date(year, stop...)
-    t0 = Date(start >= stop ? year - 1 : year, start...)
+    t1 = _season_date(year, stop, :stop)
+    t0 = _season_date(year, start, :start; stop)
+    _calendar_step_ms(step)
+
     @config(
         :PhenologyModel => (year = year, season_start = t0),
         :Calendar => (

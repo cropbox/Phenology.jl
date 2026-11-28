@@ -3,7 +3,7 @@
 The Yun ensemble and its Python implementation are the starting point for several models, not a claim that every current model or numerical result appeared in that study. The system docstrings next to each [model family](models.md) specify the parameterization, time step and intentional differences. The following sources distinguish original biological ideas from a particular software implementation.
 
 | Model or question | Sources and their role |
-|---|---|
+|:---|:---|
 | Multi-model prediction | [Yun et al. (2017), *Can a multi-model ensemble improve phenology predictions for climate change studies?*](https://doi.org/10.1016/j.ecolmodel.2017.08.003) — basis of the historical comparison and Python lineage. `FixedDelay` is a season-relative calendar baseline, not the mean of calendar DOYs. |
 | Heat sums (`GD`, `GDD`) | [McMaster & Wilhelm (1997)](https://doi.org/10.1016/S0168-1923(97)00027-0); [Bonhomme (2000)](https://doi.org/10.1016/S1161-0301(00)00058-7). Degree-day conventions; these are not claims of authorship for this exact capped formulation. |
 | Forcing responses (`SF`, `BF`, `DTS`) | [Fu et al. (2012)](https://doi.org/10.1016/j.ecolmodel.2012.01.010) compares phenology responses; [Yin et al. (1995)](https://doi.org/10.1016/0168-1923(95)02236-Q) and [Yan & Hunt (1999)](https://doi.org/10.1006/anbo.1999.0955) describe cardinal-temperature responses. [Hur et al. (2014)](https://doi.org/10.1002/joc.3839) is a source for standard-temperature forcing. |

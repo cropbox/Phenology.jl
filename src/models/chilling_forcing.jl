@@ -15,7 +15,7 @@ not reused for forcing. Dormancy release depends on chilling alone; see
 
 The simplified response follows the
 [peak-bloom tutorial](https://github.com/tomyun/peak-bloom-prediction) and the
-`plant_modeling` L07 notebook.
+[plant_modeling phenology notebook](https://github.com/uwkimlab/plant_modeling/blob/master/notebooks/14_phenology.ipynb).
 [Cesaraccio et al. (2004)](https://doi.org/10.1016/j.agrformet.2004.03.002) and
 [Chung et al. (2011)](https://doi.org/10.1371/journal.pone.0027439) are biological
 lineage, not claims of equation-level identity with their daily-extrema models.

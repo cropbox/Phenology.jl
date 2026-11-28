@@ -3,7 +3,7 @@
 A forcing model applies a response to temperature and accumulates it until a requirement is reached. Increasing a heat requirement and changing the response curve are different hypotheses. With a daily model, degree-days use temperature excess in kelvins multiplied by elapsed days; a normalized response instead accumulates effective development days.
 
 | Alias | Model | Equation | Start and event |
-|---|---|---|---|
+|:---|:---|:---|:---|
 | `GD` | [`DegreeDay`](@ref) | ``g(T)=\max(T-T_b,0)`` | `January 1 + Ds`; ``\sum g\Delta t\ge R_d`` |
 | `GDD` | [`CappedDegreeDay`](@ref) | ``g(T)=\max(\min(T,T_o)-T_b,0)`` | `season_start + Ds`; ``\sum g\Delta t\ge R_g`` |
 | `SF` | [`SigmoidForcing`](@ref) | ``f(T)=\max(L(T),L(0))/\mathrm d``, ``L(T)=[1+\exp(S_t(T-T_b))]^{-1}`` | `January 1 + Ds`; ``\sum f\Delta t\ge R_d`` |

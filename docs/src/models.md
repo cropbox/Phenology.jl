@@ -3,7 +3,7 @@
 Match the event definition and the data you can supply before comparing fit. A degree-day threshold calibrated for budbreak is not automatically a full-bloom threshold.
 
 | Question | Start with | What does the comparison test? |
-|---|---|---|
+|:---|:---|:---|
 | Does temperature add information beyond the seasonal calendar? | [`FixedDelay`](@ref) versus [`DegreeDay`](@ref) (`GD`) | Fixed elapsed time versus accumulated heat. Use the same season origin. |
 | Does development slow at high temperature or depend on recent warmth? | [Forcing-only models](forcing.md) | Caps, optima, sigmoid responses, standard-temperature days, moving windows and minimum durations. |
 | Must buds experience enough cold before warmth counts? | [Chilling–forcing models](chilling.md) | Release gates, concurrent forcing or a heat requirement that drops with chill. |

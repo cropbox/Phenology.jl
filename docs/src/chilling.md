@@ -3,7 +3,7 @@
 Chilling can control **when** heat accumulation starts, **how much** of the current heat counts, or **how much heat** is required for an event. A different chill response curve alone does not explain the differences between sequential and parallel models.
 
 | Alias | Model | Chilling response | Forcing response | Coupling |
-|---|---|---|---|---|
+|:---|:---|:---|:---|:---|
 | `CF` | [`ChillingForcing`](@ref) | signed linear | signed linear | two stages; forcing directly to target |
 | — | [`BudbreakBloom`](@ref) | signed linear | signed linear | two stages; forcing split at budbreak, final event is bloom |
 | `UC` | [`UniChill`](@ref) | Chuine three-parameter logistic | Chuine two-parameter logistic | release gates forcing |

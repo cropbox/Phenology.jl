@@ -3,7 +3,7 @@
 ## Weather and season inputs
 
 | Input | Columns or arguments | Meaning |
-|---|---|---|
+|:---|:---|:---|
 | Weather | `date` or `time`, `temperature` | One value per required clock boundary, including the last. Bare temperatures are °C; compatible quantities are converted. |
 | Season | `year`; `start`, `stop`, `step`, `timezone` | `year` labels the ending year. Defaults: previous 1 October to 31 May, UTC, daily except hourly PhenoFlex. |
 | Observation | `year` and one of `date`, `time`, `doy`, `dos` | Exactly one nonmissing event per requested season. Additional, unrequested years may be present. |
@@ -17,7 +17,7 @@ Clock boundaries need regular, aligned temperatures over the season. `date` labe
 ## Event dates and year boundaries
 
 | Coordinate | Interpretation |
-|---|---|
+|:---|:---|
 | `date` | Actual civil `Date` (including its calendar year), at local midnight. |
 | `time` / `event_time` | A naive `DateTime` in the season's zone or a `ZonedDateTime` representing an instant. Specify a zoned instant to disambiguate local time. |
 | `doy` / `day_of_year` | Day in the calendar of the supplied `year`; fractional days allowed up to, but excluding, the next year. Use an actual date or instant for a preceding-year event. |
@@ -28,7 +28,7 @@ Clock boundaries need regular, aligned temperatures over the season. `date` labe
 ## Predictions, fitting and scoring
 
 | Output | Grain and conventions |
-|---|---|
+|:---|:---|
 | `estimate(Model, seasons)` | One terminal row per season: `year`, `dos`, `reached`. For multiple models, also `model`. Requested `date`/`time` report the terminal **clock**, so they are event timestamps only if `reached`. |
 | `estimate(MyEnsemble, seasons)` | Request `event_time` for the combined prediction, not `date` or `time` (the decision boundary). `n_reached`, `n_members` and `weight_coverage` describe the votes. See [ensemble rules](ensembles.md). |
 | `simulate(Model, season)` | A trajectory until the event or season end by default. Use `index = :time` for a subdaily run and `target` to select states. |

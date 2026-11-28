@@ -4,7 +4,7 @@ Use [`EnsembleModel`](@ref) when you want the mean or median of the **first even
 
 ## Two fits, two votes
 
-Give independently fitted children distinct system types for configuration. Use their field names (`early`, `late`) to request results. The same type can also be instantiated twice for identical settings; the same *instance* cannot vote twice. Change its weight instead.
+Declare the parent as `@system TwoFits(EnsembleModel) <: EnsembleModel`: mixing in the equations does not set the Julia supertype. Give independently fitted children distinct system types for configuration. Use their field names (`early`, `late`) to request results. The same type can be instantiated twice; the same *instance* cannot vote twice.
 
 ```@example twins
 using Cropbox, DataFrames, Dates, Phenology

@@ -44,6 +44,8 @@ end
     EnsembleModel
 
 A Cropbox system that combines members' first event times in elapsed season days.
+Declare the parent as `@system MyTeam(EnsembleModel) <: EnsembleModel`:
+the mixin supplies equations and the supertype identifies an ensemble.
 Declare named children and override `members` with a preserved tuple of
 `child => weight` pairs. Each instance gets one entry; independent fits of
 the same model are allowed. Members and weights are fixed for one run.
@@ -96,11 +98,6 @@ hourly clock inside a coarser parent.
         ismissing(t) ? NaN : Phenology.dayofyear(t)
     end ~ track(u"d")
 end
-
-# Cropbox 0.4.3 omits missing scalar cells, losing the timestamp column for
-# an unreached season and preventing it from stacking with a reached season.
-Cropbox.extractable(s::EnsembleModel, p) =
-    ismissing(last(p)) || @invoke Cropbox.extractable(s::Cropbox.System, p::Any)
 
 @system MemberHourClock(Clock) <: Clock begin
     step => 1 ~ preserve::rational(u"hr")

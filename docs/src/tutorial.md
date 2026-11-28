@@ -513,28 +513,7 @@ This small example verifies clock and unit handling, not that changing the
 step preserves nonlinear dynamics or calibrated parameters. It does not
 interpolate an event between update boundaries. Use [`resample`](@ref) when
 changing the support or update grid of nonconstant weather.
-
-#### A biological start between clock updates
-
-Here the clock ticks on January 1, 3 and 5, but GD's biological start
-(`Ds = 1`) is January 2. Inspect the heat sum at each boundary:
-
-```@example timestep
-dates = Date(2021, 1, 1):Day(2):Date(2021, 1, 5)
-met = DataFrame(date = dates, temperature = fill(24.0, length(dates)))
-season = configure(GD, 2021; start = (1, 1), stop = (1, 5), step = 2u"d")
-simulate(GD, season; config = (weather = met, Ds = 1, Tb = 0, Rd = 20),
-    target = [:started, :forcing, :reached])
-```
-
-On January 3 the model has started, but its heat sum is still zero: it
-does not credit the January 2–3 fraction of the preceding interval.
-On January 5 it has accumulated 48 K·d and reports the event. With the
-same constant temperature and a **daily** clock, it starts on January 2
-and reports the event on January 3. To keep coarse weather means but align
-the biological start, use a finer model clock and emit the means at that
-step (e.g. `resample(hourly, Day(2); update = Day(1))`). The calendar end
-must also be a clock boundary; it is not rounded to a different cutoff.
+For a start date *between* two ticks, see the [48-hour GD example](models.md#A-biological-start-between-clock-updates).
 
 ## 5. Compare models and form an ensemble
 

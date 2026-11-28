@@ -206,6 +206,13 @@ Values are not capped at 365 or 366: a full leap-year season can end at
 member of a given season. Pass shared configurations to `estimate` and
 `normalize`; changing the origin changes the coordinate, not the actual event.
 
+Older tables may contain `event_day`, counted from **January 1 of the
+prediction year**. Do not rename it to `dos`: use the original event date
+with `normalize(table, seasons; from = :date)`, or the actual event
+timestamp if known. If a study rounded its ensemble mean to the nearest
+day, round *after* combining the predictions; dropping the fractional part
+or rounding members individually is not the same rule.
+
 Calibration accepts exactly one coordinate column alongside `year`:
 
 - `date`: an actual `Date`, including its calendar year, at local midnight.

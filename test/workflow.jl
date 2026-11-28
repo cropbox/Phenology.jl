@@ -296,6 +296,19 @@ end
     @test all(.!inert.reached)
 end
 
+@testset "GD starts at a clock boundary" begin
+    for (days, reached_on) in ((1, 3), (2, 5))
+        dates = Date(2021, 1, 1):Day(days):Date(2021, 1, 5)
+        met = DataFrame(date = dates, temperature = fill(24.0, length(dates)))
+        season = configure(GD, 2021; start = (1, 1), stop = (1, 5), step = days * u"d")
+        trace = simulate(GD, season; config = (weather = met, Ds = 1, Tb = 0, Rd = 20),
+            target = [:started, :forcing, :reached])
+        @test trace.started == [false, true, true]
+        @test trace.forcing == [0, 0, 24 * days]u"K*d"
+        @test only(trace.date[trace.reached]) == Date(2021, 1, reached_on)
+    end
+end
+
 @testset "biological start coverage" begin
     s = configure(GD, 2020; start = (1, 1), stop = (1, 5))
     met = weather(Date(2020, 1, 1), Date(2020, 1, 5))

@@ -86,8 +86,9 @@ uncovered cutoff gives `NaN` for `chilling_at_cutoff` and no event.
   a minimum-duration gate. `TP` follows Fu et al. (2012) and Yun et al. (2017);
   `MPTS` preserves a different notebook formulation and is not that published TP.
 - `SF` floors its response at the value at 0 °C; `UF` uses the bare logistic.
-- `CF` follows the Cropbox notebook and tutorial convention: one heat sum
-  toward `Rf` after release. The earlier Python CF instead supplies the
+- `CF` ([`ChillingForcing`](@ref)) uses one heat sum toward `Rf` after release;
+  older configurations called this `TwoStageChillingForcing` (`TS`).
+  The earlier Python CF instead supplies the
   structure of `BudbreakBloom`: heat reaches `−Rc` at budbreak, then a fresh
   sum reaches `Rd` at bloom. In this package, excess heat is not carried
   across budbreak. Even if `Rf = −Rc + Rd`, the two can reach bloom on different

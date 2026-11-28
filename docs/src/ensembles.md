@@ -21,24 +21,26 @@ end
 nothing # hide
 ```
 
-Both children see the same weather and base temperature. Only their heat requirements differ. Assign fits to `EarlyGD` and `LateGD`; assigning both under `GD` would let the later value overwrite the earlier one.
+Both children see the same weather and base temperature. Only their heat requirements differ. Set each requirement on its child. With a real result from `calibrate(GD, …)`, use `EarlyGD => fitted[:DegreeDay]` the same way.
 
 ```@example twins
 dates = Date(2020, 12, 30):Day(1):Date(2021, 1, 4)
-met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
-fit_a = @config(GD => (Rd = 10,))
-fit_b = @config(GD => (Rd = 30,))
+met = DataFrame(date = dates, temperature = 10.0)
 config = @config(
     TemperatureInput => (; weather = met), GD => (Ds = -2, Tb = 0),
-    EarlyGD => fit_a[:DegreeDay], LateGD => fit_b[:DegreeDay],
+    EarlyGD => (Rd = 10,), LateGD => (Rd = 30,),
 )
 season = configure(TwoFits, 2021; start = (12, 30), stop = (1, 4))
-estimate(TwoFits, season; config, target = [
-    :event_time, :time, :dos, :doy, :early => "early.dos", :late => "late.dos",
-])
+event = estimate(TwoFits, season; config, target = [:event_time, :time, :dos, :reached])
+@assert only(event.reached) && Date(only(event.event_time)) == Date(2021, 1, 1) && Date(only(event.time)) == Date(2021, 1, 2) # hide
+votes = estimate(TwoFits, season; config, target = [:early => "early.dos", :late => "late.dos"]) # hide
+@assert only(votes.early) == 2u"d" && only(votes.late) == 4u"d" # hide
+event
 ```
 
-The member dates are **31 December** and **2 January**. `event_time` is the ensemble's prediction (**1 January**); `time` is the boundary when the last vote became available (**2 January**). Use `target = [:event_time, :dos, :reached]` for forecasts. `dos` stays continuous across the year boundary and retains fractional days. To normalize an output table with both clocks, choose `from = :event_time`.
+[![The children reach on December 31 and January 2. Their mean event date is January 1, known only on January 2.](assets/diagrams/ensemble-time.svg)](assets/diagrams/ensemble-time.svg)
+
+Read `event_time` as **the forecast date**, and `time` as **when that forecast became available**. Use `target = [:event_time, :dos, :reached]` for forecasts. `dos` stays continuous across the year boundary and retains fractional days. To normalize an output table with both clocks, choose `from = :event_time`.
 
 ```@example twins
 simulate(TwoFits, season; config, target = [:early_heat => "early.forcing", :n_reached, :event_time])
@@ -84,7 +86,7 @@ To apply the fit to another period, supply daily weather for the parent and hour
 ```@example orchard
 forecast_input = orchard_weather(2024:2025)  # new synthetic weather only
 forecast = estimate(OrchardBloom, 2024:2025; config = (forecast_input, result.fitted),
-    target = [:event_time, :dos, :reached, :n_reached, :n_members, :weight_coverage])
+    target = [:event_time, :reached, :n_reached, :n_members])
 @assert forecast.year == [2024, 2025] && all(forecast.reached) # hide
 forecast
 ```

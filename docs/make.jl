@@ -1,6 +1,9 @@
 using Documenter
 using Phenology
 
+# A local highlight.js bundle embeds Julia colors in standalone HTML previews.
+highlighter = get(ENV, "DOCUMENTER_HIGHLIGHTJS", nothing)
+
 makedocs(
     sitename = "Phenology.jl",
     modules = [Phenology],
@@ -9,6 +12,8 @@ makedocs(
     remotes = nothing,
     format = Documenter.HTML(
         prettyurls = get(ENV, "CI", "false") == "true",
+        assets = ["assets/manual.css"],
+        prerender = !isnothing(highlighter), highlightjs = highlighter,
         edit_link = "main",
         repolink = "https://github.com/tomyun/Phenology.jl",
     ),

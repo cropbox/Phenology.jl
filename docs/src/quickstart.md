@@ -9,12 +9,12 @@ Supply one mean temperature per day, including the last day of the season. The s
 ```@example quickstart
 using Cropbox, DataFrames, Dates, Phenology
 
-temperature(d) = 12 - 11cospi(2 * (dayofyear(d) - 15) / 365) + 1.5sin(0.8 * (year(d) - 2010))
+temperature(d) = 12 - 11cospi(2 * (dayofyear(d) - 15) / 365) +
+                 1.5sin(0.8 * (year(d) - 2010))
 dates = Date(2009, 10, 1):Day(1):Date(2021, 5, 31)
 weather = DataFrame(date = dates, temperature = temperature.(dates))
-input = TemperatureInput => (; weather)
-fixed = GD => (Tb = 5,)
-trial = (input, fixed, GD => (Rd = 120,))
+base = (; weather, Tb = 5)
+trial = (base, (Rd = 120,))
 
 estimate(GD, 2020; config = trial, target = [:date, :dos, :reached])
 ```
@@ -26,9 +26,9 @@ estimate(GD, 2020; config = trial, target = [:date, :dos, :reached])
 At 10 °C, for example, one day contributes 5 degree-days above the 5 °C base. Plot both the accumulated forcing and its requirement to see which boundary first qualifies.
 
 ```@example quickstart
-states = simulate(GD, 2020; config = trial, target = [:forcing, :forcing_requirement])
-visualize(states, :date, [:forcing, :forcing_requirement]; kind = :line,
-    names = ["Accumulated", "Required"], ylab = "Forcing")
+heat = [:forcing, :forcing_requirement]
+states = simulate(GD, 2020; config = trial, target = heat)
+visualize(states, :date, heat; kind = :line, ylab = "Forcing")
 ```
 
 ## 3. Calibrate on the earlier years
@@ -41,7 +41,7 @@ observations = DataFrame(year = years,
     date = Date.(years, 4, [10, 5, 7, 16, 18, 15, 12, 8, 13, 18, 16, 11]))
 calibration_years, validation_years = 2010:2016, 2017:2021
 fitted = calibrate(GD, calibration_years, observations;
-    config = (input, fixed), parameters = (Rd = (40, 180),), seed = 0,
+    config = base, parameters = (Rd = (40, 180),),
     optim = (MaxSteps = 100, TraceMode = :silent))
 fitted[:DegreeDay]
 ```
@@ -51,9 +51,9 @@ fitted[:DegreeDay]
 Keep the fitted parameters fixed. Convert the observed dates to the same season coordinate as the predictions before scoring. Report how many requested years reached the event alongside the error in days.
 
 ```@example quickstart
-predicted = estimate(GD, validation_years; config = (input, fixed, fitted))
-observed = Phenology.normalize(observations, validation_years)
-rmse = evaluate(observed, predicted; index = :year, target = :dos, metric = :rmse)
+predicted = estimate(GD, validation_years; config = (base, fitted))
+observed = normalize(observations, validation_years)
+rmse = evaluate(observed, predicted; index = :year, target = :dos)
 (; reached = count(predicted.reached), requested = nrow(observed), rmse)
 ```
 

@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="350" viewBox="0 0 480 280" role="img" aria-labelledby="title desc">
+  <title id="title">Package structure</title>
+  <desc id="desc">Phenology prepares inputs and defines seasonal event workflows and model equations; the systems run on Cropbox, which supplies the modeling DSL, simulation and analysis.</desc>
+  <style>
+    text { font: 16px system-ui, sans-serif; fill: #20393c }
+    .label { font-weight: 600 }
+    .code { font: 17px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; fill: #075a54 }
+    .type { fill: #284d87 } .macro { fill: #773c83 } .symbol { fill: #854611 }
+    .data { fill: #fff; stroke: #a8babe } .step { fill: #edf6f3; stroke: #8bb7aa }
+    .link { fill: none; stroke: #526d71; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1 L7 4 L1 7" fill="none" stroke="#526d71" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="480" height="280" rx="16" fill="#fafcfb"/>
+  <rect class="step" x="9" y="8" width="462" height="116" rx="12"/>
+  <path d="M139 51 V109 M287 51 V109" stroke="#c6d9d1"/>
+  <g aria-hidden="true" fill="none" stroke-width="1.8" stroke-linejoin="round">
+    <path d="M397 22 H449" stroke="#9fb5ab" stroke-dasharray="3 3"/>
+    <path d="M397 39 L408 38 L418 34 L428 28 L438 22" stroke="#247268"/>
+    <circle cx="438" cy="22" r="3" fill="#247268" stroke="#247268"/>
+  </g>
+  <text class="code type" x="25" y="37" style="font-weight:700">Phenology.jl</text>
+  <text class="label" x="24" y="68">Data</text>
+  <text class="code" x="24" y="92">retrieve()</text>
+  <text class="code" x="24" y="114">resample()</text>
+  <text class="label" x="152" y="68">Seasonal events</text>
+  <text class="code" x="152" y="92">estimate()</text>
+  <text class="code" x="152" y="114">normalize()</text>
+  <text class="label" x="301" y="68">Model systems</text>
+  <text class="code type" x="301" y="92">PhenologyModel</text>
+  <text class="code type" x="301" y="114">EnsembleModel</text>
+  <path class="link" d="M240 125 V149" marker-end="url(#arrow)"/>
+  <rect x="9" y="155" width="462" height="116" rx="12" fill="#f1f4fa" stroke="#a8b8d1"/>
+  <path d="M245 199 V255" stroke="#d0d9e7"/>
+  <path aria-hidden="true" d="M397 185 H409 V179 H422 V173 H435 V167 H448" fill="none" stroke="#50729b" stroke-width="1.8" stroke-linejoin="round"/>
+  <text class="code type" x="25" y="184" style="font-weight:700">Cropbox.jl</text>
+  <text class="label" x="25" y="215">DSL and execution</text>
+  <text class="label" x="265" y="215">Analysis</text>
+  <text class="code macro" x="25" y="239">@system</text>
+  <text class="code" x="25" y="261">simulate()</text>
+  <text class="code" x="265" y="239">evaluate()</text>
+  <text class="code" x="265" y="261">visualize()</text>
+</svg>

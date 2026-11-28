@@ -22,24 +22,20 @@ Use it with the same calls as a built-in model. January 1 and 3 are warm;
 the second day's contribution is visible at the January 4 boundary.
 
 ```@example extension
-dates = collect(Date(2020, 1, 1):Day(1):Date(2020, 1, 4))
-met = DataFrame(date = dates, temperature = [12, 9, 14, 8])
+dates = Date(2020, 1, 1):Day(1):Date(2020, 1, 4)
+input = (weather = DataFrame(date = dates, temperature = [12, 9, 14, 8]),)
 season = configure(WarmDays, 2020; start = (1, 1), stop = (1, 4))
-event = estimate(WarmDays, season; config = (weather = met,), target = [:date, :reached])
+event = estimate(WarmDays, season; config = input, target = [:date, :reached])
 @assert only(event.reached) && only(event.date) == last(dates) # hide
 event
 ```
 
-The model also works with event calibration. One generated observation
-illustrates the interface; it does not uniquely determine a threshold.
+Raise the requirement to three warm days. The season still ends on January 4, but the event must now be absent:
 
 ```@example extension
-observed = DataFrame(year = [2020], date = [last(dates)])
-fitted = calibrate(WarmDays, season, observed; config = (weather = met,),
-    parameters = (D = (1.0, 3.0),), optim = (MaxSteps = 25, TraceMode = :silent))
-replay = estimate(WarmDays, season; config = ((weather = met,), fitted), target = [:date, :reached])
-@assert only(replay.reached) && only(replay.date) == only(observed.date) # hide
-replay
+miss = estimate(WarmDays, season; config = (input, (D = 3,)))
+@assert !only(miss.reached) && isnan(only(miss.dos)) # hide
+miss
 ```
 
-When adding a model, name the event stage, specify threshold equality and the reference time step, and test one hand-computable trajectory and a season that never reaches. Use `using Phenology` (or also `import Phenology` with selective imports) so the inherited equations can resolve the module.
+When adding a model, name the event stage, specify threshold equality and the reference time step, and test one hand-computable trajectory and a season that never reaches. The [quick start](quickstart.md) shows how to fit a parameter with `calibrate`. Use `using Phenology` (or also `import Phenology` with selective imports) so the inherited equations can resolve the module.

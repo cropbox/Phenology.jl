@@ -2,16 +2,17 @@
 using Cropbox, DataFrames, Dates, Phenology
 
 years = 2020:2022
-seasons = [configure(GD, y; start = (1, 1), stop = (1, 6)) for y in years]
+seasons = configure.(GD, years; start = (1, 1), stop = (1, 6))
 dates = [Date(y, 1, d) for y in years for d in 1:6]
 weather = DataFrame(date = dates, temperature = repeat([20.0, 0.0, 8.0]; inner = 6))
-observations = DataFrame(year = years, date = [Date(2020, 1, 3), Date(2021, 1, 5), Date(2022, 1, 5)])
+observations = DataFrame(year = years, date = Date.(years, 1, [3, 5, 5]))
 observed = normalize(observations, seasons)
 
 # These parameters are fixed; the validation dates are not used for fitting.
 members = estimate((GD => (Tb = 5, Rd = 15), FixedDelay => (De = 3,)), seasons;
     config = TemperatureInput => (; weather))
 @assert all(m -> sort(m.year) == years, groupby(members, :model))
+# Compare predictions with dated observations.
 validation = leftjoin(members, rename(observed, :dos => :observed);
     on = :year, validate = (false, true), order = :left)
 validation.residual = validation.dos .- validation.observed

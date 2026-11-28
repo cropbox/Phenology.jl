@@ -6,10 +6,11 @@
 using Cropbox, DataFrames, Dates, Phenology, Statistics
 
 dates = Date(2019, 10, 1):Day(1):Date(2021, 5, 31)
-input = TemperatureInput => (weather = DataFrame(date = dates, temperature = fill(10.0, length(dates))),)
+weather = DataFrame(date = dates, temperature = 10.0)
+input = TemperatureInput => (; weather)
 years = 2020:2021
 members = estimate((GD => (Tb = 5, Rd = 100), DTS => (Ts = 10, Ea = 0, Rd = 30)), years; config = input)
-@assert all(m -> sort(m.year) == years, groupby(members, :model))
+@assert all(m -> sort(m.year) == years, groupby(members, :model)) # hide
 ensemble = combine(groupby(members, :year), :dos => mean => :dos, :reached => all => :reached)
 figure = visualize(members, :year, :dos; group = :model, kind = :scatterline,
     xlab = "Year", ylab = "Day of season")

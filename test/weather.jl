@@ -458,6 +458,8 @@ end
     bounds = Phenology._kma_asos_bounds(Date(first(times)), Date(last(times)))
     @test bounds == (first(times), last(times))
     complete = Phenology._kma_asos_table((payload,), bounds..., 108)
+    @test Phenology._kma_asos_bounds(first(complete.time), last(complete.time)) == bounds
+    @test Phenology._kma_asos_bounds(astimezone(first(complete.time), tz"UTC"), Date(last(times))) == bounds
     daily = resample(complete, Day(1))
     @test daily.time == ZonedDateTime.(DateTime.(2020, 1, 1:2), Ref(tz"UTC+09:00"))
     @test daily.temperature == [15.0, 15.0]
@@ -531,6 +533,8 @@ end
         station = 108, start = day + Day(1), stop = day, key = "")
     @test_throws r"align to whole KST hours" retrieve(KMAASOS;
         station = 108, start = day, stop = noon + Minute(30), key = "")
+    @test_throws r"align to whole KST hours" retrieve(KMAASOS; station = 108,
+        start = day, stop = ZonedDateTime(noon + Minute(30), tz"UTC"), key = "")
 
     @test Phenology._api_key("direct-key", "IGNORED_KEY", "Test") ==
         "direct-key"

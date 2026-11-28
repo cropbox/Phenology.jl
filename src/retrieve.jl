@@ -275,8 +275,9 @@ const _KMA_ERROR_MARKERS = (
 )
 
 function _kma_asos_bounds(start, stop)
-    from = DateTime(start)
-    to = stop isa Date ? DateTime(stop, Time(23)) : stop
+    kst(t) = t isa ZonedDateTime ? DateTime(astimezone(t, tz"UTC+09:00")) : DateTime(t)
+    from = kst(start)
+    to = stop isa Date ? DateTime(stop, Time(23)) : kst(stop)
     from <= to || throw(ArgumentError("start must not be later than stop"))
     from == floor(from, Hour) && to == floor(to, Hour) ||
         throw(ArgumentError("start and stop must align to whole KST hours"))
@@ -374,7 +375,8 @@ end
 
 Retrieve one station's hourly temperature between inclusive KST bounds.
 A `Date` starts at 00:00 or ends at 23:00; a `DateTime` selects its exact
-hour. The two bounds may use different types. Long intervals are requested in 30-day chunks.
+hour in KST. A `ZonedDateTime` is converted to KST by instant before checking
+hour alignment. The two bounds may use different types. Long intervals are requested in 30-day chunks.
 `key` overrides `KMA_API_KEY` in the environment; credentials are not
 included in results or adapter diagnostics.
 
@@ -391,8 +393,8 @@ See the [API Hub usage guide](https://apihub.kma.go.kr/apiInfo.do) and
 function retrieve(
     ::Type{KMAASOS};
     station::Integer,
-    start::Union{Date, DateTime},
-    stop::Union{Date, DateTime},
+    start::Union{Date, DateTime, ZonedDateTime},
+    stop::Union{Date, DateTime, ZonedDateTime},
     key::Union{Nothing, AbstractString} = nothing,
 )
     !(station isa Bool) && 1 <= station <= 9999 || throw(ArgumentError(

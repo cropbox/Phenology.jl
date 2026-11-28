@@ -5,8 +5,10 @@ Call `retrieve` when you need data. The examples below make live requests; the r
 | Source tag | Selection | Returned data | Access |
 |---|---|---|---|
 | [`NASAPower`](@ref) | Latitude/longitude and inclusive `Date` bounds | Daily mean 2 m air temperature | No account/key |
-| [`KMAASOS`](@ref) | Station and inclusive `Date` or hourly `DateTime` bounds (KST) | Hourly station air temperature | API Hub key with ASOS access |
+| [`KMAASOS`](@ref) | Station and inclusive calendar dates or hourly timestamps (KST) | Hourly station air temperature | API Hub key with ASOS access |
 | [`JMAPhenology`](@ref) | Station, item code, and inclusive integer years | Annual event month/day and source remarks | No account/key |
+
+Choose bounds at the source's resolution: a `Date` selects the whole reporting day at POWER or KMA; only hourly KMA can narrow it to a particular hour. JMA selects *nominal years*, not occurrence dates. These are query bounds: a `date` in a weather or event table labels one row, and a season's `stop` is its terminal clock boundary. See [Tables and time](interfaces.md).
 
 ## Tokyo cherry full bloom
 
@@ -51,7 +53,7 @@ hourly = retrieve(KMAASOS; station = 108,
 daily = resample(hourly, Day(1))
 ```
 
-The January request includes every hour from January 1 at 00:00 through January 31 at 23:00 in fixed KST (UTC+9). For a partial day, supply an hour-aligned `DateTime` at either end; a midnight `DateTime` means midnight, not the whole day. The adapter reads `KMA_API_KEY` unless you pass `key` explicitly.
+The January request includes January 1 at 00:00 through January 31 at 23:00 in fixed KST (UTC+9). For a partial day, use `DateTime` (KST) or `ZonedDateTime` (an instant converted to KST). A midnight timestamp means that hour alone as a bound; you can pass values from `hourly.time` back unchanged. The adapter reads `KMA_API_KEY` unless you pass `key` explicitly.
 
 POWER's `:lst` is local solar time, not a civil timezone (`:utc` is also supported). Daily aggregation and any gap policy are separate [weather preparation](weather.md) choices.
 

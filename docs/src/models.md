@@ -151,12 +151,12 @@ shared = (weather = met, Tc = 5, Rc = -10)
 direct = simulate(CF, season; config = (; shared..., Rf = 20), target = :forcing)
 split_run = simulate(BudbreakBloom, season; config = (; shared..., Rd = 10),
     target = [:quiescence, :development, :budbreak])
-fig = visualize(direct, :date, :forcing; kind = :scatterline, name = "CF: total", color = :steelblue,
+fig = visualize(direct, :date, :forcing; kind = :scatterline, name = "CF: total",
     xlim = extrema(split_run.date), xlab = "Date", ylab = "Accumulated heat")
 visualize!(fig, split_run, :date, [:quiescence, :development]; kind = :scatterline,
-    linestyle = [:dash, :dot], colors = [:sienna, :seagreen], names = ["To budbreak", "After budbreak"])
+    linestyle = [:dash, :dot], names = ["To budbreak", "After budbreak"])
 budbreak = split_run.date[findfirst(split_run.budbreak)]
-visualize!(fig, [budbreak]; kind = :vline, linestyle = :dot, color = :slategray, name = "Budbreak")
+visualize!(fig, [budbreak]; kind = :vline, linestyle = :dot, name = "Budbreak")
 @assert budbreak == Date(2020, 10, 5) # hide
 @assert (last(direct.date), last(split_run.date)) == (Date(2020, 10, 6), Date(2020, 10, 7)) # hide
 Cropbox.writeimage("budbreak-heat.svg", fig) # hide
@@ -186,7 +186,7 @@ pa = simulate(PA, season; config = (; common..., Ci = 0.25), target = :forcing)
 @assert sq.date == pa.date && (sq.forcing[4], pa.forcing[4]) == (0u"K*d", 9u"K*d") # hide
 heat = DataFrame(date = sq.date, SQ = sq.forcing, PA = pa.forcing)
 fig = visualize(heat, :date, [:SQ, :PA]; kind = :scatterline,
-    linestyle = [:dash, :solid], colors = [:steelblue, :sienna],
+    linestyle = [:dash, :solid],
     names = ["Sequential (SQ)", "Parallel (PA)"], xlab = "Date", ylab = "Accumulated heat")
 Cropbox.writeimage("sequential-parallel.svg", fig) # hide
 nothing # hide

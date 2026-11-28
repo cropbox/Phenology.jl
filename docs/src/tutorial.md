@@ -18,7 +18,7 @@ and declares the packages used by the examples without replacing local manifests
 The first dependency installation needs network access; the examples below do
 not. No weather or phenology observation dataset is bundled with the package.
 
-Run the offline blocks in this page in order, in one Julia session. Every block
+For a continuous exercise in one Julia session, use the [Quick start](quickstart.md). The winter and subdaily sections below use separate example sessions. Every block
 with a rendered result is executed during the documentation build. The final
 download section is explicitly **opt-in** and is not part of that build.
 Standalone scripts in `examples/` define their own inputs and can instead be
@@ -147,9 +147,9 @@ Changing these is an explicit preprocessing decision, not a change made by
 ```@example tutorial
 support = DataFrame(hour = hour.(hours), input = raw_hourly.temperature,
     held = six_hour_support.temperature)
-fig = visualize(support, :hour, :input; kind = :scatterline, name = "Hourly input", color = :steelblue,
+fig = visualize(support, :hour, :input; kind = :scatterline, name = "Hourly input",
     xlab = "Hour of day", ylab = "Temperature (°C)")
-visualize!(fig, support, :hour, :held; kind = :step, name = "Six-hour mean", color = :sienna)
+visualize!(fig, support, :hour, :held; kind = :step, name = "Six-hour mean")
 @assert support.held[1:7] == [2.5, 2.5, 2.5, 2.5, 2.5, 2.5, 8.5] # hide
 Cropbox.writeimage("support-update.svg", fig) # hide
 nothing # hide
@@ -199,10 +199,10 @@ grid = DataFrame(hour = Dates.value.(Hour.(six_hour_linear.time .- first(six_hou
 for method in (:hold, :nearest)
     grid[!, method] = resample(daily_points, Day(1); update = Hour(6), upsample = method).temperature
 end
-fig = visualize(grid, :hour, :linear; kind = :scatterline, name = "Linear", color = :steelblue,
+fig = visualize(grid, :hour, :linear; kind = :scatterline, name = "Linear",
     xlab = "Hours since first value", ylab = "Temperature (°C)")
 visualize!(fig, grid, :hour, [:hold, :nearest]; kind = :step,
-    linestyle = [:solid, :dash], colors = [:sienna, :seagreen], names = ["Hold", "Nearest"])
+    linestyle = [:solid, :dash], names = ["Hold", "Nearest"])
 @assert Tuple(grid[4, [:hold, :nearest, :linear]]) == (0, 24, 18) # hide
 Cropbox.writeimage("upsampling.svg", fig) # hide
 nothing # hide
@@ -698,9 +698,9 @@ hourly_trajectory = simulate(
     target = [:precursor, :chilling, :forcing_weight, :forcing, :reached],
 )
 overlap = unique(select(hourly_trajectory, :chilling, :forcing_weight))
-fig = visualize(overlap, :chilling, :forcing_weight; kind = :line, name = "", color = :steelblue,
+fig = visualize(overlap, :chilling, :forcing_weight; kind = :line, name = "",
     xlab = "Accumulated chill (portions)", ylab = "Fraction of potential forcing", ylim = (0, 1))
-visualize!(fig, 0.5; kind = :hline, linestyle = :dash, color = :slategray, name = "Half weight")
+visualize!(fig, 0.5; kind = :hline, linestyle = :dash, name = "Half weight")
 @assert first(overlap.forcing_weight) == 0 && last(overlap.forcing_weight) > 0.5 # hide
 Cropbox.writeimage("phenoflex-overlap.svg", fig) # hide
 nothing # hide

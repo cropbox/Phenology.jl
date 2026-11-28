@@ -56,21 +56,18 @@ const ORCHARD_MEMBERS = (
     un = (UN, (w = (30, 120),)),          pf = (PF, (zc = (50, 300),)),
 )
 
-function orchard_inputs(years)
-    anomaly(y) = 2sinpi(2 * (y - 2010) / 5) + cospi(2 * (y - 2010) / 7)
+orchard_anomaly(y) = 2sinpi(2 * (y - 2010) / 5) + cospi(2 * (y - 2010) / 7)
+
+function orchard_weather(years)
     times = DateTime(first(years) - 1, 10, 1):Hour(1):DateTime(last(years), 5, 31, 23)
     hourly = DataFrame(time = times, temperature = [
         10 - 9cospi((dayofyear(t) - 15) / 183) + 3sinpi((hour(t) - 8) / 12) +
-            anomaly(year(t) + (month(t) >= 10)) for t in times
+            orchard_anomaly(year(t) + (month(t) >= 10)) for t in times
     ])
     daily = resample(hourly, Day(1); source_step = Hour(1))
-    inputs = @config(
-        TemperatureInput => (; weather = daily), PF => (weather = hourly, yc = 20),
-        CF => (Rc = -15,), SM => (Rc = 20,), SQ => (Cr = 12,), UC => (Cr = 6,),
-        PM => (Rc = 20,), PA => (Cr = 12,), UN => (Cr = 15, tc = 130),
+    @config(
+        TemperatureInput => (; weather = daily), PF => (weather = hourly,),
     )
-    observed = DataFrame(year = years, date = [Date(y, 4, 10) - Day(round(Int, 4 * anomaly(y))) for y in years])
-    inputs, observed
 end
 
 function orchard_events(years, config)
@@ -83,11 +80,11 @@ end
 # A NaN before the horizon is an unfinished forecast, not a known non-arrival.
 function orchard_cache(events; require_all = true)
     members = keys(ORCHARD_MEMBERS)
-    days = Matrix(select(events, collect(members)))
+    days = hcat((Cropbox.unitfy(events[!, m], u"d") for m in members)...)
     horizons = hasproperty(events, :at_horizon) ? events.at_horizon : nothing
     for (i, row) in enumerate(eachrow(days))
-        all(d -> d isa Number && (isfinite(d) || isnan(d)), row) ||
-            throw(ArgumentError("member dates must be finite season days or NaN at row $i"))
+        all(d -> d isa Number && (isnan(d) || (isfinite(d) && d >= 1u"d")), row) ||
+            throw(ArgumentError("member dates must be finite season days or NaN (day 1 or later) at row $i"))
         all(isfinite, row) || (!isnothing(horizons) && horizons[i] === true) || throw(ArgumentError(
             "incomplete member predictions at row $i: a non-arrival needs at_horizon = true from calendar.stop",
         ))
@@ -100,15 +97,17 @@ function orchard_cache(events; require_all = true)
 end
 
 function fit_orchard_weights(events; additions = 7)
-    allunique(events.year) || throw(ArgumentError("expected one weight-calibration row per year"))
-    all(d -> !ismissing(d) && isfinite(d), events.observed) ||
+    all(y -> y isa Integer, events.year) && allunique(events.year) ||
+        throw(ArgumentError("expected one weight-calibration row per year, labeled by an integer"))
+    observed = Cropbox.unitfy(events.observed, u"d")
+    all(d -> !ismissing(d) && isfinite(d) && d >= 1u"d", observed) ||
         throw(ArgumentError("each weight-calibration year needs a finite observed day of season"))
     predict = orchard_cache(events; require_all = false)
     votes = map(_ -> 1, ORCHARD_MEMBERS)
     reached = isfinite.(predict(votes))
     any(reached) || throw(ArgumentError("no member reached in any weight-calibration season"))
     # All weights stay positive: unreached seasons give the same penalty for every candidate.
-    loss(w) = sum(abs2, (predict(w) .- events.observed)[reached])
+    loss(w) = sum(abs2, (predict(w) .- observed)[reached])
     for _ in 1:additions
         candidates = [merge(votes, (; m => votes[m] + 1)) for m in keys(votes)]
         best = argmin(loss, candidates)
@@ -120,14 +119,20 @@ end
 
 function run_orchard_example()
     member_years, weight_years, validation_years = 2012:2015, 2016:2020, 2021:2023
-    inputs, observations = orchard_inputs(first(member_years):last(validation_years))
+    years = first(member_years):last(validation_years)
+    inputs = orchard_weather(years)
+    observations = DataFrame(year = years,
+        date = [Date(y, 4, 10) - Day(round(Int, 4 * orchard_anomaly(y))) for y in years])
+    fixed = @config(PF => (yc = 20,), CF => (Rc = -15,), SM => (Rc = 20,),
+        SQ => (Cr = 12,), UC => (Cr = 6,), PM => (Rc = 20,), PA => (Cr = 12,),
+        UN => (Cr = 15, tc = 130))
 
     # 1. Fit each model separately. Integer years preserve PF's hourly clock.
     fits = map(values(ORCHARD_MEMBERS)) do (model, bounds)
-        calibrate(model, member_years, observations; config = inputs, parameters = bounds,
+        calibrate(model, member_years, observations; config = (inputs, fixed), parameters = bounds,
             optim = (MaxSteps = 32, PopulationSize = 12, TraceMode = :silent))
     end
-    config = @config(inputs, fits, OrchardBloom => (require_all = false,))
+    members = @config(fixed, fits, OrchardBloom => (require_all = false,))
 
     function with_observations(events, years)
         observed = rename(normalize(observations, years), :dos => :observed)
@@ -135,12 +140,12 @@ function run_orchard_example()
     end
 
     # 2. Run the fitted members once per weight-fitting year, then tune weights on the table.
-    calibration = with_observations(orchard_events(weight_years, config), weight_years)
+    calibration = with_observations(orchard_events(weight_years, (inputs, members)), weight_years)
     weights = fit_orchard_weights(calibration)
-    fitted = OrchardBloom => (; (Symbol(:w_, m) => w for (m, w) in pairs(weights))...)
+    fitted = @config(members, OrchardBloom => (; (Symbol(:w_, m) => w for (m, w) in pairs(weights))...))
 
     # 3. Only now forecast the validation years, using the actual ensemble system.
-    forecast = orchard_events(validation_years, (config, fitted))
+    forecast = orchard_events(validation_years, (inputs, fitted))
     validation = with_observations(forecast, validation_years)
     predict = orchard_cache(validation; require_all = false)
     validation.equal_dos = predict()
@@ -155,7 +160,7 @@ function run_orchard_example()
         )
         (; reached = count(reached), requested = nrow(validation), rmse)
     end
-    (; fits, weights, calibration, validation, scores)
+    (; fits, weights, fitted, calibration, validation, scores)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__

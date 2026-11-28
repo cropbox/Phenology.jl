@@ -14,17 +14,23 @@ makedocs(
     ),
     pages = [
         "Home" => "index.md",
-        "Getting started" => "tutorial.md",
-        "Interface guide" => "interfaces.md",
-        "Ensemble models" => "ensembles.md",
-        "Visualization" => "visualization.md",
-        "Data sources" => "data.md",
-        "Architecture" => "architecture.md",
-        "Models" => [
-            "Model pool" => "models.md",
-            "Parameter defaults" => "parameters.md",
-            "Reference" => "reference.md",
+        "Getting started" => [
+            "Installation" => "installation.md", "Quick start" => "quickstart.md",
+            "Concepts" => "concepts.md",
         ],
-        "Design" => "design.md",
+        "Guides" => [
+            "Prepare weather" => "weather.md", "Use downloaded data" => "data.md",
+            "Winter and subdaily events" => "tutorial.md", "Compare models" => "compare.md",
+            "Forecast with an ensemble" => "ensembles.md",
+            "Validate and plot" => "visualization.md", "Parameter sensitivity" => "sensitivity.md",
+            "Write a model" => "design.md", "Troubleshooting" => "troubleshooting.md",
+        ],
+        "Models" => [
+            "Choose a model" => "models.md", "Forcing only" => "forcing.md",
+            "Chilling and forcing" => "chilling.md", "Hourly PhenoFlex" => "phenoflex.md",
+            "Parameter defaults" => "parameters.md", "Sources" => "literature.md",
+        ],
+        "Reference" => ["Public API" => "reference.md", "Tables and time" => "interfaces.md"],
+        "Design and verification" => "architecture.md",
     ],
 )

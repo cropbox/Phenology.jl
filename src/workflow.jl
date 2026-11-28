@@ -352,10 +352,9 @@ use `Cropbox.calibrate(Model, observations; ...)` for other fitting contracts.
 """
 function calibrate(
     S::Type{<:PhenologyModel},
-    # Typed so this method cannot capture the `Cropbox.calibrate(S, obs, configs)`
-    # call in its own body, which is otherwise ambiguous with it.
+    # Keep (seasons, observations) distinct from Cropbox's (observations, configs).
     seasons::Union{Integer, Cropbox.Config, AbstractVector, Tuple},
-    observations;
+    observations::AbstractDataFrame;
     parameters,
     config = (),
     penalty = nothing,

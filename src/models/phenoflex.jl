@@ -67,7 +67,9 @@ trees*, and the authors' `chillR::PhenoFlex` recurrence.
         k = destruction_rate,
         dt = time_step,
     ) => begin
-        xs - (xs - x) * exp(-k * dt)
+        d = -k * dt
+        # For slow decay, expm1(d) retains the formation term even when exp(d) rounds to one.
+        x * exp(d) - xs * expm1(d)
     end ~ track
 
     absolute_transition_temperature(Tf) => begin

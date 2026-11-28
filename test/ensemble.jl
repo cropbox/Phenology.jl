@@ -260,6 +260,12 @@ end
     invalid = copy(events)
     invalid.pf[1] = Inf * u"d"
     @test_throws r"finite season days or NaN" orchard_cache(invalid)
+    invalid.pf[1] = 0.5u"d"
+    @test_throws r"day 1 or later" orchard_cache(invalid)
+    mixed_units = copy(events)
+    mixed_units.gd = [48, 168, NaN]u"hr"
+    mixed_units.pf = [6.5, NaN, NaN]  # numeric season days
+    @test isequal(orchard_cache(mixed_units; require_all = false)(), predict())
     @test isequal(predict(merge(equal, (gd = floatmax(), pf = floatmax()))), predict(equal))
     weights = fit_orchard_weights(events)
     @test weights.gd == 3 && all(m -> weights[m] == 1, setdiff(keys(weights), (:gd,)))
@@ -271,7 +277,7 @@ end
     @test_throws ArgumentError predict(map(_ -> 0, equal))
     @test fit_orchard_weights(events[[2, 1], :]) == weights
     @test_throws r"one weight-calibration row" fit_orchard_weights(events[[1, 1, 2], :])
-    for bad in (missing, NaN * u"d", Inf * u"d")
+    for bad in (missing, NaN * u"d", Inf * u"d", 0u"d")
         invalid_obs = allowmissing(events, :observed)
         invalid_obs.observed[2] = bad
         @test_throws r"finite observed day" fit_orchard_weights(invalid_obs)

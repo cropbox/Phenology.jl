@@ -8,12 +8,12 @@ from `season_start`, unlike the year-relative offset in [`DegreeDay`](@ref).
 
 # Provenance
 
-The capped `GDD` in the private Cropbox grape notebook. It is not the legacy
-RDA daily-extrema algorithm; this variant acts on the supplied mean temperature.
+This variant applies the cap to the supplied interval temperature, not
+separately to daily minima and maxima.
 General conventions are discussed by
 [McMaster and Wilhelm (1997)](https://doi.org/10.1016/S0168-1923(97)00027-0) and
 [Bonhomme (2000)](https://doi.org/10.1016/S1161-0301(00)00058-7); neither is
-claimed as the origin of this exact notebook variant.
+claimed as the origin of this exact capped variant.
 """
 @system CappedDegreeDay(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     start_delay: Ds              => 0                                       ~ preserve::int(parameter, round, u"d")

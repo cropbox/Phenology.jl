@@ -3,7 +3,7 @@
 These are the defaults declared by each model, not fitted values or suggested
 calibration bounds. Either the descriptive name or its alias can be used in
 `config` and `parameters`. Values include their units where applicable.
-Shared inputs (`year`, `season_start`, and `weather`) are omitted.
+This list covers individual models. Shared inputs (`year`, `season_start`, and `weather`) are omitted; see the [ensemble rules](ensembles.md) for `aggregation` and `require_all`.
 
 For example, inspect `Cropbox.parameters(GD)` in Julia, or pass
 `alias = true` to see the same defaults under their short names.
@@ -13,7 +13,7 @@ See the [model pool](models.md) for how the parameters enter each equation.
 using Cropbox, Phenology
 import Markdown
 
-models = unique(filter(T -> T isa Type && T <: PhenologyModel && T !== PhenologyModel,
+models = unique(filter(T -> T isa Type && T <: PhenologyModel && T ∉ (PhenologyModel, EnsembleModel),
     getproperty.(Ref(Phenology), names(Phenology))))
 io = IOBuffer()
 for model in sort!(models; by = nameof)

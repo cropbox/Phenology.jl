@@ -296,6 +296,19 @@ end
     @test all(.!inert.reached)
 end
 
+@testset "GD starts at a clock boundary" begin
+    for (days, reached_on) in ((1, 3), (2, 5))
+        dates = Date(2021, 1, 1):Day(days):Date(2021, 1, 5)
+        met = DataFrame(date = dates, temperature = fill(24.0, length(dates)))
+        season = configure(GD, 2021; start = (1, 1), stop = (1, 5), step = days * u"d")
+        trace = simulate(GD, season; config = (weather = met, Ds = 1, Tb = 0, Rd = 20),
+            target = [:started, :forcing, :reached])
+        @test trace.started == [false, true, true]
+        @test trace.forcing == [0, 0, 24 * days]u"K*d"
+        @test only(trace.date[trace.reached]) == Date(2021, 1, reached_on)
+    end
+end
+
 @testset "biological start coverage" begin
     s = configure(GD, 2020; start = (1, 1), stop = (1, 5))
     met = weather(Date(2020, 1, 1), Date(2020, 1, 5))
@@ -1016,6 +1029,28 @@ end
         end
     end
     @test isequal((trajectory, members, observations), before)
+end
+
+@testset "seasonal and native calibration dispatch" begin
+    seasons = configure.(FixedDelay, 2020:2021; start = (1, 1), stop = (1, 5))
+    observed = DataFrame(year = 2020:2021, dos = [3, 3]u"d")
+    shuffled = view(observed, 2:-1:1, :)
+    options = (parameters = FixedDelay => (De = (1, 4),), optim = (MaxSteps = 30, TraceMode = :silent))
+    fitted = calibrate(FixedDelay, seasons, shuffled; options...)
+    @test fitted[:FixedDelay][:De] == 2u"d"
+
+    # Paired and label-matched observations are Cropbox features, not seasonal overloads.
+    tables = [view(observed, i:i, :) for i in eachindex(seasons)]
+    if applicable(calibrate, Controller, tables, seasons)
+        paired = calibrate(FixedDelay, tables, seasons; index = :year, target = :dos,
+            stop = :stop, snap = :stop, options...)
+        @test estimate(FixedDelay, seasons; config = paired).dos == observed.dos
+    else
+        @test !applicable(calibrate, FixedDelay, tables, seasons)
+    end
+    if applicable(calibrate, Controller, groupby(shuffled, :year), seasons)
+        @test calibrate(FixedDelay, seasons, shuffled; match = :PhenologyModel => :year, options...) == fitted
+    end
 end
 
 @testset "calibration adapter" begin

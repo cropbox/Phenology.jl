@@ -2,7 +2,9 @@
 
 Here is a small model that reaches its event after two warm days. The base
 supplies the calendar and event reporting; the model supplies only its
-parameters, temperature response, and terminal condition.
+parameters, temperature response, and terminal condition. In the declaration below,
+the mixins in parentheses supply the equations; `<: PhenologyModel` makes
+the season-based workflow dispatch on the new type.
 
 ```@example extension
 using Cropbox, DataFrames, Dates, Phenology

@@ -15,6 +15,21 @@ end
 
 @system MiddleDelay(FixedDelay) <: PhenologyModel
 @system LateDelay(FixedDelay) <: PhenologyModel
+@system ComposedTeam(EnsembleModel) <: PhenologyModel begin
+    child(config) ~ ::FixedDelay
+    members(child) => (child => 1,) ~ preserve::Tuple
+end
+
+@testset "unreached timestamps retain their column across phenology subtypes" begin
+    short = configure(ComposedTeam, 2020; start = (1, 1), stop = (1, 2))
+    long = configure(ComposedTeam, 2021; start = (1, 1), stop = (1, 4))
+    options = (config = FixedDelay => (De = 2,), target = [:reached, :forecast => :event_time])
+    @test ismissing(only(estimate(ComposedTeam, short; options...).forecast))
+    mixed = estimate(ComposedTeam, [short, long]; options...)
+    @test mixed.reached == [false, true]
+    @test isequal(mixed.forecast, [missing, ZonedDateTime(2021, 1, 3, tz"UTC")])
+end
+
 @system ThreeDates(EnsembleModel) <: EnsembleModel begin
     a(config) ~ ::FixedDelay
     b(config) ~ ::MiddleDelay

@@ -134,7 +134,9 @@ end
 """
     PhenologyModel
 
-Common season, start, and event contract. Concrete systems supply their
+Common season, start, and event contract. Declare a custom model with
+`<: PhenologyModel` (or a subtype); a Cropbox mixin alone does not set its Julia supertype.
+Concrete systems supply their
 equations and `reached` condition. A model with a calendar-day start supplies
 `start_date`; `start_covered` checks that its unambiguous local midnight lies
 inside `[Calendar.init, Calendar.last]`. `started` additionally requires that
@@ -185,6 +187,10 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
         t - t0 + 1u"d"
     end ~ remember(init = NaN, when = reached, u"d")
 end
+
+# An unreached season still has a timestamp column, even if every value is missing.
+Cropbox.extractable(s::PhenologyModel, p) =
+    ismissing(last(p)) || @invoke Cropbox.extractable(s::Cropbox.System, p::Any)
 
 """
     TemperatureInput

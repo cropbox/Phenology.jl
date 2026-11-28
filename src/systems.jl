@@ -15,6 +15,13 @@ function _season_midnight(date, first_time, last_time)
     first_time <= time <= last_time ? time : nothing
 end
 
+function _calendar_step_ms(step)
+    # Match the rational Clock; Calendar advances timestamps in whole seconds.
+    n = step isa Number ? Cropbox.deunitfy(step) : nothing
+    duration = n isa AbstractFloat && isfinite(n) ? rationalize(BigInt, n) * oneunit(step) : step
+    _milliseconds(duration, "step"; precision = Second)
+end
+
 function _validate_season(event_year, season_start, first_time, last_time, step)
     isnothing(last_time) && throw(ArgumentError(
         "a phenology season requires a finite calendar end",
@@ -31,7 +38,7 @@ function _validate_season(event_year, season_start, first_time, last_time, step)
     event_year == Dates.year(last_date) || throw(ArgumentError(
         "season year $event_year does not match the calendar end year $(Dates.year(last_date))",
     ))
-    step_ms = _milliseconds(step, "season step")
+    step_ms = _calendar_step_ms(step)
     duration_ms = Dates.value(last_time - first_time)
     iszero(rem(duration_ms, step_ms)) || throw(ArgumentError(
         "season duration must be an integer multiple of the Clock step",
@@ -156,7 +163,7 @@ Use [`configure`](@ref) to keep calendar bounds, event year, and step consistent
         season_start,
         t0 = calendar.init,
         t1 = calendar.last,
-        dt = calendar.step,
+        dt = context.clock.step,
     ) => begin
         Phenology._validate_season(year, season_start, t0, t1, dt)
     end ~ preserve::bool
@@ -207,14 +214,13 @@ Use [`resample`](@ref) explicitly when reconstruction is justified.
         weather,
         t0 = calendar.init,
         t1 = calendar.last,
-        dt = calendar.step,
+        dt = context.clock.step,
     ) => begin
         Phenology._prepare_temperature(weather, t0, t1, dt)
     end ~ preserve::DataFrame
     temperature_source(series = temperature_series) => series ~ provide(
         index = :time,
         init = calendar.time,
-        step = calendar.step,
     )
     temperature: T ~ drive(from = temperature_source, by = :temperature, u"°C")
 end

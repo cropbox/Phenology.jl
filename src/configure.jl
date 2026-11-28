@@ -47,9 +47,9 @@ end
 
 Build the execution configuration for one prediction season of `Model`.
 The default step is daily, except for [`PhenoFlex`](@ref), which uses its
-hourly reference recurrence. Supply a positive, finite duration with units
-(e.g. `6u"hr"` or `Hour(6)`), representable in whole milliseconds. Bare
-numbers have no time unit. Weather is never resampled implicitly.
+hourly reference recurrence. Supply a positive, finite step with explicit
+units that resolves to a whole number of seconds (e.g. `6u"hr"` or
+`Hour(6)`). Weather is never resampled implicitly.
 
 `start` and `stop` are integer `(month, day)` tuples. `stop` always falls in `year`;
 `start` falls in `year - 1` when it is the same as or later in the calendar than
@@ -88,10 +88,7 @@ function configure(
 )
     t1 = _season_date(year, stop, :stop)
     t0 = _season_date(year, start, :start; stop)
-    # Check decimal steps as the rational clock reads them (e.g. 0.07 d = 7/100 d).
-    n = step isa Number ? Cropbox.deunitfy(step) : nothing
-    duration = n isa AbstractFloat && isfinite(n) ? rationalize(BigInt, n) * oneunit(step) : step
-    _milliseconds(duration, "step")
+    _calendar_step_ms(step)
 
     @config(
         :PhenologyModel => (year = year, season_start = t0),

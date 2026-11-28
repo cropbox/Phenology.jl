@@ -8,7 +8,9 @@
 | Season | `year`; `start`, `stop`, `step`, `timezone` | `year` labels the ending year. Defaults: previous 1 October to 31 May, UTC, daily except hourly PhenoFlex. |
 | Observation | `year` and one of `date`, `time`, `doy`, `dos` | Exactly one nonmissing event per requested season. Additional, unrequested years may be present. |
 
-A `start` month/day on or after `stop` starts in the preceding year; equal dates span a year. Each date must exist in its own calendar year. Specify the clock step with units: `1u"d"` is one day, `Hour(1)` is one hour, and a bare `1` is rejected. Use `configure.(Model, years; ...)` to reuse a window or timezone for fitting, prediction and normalization.
+`configure` turns the two `(month, day)` pairs into local midnights for Cropbox's `Calendar.init` and `Calendar.last`. A start on or after the stop month/day falls in the preceding year; equal pairs span one year. Each date must exist in its resolved year.
+
+Give the season step an explicit unit and a positive, whole number of seconds: `1u"d"`, `Hour(1)`, and `1000u"ms"` work; a bare `1` or `500u"ms"` does not. This is a simulation calendar limit, not a restriction on [weather resampling](weather.md). Use `configure.(Model, years; ...)` to reuse the same settings across years.
 
 Clock boundaries need regular, aligned temperatures over the season. `date` labels a local day; use full timestamps for subdaily input. If both weather columns are supplied, their local dates must agree. [Prepare weather](weather.md) for explicit support, update and gaps.
 

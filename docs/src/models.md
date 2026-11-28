@@ -86,8 +86,9 @@ uncovered cutoff gives `NaN` for `chilling_at_cutoff` and no event.
   a minimum-duration gate. `TP` follows Fu et al. (2012) and Yun et al. (2017);
   `MPTS` preserves a different notebook formulation and is not that published TP.
 - `SF` floors its response at the value at 0 °C; `UF` uses the bare logistic.
-- `CF` follows the Cropbox notebook and tutorial convention: one heat sum
-  toward `Rf` after release. The earlier Python CF instead supplies the
+- `CF` ([`ChillingForcing`](@ref)) uses one heat sum toward `Rf` after release;
+  older configurations called this `TwoStageChillingForcing` (`TS`).
+  The earlier Python CF instead supplies the
   structure of `BudbreakBloom`: heat reaches `−Rc` at budbreak, then a fresh
   sum reaches `Rd` at bloom. In this package, excess heat is not carried
   across budbreak. Even if `Rf = −Rc + Rd`, the two can reach bloom on different
@@ -109,6 +110,29 @@ Model-specific references and deliberate departures from source implementations
 are in the [reference](reference.md). Verification uses generated analytical
 fixtures and independent `chillR` trajectories for `UN` and `PF`; it is
 not empirical validation for a site, species, or event stage.
+
+### A biological start between clock updates
+
+Here the clock ticks on January 1, 3 and 5, but GD's biological start
+(`Ds = 1`) is January 2. Inspect the heat sum at each boundary:
+
+```@example startgrid
+using Cropbox, DataFrames, Dates, Phenology
+dates = Date(2021, 1, 1):Day(2):Date(2021, 1, 5)
+met = DataFrame(date = dates, temperature = fill(24.0, length(dates)))
+season = configure(GD, 2021; start = (1, 1), stop = (1, 5), step = 2u"d")
+simulate(GD, season; config = (weather = met, Ds = 1, Tb = 0, Rd = 20),
+    target = [:started, :forcing, :reached])
+```
+
+On January 3 the model has started, but its heat sum is still zero: it
+does not credit the January 2–3 fraction of the preceding interval.
+On January 5 it has accumulated 48 K·d and reports the event. With the
+same constant temperature and a **daily** clock, it starts on January 2
+and reports the event on January 3. To keep coarse weather means but align
+the biological start, use a finer model clock and emit the means at that
+step (e.g. `resample(hourly, Day(2); update = Day(1))`). The calendar end
+must also be a clock boundary; it is not rounded to a different cutoff.
 
 ### One heat sum or a separate budbreak threshold?
 

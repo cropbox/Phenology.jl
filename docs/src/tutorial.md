@@ -513,6 +513,7 @@ This small example verifies clock and unit handling, not that changing the
 step preserves nonlinear dynamics or calibrated parameters. It does not
 interpolate an event between update boundaries. Use [`resample`](@ref) when
 changing the support or update grid of nonconstant weather.
+For a start date *between* two ticks, see the [48-hour GD example](models.md#A-biological-start-between-clock-updates).
 
 ## 5. Compare models and form an ensemble
 

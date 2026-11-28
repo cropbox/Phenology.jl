@@ -35,13 +35,17 @@ the returned weather table retains `missing` and its source status.
 
 ## Change support or update
 
-```julia
-# With hourly input: require 24 hours for a daily mean.
-daily = resample(raw, Day(1); source_step = Hour(1))
-# Average six hourly values, then repeat that mean on an hourly clock.
-six_hour = resample(raw, Hour(6); source_step = Hour(1), update = Hour(1))
-# Reconstruct intermediate points from daily values instead.
-hourly = resample(daily, Day(1); update = Hour(1), upsample = :linear)
+```@example gaps
+clock = DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 3, 23)
+met = DataFrame(time = clock, temperature = repeat([0.0, 24.0, 0.0]; inner = 24))
+daily = resample(met, Day(1); source_step = Hour(1))
+six_hour = resample(met, Hour(6); source_step = Hour(1), update = Hour(1))
+values_at_18h = map((:hold, :nearest, :linear)) do method
+    hourly = resample(daily, Day(1); update = Hour(1), upsample = method)
+    hourly.temperature[19]
+end
+@assert values_at_18h == (0.0, 24.0, 18.0) # hide
+values_at_18h
 ```
 
-`:hold` retains the left value, `:nearest` selects the closest support value (ties go left), and `:linear` joins the neighbours. No choice recovers the observed diurnal cycle from a daily mean. Missing input, unsupported edges and incomplete support blocks stay missing unless explicitly filled from sufficient neighbours. Inspect `source_status` and `resample_status` before passing the result to a model. See [`resample`](@ref) for alignment, admissible time intervals and end blocks.
+Between the daily values 0 and 24 °C, the first evening at 18:00 is **0 °C** with `:hold`, **24 °C** with `:nearest` (ties go left), or **18 °C** with `:linear`. None recovers an observed diurnal cycle. All support blocks must be complete: a record ending halfway through the final daily block is rejected; a missing value *within* a complete block makes its mean missing unless explicitly reconstructed. Without a following support value, the final value is held only to the last source timestamp. Inspect `source_status` and `resample_status` before running a model. See [`resample`](@ref) for interval and provenance rules.

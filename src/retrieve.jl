@@ -274,6 +274,15 @@ const _KMA_ERROR_MARKERS = (
     "<html",
 )
 
+function _kma_asos_bounds(start, stop)
+    from = DateTime(start)
+    to = stop isa Date ? DateTime(stop, Time(23)) : stop
+    from <= to || throw(ArgumentError("start must not be later than stop"))
+    from == floor(from, Hour) && to == floor(to, Hour) ||
+        throw(ArgumentError("start and stop must align to whole KST hours"))
+    from, to
+end
+
 function _kma_asos_url(station, start, stop, key)
     _query_url(_KMA_ASOS_TEMPERATURE, (
         "tm1" => Dates.format(start, dateformat"yyyymmddHHMM"),
@@ -363,8 +372,9 @@ end
 """
     retrieve(KMAASOS; station, start, stop, key = nothing) -> DataFrame
 
-Retrieve one station's hourly temperature for inclusive, hour-aligned
-`DateTime` bounds in KST. Long intervals are requested in 30-day chunks.
+Retrieve one station's hourly temperature between inclusive KST bounds.
+A `Date` starts at 00:00 or ends at 23:00; a `DateTime` selects its exact
+hour. The two bounds may use different types. Long intervals are requested in 30-day chunks.
 `key` overrides `KMA_API_KEY` in the environment; credentials are not
 included in results or adapter diagnostics.
 
@@ -381,16 +391,14 @@ See the [API Hub usage guide](https://apihub.kma.go.kr/apiInfo.do) and
 function retrieve(
     ::Type{KMAASOS};
     station::Integer,
-    start::DateTime,
-    stop::DateTime,
+    start::Union{Date, DateTime},
+    stop::Union{Date, DateTime},
     key::Union{Nothing, AbstractString} = nothing,
 )
     !(station isa Bool) && 1 <= station <= 9999 || throw(ArgumentError(
         "station must be an integer between 1 and 9999",
     ))
-    start <= stop || throw(ArgumentError("start must not be later than stop"))
-    start == floor(start, Hour) && stop == floor(stop, Hour) ||
-        throw(ArgumentError("start and stop must align to whole KST hours"))
+    start, stop = _kma_asos_bounds(start, stop)
     api_key = _api_key(key, "KMA_API_KEY", "KMA API Hub")
 
     payloads = map(_kma_asos_chunks(start, stop)) do (chunk_start, chunk_stop)

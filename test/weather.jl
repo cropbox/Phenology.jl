@@ -455,7 +455,9 @@ end
     times = collect(DateTime(2020, 1, 1):Hour(1):DateTime(2020, 1, 2, 23))
     rows = ["$(Dates.format(t, dateformat"yyyymmddHHMM")) 108 126.9658 37.5714 85.5 15.0" for t in times]
     payload = "#START7777\n" * join(rows, '\n') * "\n#END7777"
-    complete = Phenology._kma_asos_table((payload,), first(times), last(times), 108)
+    bounds = Phenology._kma_asos_bounds(Date(first(times)), Date(last(times)))
+    @test bounds == (first(times), last(times))
+    complete = Phenology._kma_asos_table((payload,), bounds..., 108)
     daily = resample(complete, Day(1))
     @test daily.time == ZonedDateTime.(DateTime.(2020, 1, 1:2), Ref(tz"UTC+09:00"))
     @test daily.temperature == [15.0, 15.0]
@@ -516,6 +518,19 @@ end
     @test Phenology._kma_asos_chunks(first_hour, last_hour + Hour(1)) == [
         (first_hour, last_hour), (last_hour + Hour(1), last_hour + Hour(1)),
     ]
+
+    day = Date(2020, 2, 29)
+    midnight, noon, evening = DateTime(day), DateTime(day, Time(12)), DateTime(day, Time(23))
+    for (start, stop, expected) in (
+        (day, day, (midnight, evening)), (day, noon, (midnight, noon)),
+        (noon, day, (noon, evening)), (midnight, midnight, (midnight, midnight)),
+    )
+        @test Phenology._kma_asos_bounds(start, stop) == expected
+    end
+    @test_throws r"start must not be later" retrieve(KMAASOS;
+        station = 108, start = day + Day(1), stop = day, key = "")
+    @test_throws r"align to whole KST hours" retrieve(KMAASOS;
+        station = 108, start = day, stop = noon + Minute(30), key = "")
 
     @test Phenology._api_key("direct-key", "IGNORED_KEY", "Test") ==
         "direct-key"

@@ -5,7 +5,7 @@ Call `retrieve` when you need data. The examples below make live requests; the r
 | Source tag | Selection | Returned data | Access |
 |---|---|---|---|
 | [`NASAPower`](@ref) | Latitude/longitude and inclusive `Date` bounds | Daily mean 2 m air temperature | No account/key |
-| [`KMAASOS`](@ref) | Station and inclusive hourly `DateTime` bounds | Hourly station air temperature | API Hub key with ASOS access |
+| [`KMAASOS`](@ref) | Station and inclusive `Date` or hourly `DateTime` bounds (KST) | Hourly station air temperature | API Hub key with ASOS access |
 | [`JMAPhenology`](@ref) | Station, item code, and inclusive integer years | Annual event month/day and source remarks | No account/key |
 
 ## Tokyo cherry full bloom
@@ -47,12 +47,13 @@ JMA's `year` is nominal: a preceding December event can be filed under the follo
 using Dates, Phenology
 
 hourly = retrieve(KMAASOS; station = 108,
-    start = DateTime(2020, 1, 1), stop = DateTime(2020, 1, 31, 23),
-    key = ENV["KMA_API_KEY"])
+    start = Date(2020, 1, 1), stop = Date(2020, 1, 31))
 daily = resample(hourly, Day(1))
 ```
 
-Omitting `key` reads `KMA_API_KEY` from the environment. Times on this ASOS route are fixed KST (UTC+9); include all hours of the final day when requesting a daily mean. POWER's `:lst` is local solar time, not a civil timezone (`:utc` is also supported). Daily aggregation and any gap policy are separate [weather preparation](weather.md) choices.
+The January request includes every hour from January 1 at 00:00 through January 31 at 23:00 in fixed KST (UTC+9). For a partial day, supply an hour-aligned `DateTime` at either end; a midnight `DateTime` means midnight, not the whole day. The adapter reads `KMA_API_KEY` unless you pass `key` explicitly.
+
+POWER's `:lst` is local solar time, not a civil timezone (`:utc` is also supported). Daily aggregation and any gap policy are separate [weather preparation](weather.md) choices.
 
 ## Attribution and verification
 

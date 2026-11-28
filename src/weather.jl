@@ -1,11 +1,13 @@
 function _milliseconds(value, name)
     milliseconds = try
         Dates.value(convert(Millisecond, value))
-    catch error
-        throw(ArgumentError(
-            "$name cannot be represented in milliseconds: " * sprint(showerror, error),
-        ))
+    catch err
+        err isa InterruptException && rethrow()
+        nothing
     end
+    isnothing(milliseconds) && throw(ArgumentError(
+        "$name must be a finite duration with time units, representable in whole milliseconds",
+    ))
     milliseconds > 0 || throw(ArgumentError("$name must be positive"))
     milliseconds
 end

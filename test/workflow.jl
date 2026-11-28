@@ -1,3 +1,28 @@
+@testset "season input validation" begin
+    for md in (10, (1,), (1, 2, 3), [1, 2], (1, 2.0), (true, 1), missing)
+        @test_throws r"ArgumentError: start.*month, day" configure(GD, 2020; start = md)
+        @test_throws r"ArgumentError: stop.*month, day" configure(GD, 2020; stop = md)
+    end
+    @test_throws r"ArgumentError: stop.*2020" configure(GD, 2020; stop = (4, 31))
+    @test_throws r"ArgumentError: start" configure(GD, 2020; start = (13, 1))
+    @test_throws r"ArgumentError: stop.*2021" configure(GD, 2021; stop = (2, 29))
+    @test_throws r"ArgumentError: start.*2019" configure(GD, 2020; start = (2, 29), stop = (1, 1))
+    leap = configure(GD, 2021; start = (2, 29), stop = (1, 1))
+    @test Cropbox.option(leap, :PhenologyModel, :season_start) == Date(2020, 2, 29)
+
+    for step in (
+        0u"d", -1u"hr", NaN * u"d", Inf * u"hr", 1u"K", 1, missing, Month(1), (1//2)u"ms",
+    )
+        @test_throws r"ArgumentError: step" configure(PF, 2020; step)
+    end
+    for (step, elapsed) in ((Hour(6), Hour(6)), ((1//3)u"hr", Minute(20)), (0.07u"d", Second(6048)))
+        season = configure(FixedDelay, 2020; start = (1, 1), stop = (1, 8), step)
+        @test Cropbox.option(season, :Clock, :step) === step
+        trace = simulate(FixedDelay, season; config = (De = 1,), target = :time)
+        @test trace.time[2] - trace.time[1] == elapsed
+    end
+end
+
 @testset "model configuration and season contract" begin
     s = configure(GD, 2021)
     @test Cropbox.option(s, :PhenologyModel, :year) == 2021

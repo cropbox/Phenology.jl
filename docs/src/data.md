@@ -5,8 +5,10 @@ Call `retrieve` when you need data. The examples below make live requests; the r
 | Source tag | Selection | Returned data | Access |
 |---|---|---|---|
 | [`NASAPower`](@ref) | Latitude/longitude and inclusive `Date` bounds | Daily mean 2 m air temperature | No account/key |
-| [`KMAASOS`](@ref) | Station and inclusive hourly `DateTime` bounds | Hourly station air temperature | API Hub key with ASOS access |
+| [`KMAASOS`](@ref) | Station and inclusive calendar dates or hourly timestamps (KST) | Hourly station air temperature | API Hub key with ASOS access |
 | [`JMAPhenology`](@ref) | Station, item code, and inclusive integer years | Annual event month/day and source remarks | No account/key |
+
+Choose bounds at the source's resolution: a `Date` selects the whole reporting day at POWER or KMA; only hourly KMA can narrow it to a particular hour. JMA selects *nominal years*, not occurrence dates. These are query bounds: a `date` in a weather or event table labels one row, and a season's `stop` is its terminal clock boundary. See [Tables and time](interfaces.md).
 
 ## Tokyo cherry full bloom
 
@@ -47,12 +49,13 @@ JMA's `year` is nominal: a preceding December event can be filed under the follo
 using Dates, Phenology
 
 hourly = retrieve(KMAASOS; station = 108,
-    start = DateTime(2020, 1, 1), stop = DateTime(2020, 1, 31, 23),
-    key = ENV["KMA_API_KEY"])
+    start = Date(2020, 1, 1), stop = Date(2020, 1, 31))
 daily = resample(hourly, Day(1))
 ```
 
-Omitting `key` reads `KMA_API_KEY` from the environment. Times on this ASOS route are fixed KST (UTC+9); include all hours of the final day when requesting a daily mean. POWER's `:lst` is local solar time, not a civil timezone (`:utc` is also supported). Daily aggregation and any gap policy are separate [weather preparation](weather.md) choices.
+The January request includes January 1 at 00:00 through January 31 at 23:00 in fixed KST (UTC+9). For a partial day, use `DateTime` (KST) or `ZonedDateTime` (an instant converted to KST). A midnight timestamp means that hour alone as a bound; you can pass values from `hourly.time` back unchanged. The adapter reads `KMA_API_KEY` unless you pass `key` explicitly.
+
+POWER's `:lst` is local solar time, not a civil timezone (`:utc` is also supported). Daily aggregation and any gap policy are separate [weather preparation](weather.md) choices.
 
 ## Attribution and verification
 

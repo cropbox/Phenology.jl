@@ -80,9 +80,7 @@ end
         @info "KMA ASOS integration test skipped: KMA_API_KEY is not set"
         @test_skip false
     else
-        hourly = retrieve(KMAASOS;
-            station = 108, start = DateTime(2020, 7, 1),
-            stop = DateTime(2020, 7, 2, 23))
+        hourly = retrieve(KMAASOS; station = 108, start = Date(2020, 7, 1), stop = Date(2020, 7, 2))
         timestamps = collect(DateTime(2020, 7, 1):Hour(1):DateTime(2020, 7, 2, 23))
         @test :date ∉ propertynames(hourly)
         @test hourly.time == ZonedDateTime.(timestamps, Ref(tz"UTC+09:00"))

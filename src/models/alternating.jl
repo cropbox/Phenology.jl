@@ -18,8 +18,7 @@ The alternating lineage of
 [Murray et al. (1989)](https://doi.org/10.2307/2404093), implemented here after
 [Yun et al. (2017)](https://doi.org/10.1016/j.ecolmodel.2017.08.003).
 The Python source counted hourly chill samples; its `Fr` is not a daily
-coefficient. The private notebook incorrectly used `Tc` for forcing, leaving
-`Tb` inert; this implementation uses the independent thresholds.
+coefficient. Here `Tc` and `Tb` act independently on chilling and forcing, respectively.
 """
 @system Alternating(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     start_date(year)         => Date(year - 1, 10, 1) ~ preserve::date

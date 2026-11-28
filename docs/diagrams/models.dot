@@ -33,7 +33,7 @@ digraph models {
     </TABLE>>];
   chilling [label=<
     <TABLE BORDER="0" CELLBORDER="0" CELLSPACING="0" CELLPADDING="4">
-      <TR><TD ALIGN="LEFT" COLSPAN="2"><B>CHILLING + FORCING / 10</B></TD></TR>
+      <TR><TD ALIGN="LEFT" COLSPAN="2"><B>CHILLING + FORCING / 9</B></TD></TR>
       <TR><TD ALIGN="LEFT">CF</TD><TD ALIGN="LEFT">ChillingForcing (one heat target)</TD></TR>
       <TR><TD ALIGN="LEFT">--</TD><TD ALIGN="LEFT">BudbreakBloom (forcing split at budbreak)</TD></TR>
       <TR><TD ALIGN="LEFT">UC</TD><TD ALIGN="LEFT">UniChill</TD></TR>
@@ -43,6 +43,7 @@ digraph models {
       <TR><TD ALIGN="LEFT">SM</TD><TD ALIGN="LEFT">BetaSequential</TD></TR>
       <TR><TD ALIGN="LEFT">PM</TD><TD ALIGN="LEFT">BetaParallel</TD></TR>
       <TR><TD ALIGN="LEFT">AM</TD><TD ALIGN="LEFT">Alternating</TD></TR>
+      <TR><TD ALIGN="LEFT" COLSPAN="2"><B>INTEGRATED HOURLY / 1</B></TD></TR>
       <TR><TD ALIGN="LEFT">PF</TD><TD ALIGN="LEFT">PhenoFlex</TD></TR>
     </TABLE>>];
   {rank=same; forcing; chilling;}
@@ -56,7 +57,7 @@ digraph models {
   chilling -> resolution [style=invis];
 
   notes [shape=plain, fillcolor="white", fontsize=11,
-         label="19 systems = 1 calendar + 8 forcing + 10 chilling-forcing. The 17 aliases are names, not extra implementations.\nAll model files share src/models; family labels are not base types.\nUN uses chilling at a fixed cutoff and is retrospective; it can require weather after its predicted event."];
+         label="19 systems = 1 calendar + 8 forcing + 9 chilling-forcing + PhenoFlex. The 17 aliases are names, not extra implementations.\nAll model files share src/models; family labels are not base types.\nUN uses chilling at a fixed cutoff and is retrospective; it can require weather after its predicted event."];
   baseline -> notes [style=invis];
   resolution -> notes [style=invis];
 }

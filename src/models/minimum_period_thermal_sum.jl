@@ -9,8 +9,8 @@ requirement.
 
 # Provenance
 
-Corrected migration of the model labelled `TP` in the private Cropbox grape
-notebook. No original publication was identified for this exact formulation.
+No original publication has been identified for this exact combination of a
+season-relative start, cumulative heat and a minimum-duration gate.
 Its delay is not a physiological dormancy state, and it is not the
 moving-window [`ThermalPeriod`](@ref) model.
 """

@@ -17,9 +17,9 @@ The intended `PM` of
 parallel lineage of
 [Landsberg (1974)](https://doi.org/10.1093/oxfordjournals.aob.a084891) and
 [Fu et al. (2012)](https://doi.org/10.1016/j.ecolmodel.2012.01.010).
-The archived Python class calculated a weight but inherited sequential
-slicing, making `Km` inert. This implementation restores concurrent forcing;
-it is a reconstruction, not a reproduction of those archived predictions.
+The earlier Python implementation applied a sequential slice, making `Km`
+inactive before release. Here `Km` affects concurrent forcing; reproducing
+that earlier implementation's numerical predictions is not implied.
 """
 @system BetaParallel(PhenologyModel, TemperatureInput, Controller) <: PhenologyModel begin
     start_date(year) => Date(year - 1, 10, 1) ~ preserve::date

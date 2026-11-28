@@ -33,28 +33,36 @@ visualize(states, :date, heat; kind = :line, ylab = "Forcing")
 
 ## 3. Calibrate on the earlier years
 
-Here the dates are supplied independently of the model predictions. Replace this table with observations for one site, cultivar, and developmental stage. Only the heat requirement `Rd` is fitted.
+For this exercise only, generate event dates with a known temperature response and add small, fixed observation offsets. With field data, start with your own `year` and `date` columns. Fit only the heat requirement `Rd`, holding the base temperature at 5 °C rather than the generator's 4 °C. Fit a weather-free [`FixedDelay`](@ref) to the same seven years as a calendar baseline.
 
 ```@example quickstart
 years = 2010:2021
-observations = DataFrame(year = years,
-    date = Date.(years, 4, [10, 5, 7, 16, 18, 15, 12, 8, 13, 18, 16, 11]))
+truth = estimate(GD, years; config = (; weather, Tb = 4, Rd = 130), target = :date)
+offsets = Day.([2, -1, 1, -2, 0, 3, -1, -2, 1, 0, 2, -1])
+observations = DataFrame(year = years, date = truth.date .+ offsets)
 calibration_years, validation_years = 2010:2016, 2017:2021
+optim = (MaxSteps = 100, TraceMode = :silent)
 fitted = calibrate(GD, calibration_years, observations;
-    config = base, parameters = (Rd = (40, 180),),
-    optim = (MaxSteps = 100, TraceMode = :silent))
-fitted[:DegreeDay]
+    config = base, parameters = (Rd = (40, 180),), optim)
+baseline = calibrate(FixedDelay, calibration_years, observations;
+    parameters = (De = (150, 220),), optim)
+(heat_requirement = fitted[:DegreeDay][:Rd], delay = baseline[:FixedDelay][:De])
 ```
 
 ## 4. Validate on different years
 
-Keep the fitted parameters fixed. Convert the observed dates to the same season coordinate as the predictions before scoring. Report how many requested years reached the event alongside the error in days.
+Freeze both fits and predict the other five years. Convert observations to the same season-day coordinate; report RMSE on reached seasons alongside coverage.
 
 ```@example quickstart
-predicted = estimate(GD, validation_years; config = (base, fitted))
 observed = normalize(observations, validation_years)
-rmse = evaluate(observed, predicted; index = :year, target = :dos)
-(; reached = count(predicted.reached), requested = nrow(observed), rmse)
+function score(model, config)
+    predicted = estimate(model, validation_years; config)
+    arrived = predicted[predicted.reached, :]
+    rmse = isempty(arrived) ? missing : evaluate(semijoin(observed, arrived; on = :year),
+        arrived; index = :year, target = :dos, metric = :rmse)
+    (; model = nameof(model), reached = nrow(arrived), requested = nrow(observed), rmse)
+end
+scores = DataFrame([score(GD, (base, fitted)), score(FixedDelay, baseline)])
 ```
 
-This is a validation of the workflow, not a field estimate of accuracy. If a model does not reach the event, keep that year in the coverage count; its event day is undefined.
+The comparison asks whether temperature adds information beyond a fixed delay from the season start. The generator includes a temperature signal by construction; these numbers describe the exercise, not expected field accuracy.

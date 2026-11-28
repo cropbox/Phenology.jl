@@ -18,7 +18,7 @@ end
 function _calendar_step_ms(step)
     # Match the rational Clock; Calendar advances timestamps in whole seconds.
     n = step isa Number ? Cropbox.deunitfy(step) : nothing
-    duration = n isa AbstractFloat && isfinite(n) ? rationalize(BigInt, n) * oneunit(step) : step
+    duration = n isa AbstractFloat && isfinite(n) ? rationalize(BigInt, n) * unit(step) : step
     _milliseconds(duration, "step"; precision = Second)
 end
 

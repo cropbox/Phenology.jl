@@ -18,7 +18,7 @@
     )
         @test_throws r"ArgumentError: step" configure(PF, 2020; step)
     end
-    for step in (500u"ms", Millisecond(1500), (1//2)u"ms")
+    for step in (500u"ms", Millisecond(1500), (1//2)u"ms", 0.00025u"hr")
         @test_throws r"ArgumentError: step.*whole seconds" configure(PF, 2020; step)
     end
     raw = @config(leap, :Clock => (step = 500u"ms",))
@@ -26,7 +26,7 @@
 
     for (step, elapsed) in (
         (1000u"ms", Second(1)), (Hour(6), Hour(6)),
-        ((1//3)u"hr", Minute(20)), (0.07u"d", Second(6048)),
+        ((1//3)u"hr", Minute(20)), (0.07u"d", Second(6048)), (1.05u"hr", Minute(63)),
     )
         season = configure(FixedDelay, 2020; start = (1, 1), stop = (1, 8), step)
         @test Cropbox.option(season, :Clock, :step) === step

@@ -1,7 +1,7 @@
 # Troubleshooting
 
 | Symptom | Check first |
-|---|---|
+|:---|:---|
 | `temperature forcing is missing …` | Check the indicated instant, including the last simulation boundary, timestamp zone and update interval. Supply one temperature per boundary or explicitly resample. When Cropbox runs seasons in tasks, the specific message may be nested under a task error. |
 | Missing or duplicate requested observation years | Check one observation per season after selecting the site, cultivar, event stage and quality policy. |
 | Ambiguous event coordinate or out-of-window event | Use `normalize(table, seasons; from = :date)` for the intended coordinate; use the actual civil date for a preceding-year event. |

@@ -49,7 +49,7 @@ simulate(TwoFits, season; config, target = [:early_heat => "early.forcing", :n_r
 ## How votes are counted
 
 | Choice | Rule |
-|---|---|
+|:---|:---|
 | `aggregation = :mean` (default) | Relative weights; equal positive weights give the arithmetic mean. |
 | `aggregation = :median` | Equal positive votes; zero excludes a member. An even number gives the midpoint of the central two. |
 | `require_all = true` (default) | Every positive-weight member must reach. Otherwise `dos` is `NaN` and `event_time` is `missing`. |
@@ -69,7 +69,7 @@ Fitting `parameters = (early_weight = (0.0, 1.0),)` with `calibrate(TwoFits, sea
 `examples/orchard.jl` defines a 14-member example, **not** a built-in orchard cultivar or a set of field-calibrated weights. Thirteen members run daily; PhenoFlex keeps its own hourly clock with [`HourlyMember`](@ref). A daily parent observes its child's state daily, but the child's recorded event keeps its hourly instant.
 
 | Years | What changes? | What is reused? |
-|---|---|---|
+|:---|:---|:---|
 | 2012–2015 | Calibrate one parameter per member using its own clock. | Fixed biological settings and synthetic weather. |
 | 2016–2020 | Fit relative weights. | One row of 14 member event dates per season; try candidate weights without rerunning any model. |
 | 2021–2023 | Nothing is fitted. | Predict with frozen settings and weather. Bring in validation observations **after** forecasting. |

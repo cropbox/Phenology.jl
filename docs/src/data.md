@@ -3,7 +3,7 @@
 Call `retrieve` when you need data. The examples below make live requests; the rest of the manual runs offline. A provider failure is reported as an error. Keep any saved observations outside the package and record the query, access date and provider terms.
 
 | Source tag | Selection | Returned data | Access |
-|---|---|---|---|
+|:---|:---|:---|:---|
 | [`NASAPower`](@ref) | Latitude/longitude and inclusive `Date` bounds | Daily mean 2 m air temperature | No account/key |
 | [`KMAASOS`](@ref) | Station and inclusive calendar dates or hourly timestamps (KST) | Hourly station air temperature | API Hub key with ASOS access |
 | [`JMAPhenology`](@ref) | Station, item code, and inclusive integer years | Annual event month/day and source remarks | No account/key |
@@ -37,7 +37,7 @@ Markdown.parse("```julia\n" * source * "\n```")
 JMA's `year` is nominal: a preceding December event can be filed under the following year. The source gives `monthday` but no occurrence-year offset. Resolve winter dates independently, rather than assigning them to the nominal year. Keep unavailable records (`status = :missing`) distinct from a model failing to reach. [JMA station and item list](https://www.data.jma.go.jp/sakura/data/download_ruinenchi.html) · [file specification](https://www.data.jma.go.jp/sakura/data/ruinenchi/format_ruinenchi.pdf).
 
 | JMA remark | Meaning | Adapter treatment |
-|---|---|---|
+|:---|:---|:---|
 | 0 with value 0 | Missing, outside observation scope, or otherwise unavailable | `doy = missing`, `status = :missing`; **not** confirmed non-occurrence |
 | 3 / 4 | Records excluded from JMA statistics, on grounds / nearby | Keep numeric day, mark `:excluded` |
 | 6 / 7 | Substitute species/item, on grounds / nearby | Keep numeric day, mark `:present` |

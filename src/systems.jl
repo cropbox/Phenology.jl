@@ -16,10 +16,10 @@ function _season_midnight(date, first_time, last_time)
 end
 
 function _calendar_step_ms(step)
-    # Match the rational Clock; Calendar advances timestamps in whole seconds.
+    # Match Clock: treat 1.05 hr as exactly 63 minutes before converting to milliseconds.
     n = step isa Number ? Cropbox.deunitfy(step) : nothing
     duration = n isa AbstractFloat && isfinite(n) ? rationalize(BigInt, n) * unit(step) : step
-    _milliseconds(duration, "step"; precision = Second)
+    _milliseconds(duration, "step")
 end
 
 function _validate_season(event_year, season_start, first_time, last_time, step)

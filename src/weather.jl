@@ -1,17 +1,13 @@
-function _milliseconds(value, name; precision = Millisecond)
+function _milliseconds(value, name)
     milliseconds = try
-        period = convert(precision, value)
-        Dates.value(convert(Millisecond, period))
+        Dates.value(convert(Millisecond, value))
     catch err
         err isa InterruptException && rethrow()
         nothing
     end
-    if isnothing(milliseconds)
-        unit = lowercase(string(nameof(precision)))
-        throw(ArgumentError(
-            "$name must be a finite duration with time units, representable in whole $(unit)s",
-        ))
-    end
+    isnothing(milliseconds) && throw(ArgumentError(
+        "$name must be a finite duration with time units, representable in whole milliseconds",
+    ))
     milliseconds > 0 || throw(ArgumentError("$name must be positive"))
     milliseconds
 end

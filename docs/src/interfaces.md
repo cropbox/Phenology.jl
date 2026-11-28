@@ -10,7 +10,7 @@
 
 `configure` turns the two `(month, day)` pairs into local midnights for Cropbox's `Calendar.init` and `Calendar.last`. A start on or after the stop month/day falls in the preceding year; equal pairs span one year. Each date must exist in its resolved year.
 
-Give the season step an explicit unit and a positive, whole number of seconds: `1u"d"`, `Hour(1)`, and `1000u"ms"` work; a bare `1` or `500u"ms"` does not. This is a simulation calendar limit, not a restriction on [weather resampling](weather.md). Use `configure.(Model, years; ...)` to reuse the same settings across years.
+Give the season step an explicit unit. Cropbox's calendar accepts a positive, whole number of milliseconds: `1u"d"`, `Hour(1)` and `Millisecond(500)` work; a bare `1` or `(1//2)u"ms"` does not. The step must divide the season duration exactly. Use `configure.(Model, years; ...)` to reuse the same settings across years.
 
 Clock boundaries need regular, aligned temperatures over the season. `date` labels a local day; use full timestamps for subdaily input. If both weather columns are supplied, their local dates must agree. [Prepare weather](weather.md) for explicit support, update and gaps.
 

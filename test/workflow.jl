@@ -18,13 +18,13 @@
     )
         @test_throws r"ArgumentError: step" configure(PF, 2020; step)
     end
-    for step in (500u"ms", Millisecond(1500), (1//2)u"ms", 0.00025u"hr")
-        @test_throws r"ArgumentError: step.*whole seconds" configure(PF, 2020; step)
+    for step in ((1//2)u"ms", Microsecond(999))
+        @test_throws r"ArgumentError: step.*whole milliseconds" configure(PF, 2020; step)
     end
-    raw = @config(leap, :Clock => (step = 500u"ms",))
-    @test_throws r"ArgumentError: step.*whole seconds" instance(FixedDelay; config = raw)
 
     for (step, elapsed) in (
+        (500u"ms", Millisecond(500)), (Millisecond(1500), Millisecond(1500)),
+        (0.00025u"hr", Millisecond(900)),
         (1000u"ms", Second(1)), (Hour(6), Hour(6)),
         ((1//3)u"hr", Minute(20)), (0.07u"d", Second(6048)), (1.05u"hr", Minute(63)),
     )
@@ -33,6 +33,29 @@
         trace = simulate(FixedDelay, season; stop = 1, target = :time)
         @test trace.time[2] - trace.time[1] == elapsed
     end
+end
+
+@testset "millisecond weather and event timing" begin
+    t0 = ZonedDateTime(2020, 1, 1, tz"UTC")
+    times = collect(t0:Millisecond(500):t0 + Second(1))
+    base = configure(GD, 2020; start = (1, 1), stop = (1, 2), step = Millisecond(500))
+    season = @config(base, Calendar => (last = last(times),))
+    weather = DataFrame(time = times, temperature = [2.0, 6.0, 9.0])
+    config = (; weather, Tb = 0, Rd = 0.5u"K*s")
+    trace = simulate(GD, season; config, index = :time, stop = 2,
+        target = [:T, :forcing, :at_horizon => "calendar.stop"])
+    @test trace.time == times
+    @test Cropbox.deunitfy(trace.T, u"°C") == weather.temperature
+    @test Cropbox.deunitfy(trace.forcing, u"K*s") ≈ [0, 1, 4]
+    @test trace.at_horizon == [false, false, true]
+
+    event = only(eachrow(estimate(GD, season; config, target = [:time, :dos, :reached])))
+    @test event.reached && event.time == times[2]
+    @test event.dos ≈ 1u"d" + 500u"ms" atol = 1u"μs" rtol = 0
+    offgrid = @config(base, Calendar => (last = t0 + Millisecond(750),))
+    @test_throws r"integer multiple of the Clock step" instance(FixedDelay; config = offgrid)
+    @test_throws r"temperature forcing is missing" simulate(GD, season;
+        config = (weather = weather[[1, 3], :],))
 end
 
 @testset "model configuration and season contract" begin

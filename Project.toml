@@ -15,7 +15,7 @@ Unitful = "1986cc42-f94f-5a68-af5c-568840ba703d"
 
 [compat]
 Aqua = "0.8"
-Cropbox = "0.4.3"
+Cropbox = "0.4.4"
 DataFrames = "1"
 Dates = "1"
 Downloads = "1"

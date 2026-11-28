@@ -48,8 +48,8 @@ end
 Build the execution configuration for one prediction season of `Model`.
 The default step is daily, except for [`PhenoFlex`](@ref), which uses its
 hourly reference recurrence. Supply a positive, finite step with explicit
-units that resolves to a whole number of seconds (e.g. `6u"hr"` or
-`Hour(6)`). Weather is never resampled implicitly.
+units that resolves to a whole number of milliseconds (e.g. `6u"hr"` or
+`Millisecond(500)`). Weather is never resampled implicitly.
 
 `start` and `stop` are integer `(month, day)` tuples. `stop` always falls in `year`;
 `start` falls in `year - 1` when it is the same as or later in the calendar than

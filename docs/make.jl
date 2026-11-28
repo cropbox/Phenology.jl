@@ -25,8 +25,9 @@ makedocs(
             "Write a model" => "design.md", "Troubleshooting" => "troubleshooting.md",
         ],
         "Models" => [
-            "Choose a model" => "models.md", "Hourly PhenoFlex" => "phenoflex.md",
-            "Parameter defaults" => "parameters.md",
+            "Choose a model" => "models.md", "Forcing only" => "forcing.md",
+            "Chilling and forcing" => "chilling.md", "Hourly PhenoFlex" => "phenoflex.md",
+            "Parameter defaults" => "parameters.md", "Sources" => "literature.md",
         ],
         "Reference" => ["Public API" => "reference.md", "Tables and time" => "interfaces.md"],
         "Design and verification" => "architecture.md",

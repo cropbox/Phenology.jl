@@ -8,10 +8,8 @@ prediction year. Temperature is floored at 0 °C before applying `Tc`.
 
 `Rc` is the signed rest-release requirement; zero releases immediately.
 `Rf` is the post-release heat requirement. The release-crossing interval is
-not reused for forcing. There is no intermediate budbreak threshold or
-post-budbreak `Rd` parameter; see [`BudbreakBloom`](@ref) for that model.
-Only chilling releases dormancy here: a fitted time-delay override used in
-some research notebooks is not part of this equation.
+not reused for forcing. Dormancy release depends on chilling alone; see
+[`BudbreakBloom`](@ref) for an explicit intermediate budbreak threshold.
 
 # References
 

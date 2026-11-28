@@ -53,4 +53,12 @@ chill at the start of the interval. Precursor, stable chill and forcing are
 linked states, not three consecutive switches. This synthetic cold-then-warm
 sequence illustrates the hourly API, not a fitted response for a species.
 
-PhenoFlex separates formation of a reversible precursor, accumulation of stable chill portions, and the chill-dependent weighting of heat. These are coupled processes, not three consecutive stages. For the parameterization and source, see [`PhenoFlex`](@ref).
+## Hourly equation and parameters
+
+```@meta
+CurrentModule = Phenology
+```
+
+```@docs
+PhenoFlex
+```

@@ -1,18 +1,37 @@
-# Public reference
+# Workflow and data API
 
-This index documents the systems, model types, and methods defined by Phenology.
-For input columns, season coordinates, and return tables, start with the
-[interface guide](interfaces.md).
+For a first run, use the [Quick start](quickstart.md). For exact input columns and event semantics, see [Tables and time](interfaces.md). Complete model docstrings appear with their [families](models.md).
 
-`evaluate`, `visualize`, and `visualize!` are re-exported **unchanged** from
-Cropbox. See the [worked validation and plotting examples](visualization.md)
-or the Cropbox references for
-[evaluation](https://github.com/cropbox/Cropbox.jl/blob/v0.4.3/docs/src/reference/simulation.md#compare-data-with-evaluate)
-and [visualization](https://github.com/cropbox/Cropbox.jl/blob/v0.4.3/docs/src/reference/visualization.md)
-for their full calling conventions.
+```@meta
+CurrentModule = Phenology
+```
 
-```@autodocs
-Modules = [Phenology]
-Private = false
-Order = [:module, :constant, :type, :function, :macro]
+## Configure, predict and fit
+
+```@docs
+configure(::Type{<:PhenologyModel}, ::Integer)
+estimate
+simulate(::Type{<:PhenologyModel}, ::Union{Integer, Cropbox.Config})
+calibrate(::Type{<:PhenologyModel}, ::Union{Integer, Cropbox.Config, AbstractVector, Tuple}, ::AbstractDataFrame)
+normalize
+```
+
+`evaluate`, `visualize` and `visualize!` are Cropbox functions. See [worked validation plots](visualization.md), [simulation and evaluation](https://cropbox.github.io/Cropbox.jl/stable/reference/simulation/), and [visualization](https://cropbox.github.io/Cropbox.jl/stable/reference/visualization/).
+
+## Retrieve and prepare data
+
+```@docs
+retrieve
+NASAPower
+JMAPhenology
+KMAASOS
+resample
+```
+
+## Shared systems
+
+```@docs
+PhenologyModel
+TemperatureInput
+Phenology
 ```

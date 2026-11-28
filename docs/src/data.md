@@ -144,13 +144,13 @@ raw = DataFrame(time = hours,
     temperature = [2, 4, missing, 8, 9, 10, missing, missing, missing, 6, 5, 4])
 filled = resample(raw, Hour(1); interpolate = :linear, maxgap = Hour(1))
 points = DataFrame(hour = hour.(filled.time), temperature = coalesce.(filled.temperature, NaN))
-fig = visualize(points, :hour, :temperature; kind = :line, color = :slategray, name = "",
+fig = visualize(points, :hour, :temperature; kind = :line, name = "",
     xlab = "Hour of day", ylab = "Temperature (°C)")
 observed = points[filled.resample_status .== :observed, :]
 repaired = points[filled.resample_status .== :interpolated, :]
-visualize!(fig, observed, :hour, :temperature; kind = :scatter, color = :steelblue, name = "Input")
-visualize!(fig, repaired.hour; kind = :vline, linestyle = :dot, color = :sienna, name = "")
-visualize!(fig, repaired, :hour, :temperature; kind = :scatter, color = :sienna, name = "Reconstructed")
+visualize!(fig, observed, :hour, :temperature; kind = :scatter, name = "Input")
+visualize!(fig, repaired.hour; kind = :vline, linestyle = :dot, name = "")
+visualize!(fig, repaired, :hour, :temperature; kind = :scatter, name = "Reconstructed")
 @assert filled.temperature[3] == 6 && all(ismissing, filled.temperature[7:9]) # hide
 Cropbox.writeimage("weather-gaps.svg", fig) # hide
 nothing # hide

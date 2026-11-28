@@ -183,7 +183,7 @@ using Cropbox, Phenology
 season = configure(FixedDelay, 2021; start = (12, 29), stop = (1, 2))
 events = vcat([estimate(FixedDelay, season; config = (De = delay,), target = [:date, :dos, :doy])
                for delay in 0:4]...)
-fig = visualize(events, :dos, :doy; kind = :scatterline, name = "", color = :steelblue,
+fig = visualize(events, :dos, :doy; kind = :scatterline, name = "",
     xlab = "Day of season", ylab = "Calendar day of year")
 @assert events.dos == (1:5) .* u"d" && events.doy == [364, 365, 366, 1, 2]u"d" # hide
 Cropbox.writeimage("season-clock.svg", fig) # hide

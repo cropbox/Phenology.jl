@@ -14,7 +14,8 @@ makedocs(
     ),
     pages = [
         "Home" => "index.md",
-        "Getting started" => "tutorial.md",
+        "Getting started" => ["Installation" => "installation.md", "Quick start" => "quickstart.md"],
+        "Worked examples" => "tutorial.md",
         "Interface guide" => "interfaces.md",
         "Visualization" => "visualization.md",
         "Data sources" => "data.md",

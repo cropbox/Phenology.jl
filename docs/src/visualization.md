@@ -2,10 +2,29 @@
 
 A prediction can be early, late, or absent. Use signed residuals (`predicted − observed`) to see the first two, and count reached and requested seasons **before** filtering to see the third. This standalone example plots the same table it scores.
 
+```@raw html
+<details><summary>Generate the example weather and predictions</summary>
+```
+
 ```@eval
 using Markdown, Phenology
 source = read(joinpath(pkgdir(Phenology), "examples", "validation.jl"), String)
-Markdown.parse("```julia\n" * source * "\n```")
+setup, _ = split(source, "# Compare predictions with dated observations."; limit = 2)
+Markdown.parse("```julia\n" * rstrip(setup) * "\n```")
+```
+
+```@raw html
+</details>
+```
+
+Join by season, then plot signed errors. The legend gives the number of reached seasons out of all requested seasons for each model.
+
+```@eval
+using Markdown, Phenology
+source = read(joinpath(pkgdir(Phenology), "examples", "validation.jl"), String)
+_, body = split(source, "# Compare predictions with dated observations."; limit = 2)
+plot, _ = split(body, "if abspath(PROGRAM_FILE)"; limit = 2)
+Markdown.parse("```julia\n" * strip(plot) * "\n```")
 ```
 
 ```@example validation

@@ -1,19 +1,31 @@
 # Design and verification
 
-`PhenologyModel` defines seasonal time and event reporting. `TemperatureInput` supplies temperatures on that clock. Each concrete model declares its parameters, equations and biological event in one file under `src/models/`. Shared `configure`, `simulate` and `calibrate` methods specialize Cropbox for seasons and observed event dates; Cropbox supplies integration, optimization, evaluation and plotting. `EnsembleModel` combines member events; `HourlyMember` keeps an hourly child clock under a coarser parent. [See the orchard example](ensembles.md).
+## Package structure
 
-[![Package architecture: user code calls the Phenology data, season and event interfaces; scientific systems and workflow methods use Cropbox.](assets/diagrams/architecture.svg)](assets/diagrams/architecture.svg)
+Phenology prepares weather and defines the event and its temperature response. Cropbox runs the equations, fits parameters and evaluates the predictions. The season-aware `configure`, `simulate` and `calibrate` methods use those same Cropbox functions.
 
-For a new site, recombine the calibrated parameters with its weather and seasons. A fit does not contain its training weather, fixed parameters or the validation design. [Write a model](design.md) to add a different process rather than a second execution workflow.
+[![Phenology supplies data preparation, seasonal events and model systems; Cropbox supplies the DSL, execution and analysis.](assets/diagrams/architecture.svg)](assets/diagrams/architecture.svg)
 
-[![Model composition: PhenologyModel, TemperatureInput, and Cropbox.Controller compose the 18 temperature-driven systems; FixedDelay omits TemperatureInput. The inventory contains 19 systems and 17 aliases.](assets/diagrams/models.svg)](assets/diagrams/models.svg)
+## User workflow
 
-## Verification
+With known parameters, start at **Prediction years**. To test a fit, use different years for validation and pass the same seasons to `estimate` and `normalize`. Count reached seasons alongside the error. [Run this workflow](quickstart.md).
 
-The default checks use generated inputs, hand-computable event boundaries and numerical comparison fixtures for Unified and PhenoFlex. A numerical match to a reference implementation checks its equations and time conventions, not biological accuracy at a site. Observational validation needs independent years, a defined event stage and a reach-coverage report.
+[![Fit on earlier years if needed, predict with new weather, then compare with independent observations normalized to the same seasons.](assets/diagrams/user-flow.svg)](assets/diagrams/user-flow.svg)
 
-Package examples, the notebook and offline tests do not distribute provider records or fitted research results. [Source adapters](data.md) fetch input only on request. Keep data, credentials and downloaded outputs outside the tracked package.
+## Developer workflow
+
+A model file owns its response, parameters and event condition. For a temperature-driven model, compose `PhenologyModel`, `TemperatureInput` and `Controller`. A weather-free baseline omits `TemperatureInput`. [Build the WarmDays example](design.md) or [compose an ensemble](ensembles.md).
+
+[![Combine event, clock and weather inputs in a WarmDays system. Use simulate to inspect states and estimate to check event outcomes.](assets/diagrams/developer-flow.svg)](assets/diagrams/developer-flow.svg)
+
+## What the checks establish
+
+- **Equations and clock:** use a short, hand-computable trajectory. Check the first qualifying boundary and a case that never reaches.
+- **Numerical agreement:** compare `Unified` and `PhenoFlex` with synthetic reference trajectories. Agreement verifies the implementation, not predictive skill.
+- **Predictive skill:** compare dated observations for a specified event against predictions for independent seasons. [Plot error and reach coverage](visualization.md).
+
+Package tests use synthetic inputs; [provider data](data.md) are fetched only on request. Keep observations, credentials and fitted research results outside the tracked package.
 
 ## Source conventions
 
-`src/` contains the module and shared workflows; `examples/` contains runnable experiments and `test/` their regressions. Use descriptive state names with short aliases for paper symbols, align `=>` and `~` locally in Cropbox systems, and write `key = value` for Julia keyword arguments. Keep a model's equation next to its biological interpretation and original reference.
+Keep each model in `src/models/`, examples in `examples/` and regressions in `test/`. Use descriptive state names with short aliases for paper symbols; align `=>` and `~` within a system and write keyword arguments as `key = value`.

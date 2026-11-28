@@ -663,3 +663,21 @@ end
         target = :reached,
     )
 end
+
+@testset "PhenoFlex retains slow precursor formation" begin
+    met = hourly_weather(DateTime(2021, 1, 1), DateTime(2021, 1, 2); temperature = -10.0)
+    season = configure(PF, 2021; start = (1, 1), stop = (1, 2))
+    p = (A0 = 1e4, A1 = 1e10, E0 = 3372.8, E1 = 16000)
+    trace = simulate(PF, season; config = (; weather = met, p...), index = :time,
+        target = [:precursor, :chilling])
+
+    # Before conversion, constant temperature has a closed-form solution from x(0) = 0.
+    expected = setprecision(BigFloat, 256) do
+        Tk = BigFloat(263) # PF uses °C + 273
+        formation = p.A0 * exp(-p.E0 / Tk)
+        destruction = p.A1 * exp(-p.E1 / Tk)
+        [Float64(formation / destruction * (1 - exp(-destruction * h))) for h in 0:24]
+    end
+    @test all(isapprox.(trace.precursor, expected; rtol = 1e-12))
+    @test all(iszero, trace.chilling)
+end

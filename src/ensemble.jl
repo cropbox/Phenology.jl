@@ -41,6 +41,55 @@ function _ensemble_day(day, active, aggregation, require_all)
 end
 
 """
+    reweight(events, members; require_all = true) -> predict
+
+Prepare named member `dos` columns for repeated weight trials without rerunning
+the models. Rows are seasons, in their original order. `members` is a tuple or
+vector of distinct column names; other columns are ignored. Values are numeric
+season days (starting at one) or equivalent Unitful durations, on the same
+season origin within each row. A `NaN` is a known non-arrival only if that
+row has `at_horizon = true` (project `calendar.stop` when calling `estimate`).
+
+`predict(weights; aggregation = :mean)` returns a vector of season days under
+the same voting rules as [`EnsembleModel`](@ref). Supply one named weight per
+member, in any order, or omit weights for equal votes. The prepared values are
+a snapshot; regenerate member predictions if their weather, fits or season change.
+
+```julia
+predict = reweight(events, (:gd, :pf))
+predict((gd = 3, pf = 1))        # weighted mean
+predict(; aggregation = :median)  # ordinary median
+```
+"""
+function reweight(events::AbstractDataFrame, members::Union{Tuple{Vararg{Symbol}}, AbstractVector{Symbol}};
+    require_all::Bool = true)
+    labels = Tuple(members)
+    !isempty(labels) && allunique(labels) || throw(ArgumentError("supply distinct, nonempty member names"))
+    columns = map(labels) do m
+        hasproperty(events, m) || throw(ArgumentError("member column $m is missing"))
+        col = events[!, m]
+        all(v -> v isa Number && !(v isa Bool) && Cropbox.deunitfy(v) isa Real, col) ||
+            throw(ArgumentError("member $m must contain numeric season days or NaN"))
+        Cropbox.unitfy(col, u"d")
+    end
+    days = hcat(columns...)
+    horizons = hasproperty(events, :at_horizon) ? events.at_horizon : nothing
+    for (i, row) in enumerate(eachrow(days))
+        all(d -> isnan(d) || (isfinite(d) && d >= 1u"d"), row) ||
+            throw(ArgumentError("member dates must be finite season days or NaN (day 1 or later) at row $i"))
+        all(isfinite, row) || (!isnothing(horizons) && horizons[i] === true) || throw(ArgumentError(
+            "incomplete member predictions at row $i: a non-arrival needs at_horizon = true from calendar.stop",
+        ))
+    end
+    equal = NamedTuple{labels}(map(_ -> 1, labels))
+    function predict(weights::NamedTuple = equal; aggregation = :mean)
+        issetequal(keys(weights), labels) || throw(ArgumentError("supply one weight per named member"))
+        active = _active_votes([i => weights[m] for (i, m) in pairs(labels)], aggregation)
+        [_ensemble_day(i -> row[i], active, aggregation, require_all) for row in eachrow(days)]
+    end
+end
+
+"""
     EnsembleModel
 
 A Cropbox system that combines members' first event times in elapsed season days.

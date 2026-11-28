@@ -77,32 +77,13 @@ function orchard_events(years, config)
     estimate(OrchardBloom, years; config, target)
 end
 
-# A NaN before the horizon is an unfinished forecast, not a known non-arrival.
-function orchard_cache(events; require_all = true)
-    members = keys(ORCHARD_MEMBERS)
-    days = hcat((Cropbox.unitfy(events[!, m], u"d") for m in members)...)
-    horizons = hasproperty(events, :at_horizon) ? events.at_horizon : nothing
-    for (i, row) in enumerate(eachrow(days))
-        all(d -> d isa Number && (isnan(d) || (isfinite(d) && d >= 1u"d")), row) ||
-            throw(ArgumentError("member dates must be finite season days or NaN (day 1 or later) at row $i"))
-        all(isfinite, row) || (!isnothing(horizons) && horizons[i] === true) || throw(ArgumentError(
-            "incomplete member predictions at row $i: a non-arrival needs at_horizon = true from calendar.stop",
-        ))
-    end
-    function predict(weights::NamedTuple = map(_ -> 1, ORCHARD_MEMBERS); aggregation = :mean)
-        issetequal(keys(weights), members) || throw(ArgumentError("supply one weight per named member"))
-        active = Phenology._active_votes([i => weights[m] for (i, m) in pairs(members)], aggregation)
-        [Phenology._ensemble_day(i -> row[i], active, aggregation, require_all) for row in eachrow(days)]
-    end
-end
-
 function fit_orchard_weights(events; additions = 7)
     all(y -> y isa Integer, events.year) && allunique(events.year) ||
         throw(ArgumentError("expected one weight-calibration row per year, labeled by an integer"))
     observed = Cropbox.unitfy(events.observed, u"d")
     all(d -> !ismissing(d) && isfinite(d) && d >= 1u"d", observed) ||
         throw(ArgumentError("each weight-calibration year needs a finite observed day of season"))
-    predict = orchard_cache(events; require_all = false)
+    predict = reweight(events, keys(ORCHARD_MEMBERS); require_all = false)
     votes = map(_ -> 1, ORCHARD_MEMBERS)
     reached = isfinite.(predict(votes))
     any(reached) || throw(ArgumentError("no member reached in any weight-calibration season"))
@@ -147,7 +128,7 @@ function run_orchard_example()
     # 3. Only now forecast the validation years, using the actual ensemble system.
     forecast = orchard_events(validation_years, (inputs, fitted))
     validation = with_observations(forecast, validation_years)
-    predict = orchard_cache(validation; require_all = false)
+    predict = reweight(validation, keys(ORCHARD_MEMBERS); require_all = false)
     validation.equal_dos = predict()
     validation.median_dos = predict(; aggregation = :median)
     @assert all(isapprox.(validation.dos, predict(weights); nans = true))

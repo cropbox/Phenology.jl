@@ -64,62 +64,16 @@ estimate(TwoFits, season; config = (config, TwoFits => (aggregation = :median,))
 
 Fitting `parameters = (early_weight = (0.0, 1.0),)` with `calibrate(TwoFits, seasons, observations; config, parameters)` reruns the members for each candidate. Relative weights are identifiable only up to scale; the complementary weights in `TwoFits` avoid that ambiguity. The ordinary median has no relative weights to fit.
 
-## OrchardBloom: fit members, fit weights, validate
+## Reuse member forecasts
 
-`examples/orchard.jl` defines a 14-member example, **not** a built-in orchard cultivar or a set of field-calibrated weights. Thirteen members run daily; PhenoFlex keeps its own hourly clock with [`HourlyMember`](@ref). A daily parent observes its child's state daily, but the child's recorded event keeps its hourly instant.
+When only the weights change, project the named member days once. [`reweight`](@ref) prepares the table; each call to the returned function combines those same days without running either model again.
 
-| Years | What changes? | What is reused? |
-|:---|:---|:---|
-| 2012–2015 | Calibrate one parameter per member using its own clock. | Fixed biological settings and synthetic weather. |
-| 2016–2020 | Fit relative weights. | One row of 14 member event dates per season; try candidate weights without rerunning any model. |
-| 2021–2023 | Nothing is fitted. | Predict with frozen settings and weather. Bring in validation observations **after** forecasting. |
-
-```@example orchard
-using Cropbox, DataFrames, Phenology
-include(joinpath(pkgdir(Phenology), "examples", "orchard.jl"));
-result = run_orchard_example();
-result.weights
+```@example twins
+days = estimate(TwoFits, season; config, target = [
+    :early => "early.dos", :late => "late.dos", :at_horizon => "calendar.stop"])
+predict = reweight(days, (:early, :late))
+DataFrame(equal = predict(), weighted = predict((early = 3, late = 1)),
+    median = predict(; aggregation = :median))
 ```
 
-To apply the fit to another period, supply daily weather for the parent and hourly weather for `PF`. `result.fitted` retains the fixed biological parameters, member fits, reach rule and weights, **not weather or observations**. An ordinary `estimate` suffices; `orchard_events` additionally collects the member columns for replay.
-
-```@example orchard
-forecast_input = orchard_weather(2024:2025)  # new synthetic weather only
-forecast = estimate(OrchardBloom, 2024:2025; config = (forecast_input, result.fitted),
-    target = [:event_time, :reached, :n_reached, :n_members])
-@assert forecast.year == [2024, 2025] && all(forecast.reached) # hide
-forecast
-```
-
-With your own data, replace `orchard_weather(...)` with `@config(TemperatureInput => (weather = daily,), PF => (weather = hourly,))`.
-
-On the middle block the example starts all members at one vote and adds one vote at a time when it improves summed squared error, up to seven additions. This bounded search illustrates the mechanics, not an optimal general weighting method. Reweighting changes only the arithmetic on a **complete** table:
-
-```@example orchard
-predict = orchard_cache(result.calibration; require_all = false)
-(mean = predict(), median = predict(; aggregation = :median),
-    reweighted = predict(merge(result.weights, (pf = 2,))))
-```
-
-Member columns accept season days or convertible durations; day one is the season start. A finite member date is final. A `NaN` is a known non-arrival only at the season horizon (`at_horizon`, projected from `calendar.stop`). An early-stopped table with a missing candidate date is rejected: a later vote could change both the median and the mean. Regenerate member forecasts if weather, parameters, clocks or the season change.
-
-```@example orchard
-validation = result.validation
-figure = visualize(validation, :year, [:observed, :equal_dos, :median_dos, :dos];
-    kind = :scatterline, names = ["Observed", "Equal mean", "Median", "Fitted mean"],
-    xlab = "Validation year", ylab = "Day of season", yunit = u"d")
-Cropbox.writeimage("orchard-validation.svg", figure) # hide
-nothing # hide
-```
-
-![Synthetic validation dates and three ensemble predictions on the same season-day scale.](orchard-validation.svg)
-
-```@example orchard
-select(validation, :year, :observed, :equal_dos, :median_dos, :dos, :n_reached, :n_members)
-```
-
-```@example orchard
-result.scores
-```
-
-RMSE is computed on reached validation seasons; the denominator is reported separately. The score compares the workflows on generated inputs, not expected accuracy for apples or grapes.
+A finite date is final; a non-arrival (`NaN`) is final only at the horizon. See [OrchardBloom: fit members and weights](orchard.md) for separate calibration and validation years with 14 members.

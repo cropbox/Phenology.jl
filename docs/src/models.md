@@ -197,4 +197,4 @@ nothing # hide
 SQ uses the first three intervals for chilling only. PA already accumulates
 weighted heat during those intervals; once chilling is complete, both gain
 4 degree-days per day. For a different coupling, see the hourly
-[PhenoFlex overlap curve](tutorial.md#6.-Run-the-hourly-PhenoFlex-recurrence).
+[PhenoFlex overlap curve](phenoflex.md).

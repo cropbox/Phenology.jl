@@ -24,19 +24,11 @@ function _active_members(members, start, stop, aggregation)
     _active_votes(members, aggregation)
 end
 
-function _weighted_mean(f, members; bounds = nothing)
+function _weighted_mean(f, members)
     # Rescaling leaves the mean unchanged even when the sum of raw weights overflows.
     scale = maximum(last, members)
     weight(p) = last(p) / scale
-    total = sum(weight, members)
-    value = sum(p -> f(first(p)) * weight(p), members) / total
-    isnothing(bounds) && return value
-    lo, hi = bounds
-    # Recenter at the crossed endpoint; clipping would discard small interior votes.
-    offset(g) = sum(p -> g(f(first(p))) * (weight(p) / total), members)
-    value < lo && return lo + offset(x -> x - lo)
-    value > hi && return hi - offset(x -> hi - x)
-    value
+    sum(p -> f(first(p)) * weight(p), members) / sum(weight, members)
 end
 
 function _ensemble_day(day, active, aggregation, require_all)
@@ -45,8 +37,9 @@ function _ensemble_day(day, active, aggregation, require_all)
         return NaN * u"d"
     end
     aggregation == :median && return median(day(first(p)) for p in arrived)
-    bounds = extrema(p -> day(first(p)), arrived)
-    _weighted_mean(day, arrived; bounds)
+    # Roundoff on the final day can otherwise put a valid event outside the season.
+    lo, hi = extrema(p -> day(first(p)), arrived)
+    clamp(_weighted_mean(day, arrived), lo, hi)
 end
 
 """

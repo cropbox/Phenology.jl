@@ -33,7 +33,7 @@ visualize(states, :date, heat; kind = :line, ylab = "Forcing")
 
 ## 3. Calibrate on the earlier years
 
-For this exercise only, generate event dates with a known temperature response and add small, fixed observation offsets. With field data, start with your own `year` and `date` columns. Fit only the heat requirement `Rd`, holding the base temperature at 5 °C rather than the generator's 4 °C. Fit a weather-free [`FixedDelay`](@ref) to the same seven years as a calendar baseline.
+For this exercise only, generate event dates with a known temperature response and add small, fixed observation offsets. With field data, start with your own `year` and `date` columns. Fit only the heat requirement `Rd`, holding the base temperature at 5 °C rather than the generator's 4 °C. Fit a weather-free `FixedDelay` to the same seven years as a calendar baseline.
 
 ```@example quickstart
 years = 2010:2021

@@ -1082,16 +1082,10 @@ end
 
     # Paired and label-matched observations are Cropbox features, not seasonal overloads.
     tables = [view(observed, i:i, :) for i in eachindex(seasons)]
-    if applicable(calibrate, Controller, tables, seasons)
-        paired = calibrate(FixedDelay, tables, seasons; index = :year, target = :dos,
-            stop = :stop, snap = :stop, options...)
-        @test estimate(FixedDelay, seasons; config = paired).dos == observed.dos
-    else
-        @test !applicable(calibrate, FixedDelay, tables, seasons)
-    end
-    if applicable(calibrate, Controller, groupby(shuffled, :year), seasons)
-        @test calibrate(FixedDelay, seasons, shuffled; match = :PhenologyModel => :year, options...) == fitted
-    end
+    paired = calibrate(FixedDelay, tables, seasons; index = :year, target = :dos,
+        stop = :stop, snap = :stop, options...)
+    @test estimate(FixedDelay, seasons; config = paired).dos == observed.dos
+    @test calibrate(FixedDelay, seasons, shuffled; match = :PhenologyModel => :year, options...) == fitted
 end
 
 @testset "calibration adapter" begin

@@ -3,34 +3,32 @@ name: Documentation
 on:
   push:
     branches: [main]
-    tags: ['v*']
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
   pull_request:
   workflow_dispatch:
 
 permissions:
   contents: read
 
-concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
-
 jobs:
-  docs:
-    name: Manual and quick start
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    env:
-      JULIA_LOAD_PATH: '@:@stdlib'
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: julia-actions/setup-julia@v3
-        with:
-          version: '1'
-      - name: Install documentation dependencies
-        run: julia --project=docs -e 'using Pkg; Pkg.instantiate()'
-      - name: Run the quick start in one session
-        run: julia --project=docs docs/checks/quickstart.jl
-      - name: Build the manual
-        run: julia --project=docs docs/make.jl
+  check:
+    if: >-
+      github.event_name == 'pull_request' || github.repository != 'cropbox/Phenology.jl' ||
+      (github.ref_type == 'branch' && github.ref_name != 'main')
+    concurrency:
+      group: docs-check-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/manual.yml
+
+  publish:
+    if: >-
+      github.repository == 'cropbox/Phenology.jl' && github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    permissions:
+      contents: write
+    concurrency:
+      group: docs-pages
+      queue: max
+    uses: ./.github/workflows/manual.yml
+    with:
+      publish: true

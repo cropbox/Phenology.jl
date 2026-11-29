@@ -37,7 +37,9 @@ function _ensemble_day(day, active, aggregation, require_all)
         return NaN * u"d"
     end
     aggregation == :median && return median(day(first(p)) for p in arrived)
-    _weighted_mean(day, arrived)
+    # Roundoff must not move a forecast outside the member arrival times.
+    earliest, latest = extrema(p -> day(first(p)), arrived)
+    clamp(_weighted_mean(day, arrived), earliest, latest)
 end
 
 """

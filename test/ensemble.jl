@@ -41,7 +41,7 @@ end
     a(config) ~ ::FixedDelay
     b(config) ~ ::FixedDelay
     repeat_a => false ~ flag(parameter)
-    members(a, b, repeat_a) => (a => 1, (repeat_a ? a : b) => 1) ~ preserve::Tuple
+    members(a, b, repeat_a) => (a => 2, (repeat_a ? a : b) => 3) ~ preserve::Tuple
 end
 
 @testset "mean and median of first events" begin
@@ -71,6 +71,17 @@ end
     @test twins.n_members == 2 && twins.dos == 100u"d"
     @test_throws r"same member instance" estimate(SameTypeDates, season;
         config = (config, SameTypeDates => (repeat_a = true,)))
+end
+
+@testset "weighted arrivals at the season boundary" begin
+    season = configure(SameTypeDates, 2021; start = (1, 1), stop = (1, 6))
+    events = estimate(SameTypeDates, season; config = FixedDelay => (De = 5,),
+        target = [:dos, :event_time, :reached, :a => "a.dos", :b => "b.dos"])
+    @test only(events.reached)
+    @test only(events.dos) == only(events.a) == only(events.b) == 6u"d"
+    @test reweight(events, (:a, :b))((a = 2, b = 3)) == events.dos
+    @test normalize(events, season; from = :dos) == normalize(events, season; from = :event_time)
+    @test_throws r"outside season" normalize(DataFrame(year = [2021], dos = [nextfloat(6.0)]), season)
 end
 
 @testset "independent fits, weighted event and clock" begin

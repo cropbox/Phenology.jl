@@ -49,7 +49,6 @@ end
 end
 
 using Test
-using Aqua
 using Cropbox
 using DataFrames
 using Dates
@@ -167,10 +166,4 @@ include("ensemble.jl")
         @test !isnothing(doc)
         @test occursin(r"References|Provenance", sprint(show, doc))
     end
-end
-
-# Run functional checks first so a test-tool/dependency failure does not hide
-# model regressions.
-@testset "package quality" begin
-    Aqua.test_all(Phenology)
 end

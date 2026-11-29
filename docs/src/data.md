@@ -45,15 +45,24 @@ JMA's `year` is nominal: a preceding December event can be filed under the follo
 
 ## Korean station weather
 
+For a spring prediction in Seoul, request whole days through the last date of the season. The adapter reads `KMA_API_KEY` unless you pass `key` explicitly.
+
 ```julia
-using Dates, Phenology
+using Dates, Phenology, TimeZones
 
 hourly = retrieve(KMAASOS; station = 108,
-    start = Date(2020, 1, 1), stop = Date(2020, 1, 31))
-daily = resample(hourly, Day(1))
+    start = Date(2020, 1, 1), stop = Date(2020, 5, 31))
 ```
 
-The January request includes January 1 at 00:00 through January 31 at 23:00 in fixed KST (UTC+9). For a partial day, use `DateTime` (KST) or `ZonedDateTime` (an instant converted to KST). A midnight timestamp means that hour alone as a bound; you can pass values from `hourly.time` back unchanged. The adapter reads `KMA_API_KEY` unless you pass `key` explicitly.
+`resample` labels each daily mean at midnight in fixed Korea Standard Time (KST, UTC+9). Use the same zone for the season: the default UTC midnight is a different instant.
+
+```julia
+daily = resample(hourly, Day(1))
+season = configure(GD, 2020; start = (1, 1), stop = (5, 31), timezone = tz"UTC+09:00")
+estimate(GD, season; config = (weather = daily, Tb = 5, Rd = 100), target = [:date, :reached])
+```
+
+The final `Date` includes 23:00 KST. If an hourly temperature is missing, that day's mean stays missing; check gaps before estimating. For a partial day, pass a `DateTime` in KST or an explicit `ZonedDateTime`.
 
 POWER's `:lst` is local solar time, not a civil timezone (`:utc` is also supported). Daily aggregation and any gap policy are separate [weather preparation](weather.md) choices.
 

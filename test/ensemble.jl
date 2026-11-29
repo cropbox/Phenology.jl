@@ -82,6 +82,12 @@ end
     @test reweight(events, (:a, :b))((a = 2, b = 3)) == events.dos
     @test normalize(events, season; from = :dos) == normalize(events, season; from = :event_time)
     @test_throws r"outside season" normalize(DataFrame(year = [2021], dos = [nextfloat(6.0)]), season)
+
+    # Each tiny third vote moves the correctly rounded mean one float inside the endpoint.
+    predict = reweight(DataFrame(a = [6, 3], b = [6, 3], c = [5, 4]), (:a, :b, :c))
+    @test first(predict((a = 2, b = 5, c = 4.5e-15))) == prevfloat(6.0) * u"d"
+    @test last(predict((a = 2, b = 9, c = 3e-15))) == nextfloat(3.0) * u"d"
+    @test predict((a = 1, b = 1, c = 2)) == [5.5, 3.5]u"d"
 end
 
 @testset "independent fits, weighted event and clock" begin

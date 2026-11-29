@@ -102,7 +102,7 @@ function _prepare_temperature(weather, first_time, last_time, step)
         ))
         missing = setdiff(expected, table.time)
         isempty(missing) || throw(ArgumentError(
-            "temperature forcing is missing $(first(missing)); " *
+            "temperature forcing is missing $(first(missing)) (season $(year(last_time))); " *
             "every simulation time must occur once",
         ))
         extra = setdiff(table.time, expected)
@@ -118,7 +118,7 @@ function _prepare_temperature(weather, first_time, last_time, step)
     table.temperature = map(table.time, table.temperature) do time, temperature
         label = daily ? Date(time) : time
         ismissing(temperature) && throw(ArgumentError(
-            "temperature forcing is missing a value at $label",
+            "temperature forcing is missing a value at $label (season $(year(last_time)))",
         ))
 
         value, reason = _celsius(temperature, label)

@@ -317,6 +317,21 @@ function _fittedconfig(S, config, fitted)
     )
 end
 
+# Unwrap plain input errors only. Keep mixed failures and nested causes intact.
+function _calibration_input_error(err)
+    err isa CompositeException || return nothing
+    messages = String[]
+    for failure in err
+        failure isa TaskFailedException || return nothing
+        stack = current_exceptions(failure.task; backtrace = false)
+        length(stack) == 1 || return nothing
+        cause = only(stack).exception
+        cause isa ArgumentError || return nothing
+        push!(messages, cause.msg)
+    end
+    isempty(messages) ? nothing : ArgumentError(join(sort!(unique!(messages)), '\n'))
+end
+
 """
     calibrate(Model, seasons_or_years, observations; parameters, config = (),
               penalty = nothing, seed = 0, kwargs...) -> Cropbox.Config
@@ -370,17 +385,17 @@ function calibrate(
     bounds = _modelconfig(S, parameters; purpose = "calibration parameters")
     length(bounds) == 1 && haskey(bounds, nameof(S)) && !isempty(bounds[nameof(S)]) ||
         throw(ArgumentError("calibration parameters must be nonempty bounds for $S"))
-    fitted = Cropbox.calibrate(
-        S,
-        observed,
-        configs;
-        index = :year,
-        target = :dos,
-        parameters = bounds,
-        metric = _eventloss(penalty, configs),
-        stop = :stop,
-        snap = :stop,
-        kwargs...,
-    )
+    fitted = try
+        Cropbox.calibrate(
+            S, observed, configs; index = :year, target = :dos, parameters = bounds,
+            metric = _eventloss(penalty, configs), stop = :stop, snap = :stop, kwargs...,
+        )
+    catch err
+        input_error = _calibration_input_error(err)
+        isnothing(input_error) && rethrow()
+        input_error
+    end
+    # Throw outside the catch so the original worker trace is not printed as a cause.
+    fitted isa ArgumentError && throw(fitted)
     _fittedconfig(S, first(configs), fitted)
 end

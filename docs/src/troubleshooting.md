@@ -2,13 +2,17 @@
 
 | Symptom | Check first |
 |:---|:---|
-| `temperature forcing is missing … (season …)` | Check the reported season and timestamp, including the last simulation boundary and its time zone. Supply one temperature per clock boundary or explicitly resample. |
-| Missing or duplicate requested observation years | Check one observation per season after selecting the site, cultivar, event stage and quality policy. |
-| Ambiguous event coordinate or out-of-window event | Use `normalize(table, seasons; from = :date)` for the intended coordinate; use the actual civil date for a preceding-year event. |
-| `reached = false` | Check `parameters_valid`, `start_covered`, `started` and (`UN` only) `cutoff_covered`. If these are valid, inspect the trajectory and requirement before widening the window. |
-| RMSE is `NaN` or fewer points appear than requested | Compare unique year keys first; count `reached` before selecting finite pairs. `missing` observations and unreached simulations require different decisions. |
-| `normalize` is ambiguous after importing LinearAlgebra | Qualify the observation function as `Phenology.normalize`. |
-| A graphical figure does not appear in a terminal | `display(figure)` shows the current backend. Choose `backend = :Makie` when constructing a graphical figure. |
+| Missing temperature | Check the reported date, zone and final clock boundary. |
+| Missing or duplicate years | Select one observation per site, cultivar, stage and season. |
+| Ambiguous or out-of-window date | Select the event column; check its civil year. |
+| `reached = false` | Inspect the start flags and heat requirement. |
+| `NaN` RMSE or fewer points | Match year keys; count reached seasons before filtering. |
+| Ambiguous `normalize` | Call `Phenology.normalize` if LinearAlgebra is also loaded. |
+| Text plot in a terminal | Set `backend = :Makie` for a graphical figure. |
+
+For a weather gap, supply a value at the missing boundary or [resample explicitly](weather.md). For a preceding-year event, use its actual civil date and select it with `from = :date` in `normalize`.
+
+For a missed event, request the diagnostic flags. With `UN` also check `cutoff_covered`. If valid, inspect the trajectory before widening the season.
 
 ```julia
 estimate(GD, seasons; config,

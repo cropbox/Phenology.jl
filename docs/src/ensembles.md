@@ -52,10 +52,12 @@ simulate(TwoFits, season; config, target = [:early_heat => "early.forcing", :n_r
 
 | Choice | Rule |
 |:---|:---|
-| `aggregation = :mean` (default) | Relative weights; equal positive weights give the arithmetic mean. |
-| `aggregation = :median` | Equal positive votes; zero excludes a member. An even number gives the midpoint of the central two. |
-| `require_all = true` (default) | Every positive-weight member must reach. Otherwise `dos` is `NaN` and `event_time` is `missing`. |
-| `require_all = false` | If some members do not reach, wait for the season end, then use the votes that arrived. No votes means no forecast. |
+| `aggregation = :mean` | Weighted mean (default) |
+| `aggregation = :median` | Median of equally weighted votes |
+| `require_all = true` | All positive-weight members must reach (default) |
+| `require_all = false` | At season end, use the votes that arrived if any are missing |
+
+Zero weight excludes a vote. Equal weights give the arithmetic mean; an even number of votes gives the midpoint for the median. With no valid forecast, `dos` is `NaN` and `event_time` is `missing`.
 
 Events at days 100, 101 and 120 have mean **107** and median **101**. Set the rule in the *parent's configuration*, not as an `estimate` keyword. Report `n_reached`, `n_members` and, for unequal weights, `weight_coverage`. A zero-weight child still runs and still needs weather.
 
@@ -78,4 +80,4 @@ DataFrame(equal = predict(), weighted = predict((early = 3, late = 1)),
     median = predict(; aggregation = :median))
 ```
 
-A finite date is final; a non-arrival (`NaN`) is final only at the horizon. See [OrchardBloom: fit members and weights](orchard.md) for separate calibration and validation years with 14 members.
+A finite date is final; a non-arrival (`NaN`) is final only at the horizon. The [multi-model orchard example](orchard.md) fits members and weights on separate years, then validates on new seasons.

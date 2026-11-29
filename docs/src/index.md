@@ -4,8 +4,9 @@ Predict one developmental event per season from temperature and a model's requir
 
 [![Optional calibration, seasonal prediction and validation using observed dates.](assets/diagrams/user-flow.svg)](assets/diagrams/user-flow.svg)
 
-1. [Install the example environment](installation.md), then work through the [Quick start](quickstart.md).
-2. [Choose a model](models.md) by the biological process and event you want to predict.
-3. [Prepare weather](weather.md) or [retrieve observations](data.md) for your own site and seasons.
-4. [Build an ensemble](ensembles.md) with mean, median or fitted weights.
-5. [Plot predictions and validation errors](visualization.md), or look up the [table conventions](interfaces.md) and [public API](reference.md).
+- [Quick start](quickstart.md): predict, fit and validate with synthetic weather. [Set up the examples](installation.md).
+- [Choose a model](models.md), [prepare weather](weather.md) or [download site data](data.md).
+- [Build an ensemble](ensembles.md) or run the [multi-model orchard forecast](orchard.md).
+- [Plot validation errors](visualization.md) or [explore parameter sensitivity](sensitivity.md).
+
+[Table conventions](interfaces.md) · [Public API](reference.md)

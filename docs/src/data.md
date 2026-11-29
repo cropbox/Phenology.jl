@@ -2,11 +2,13 @@
 
 Call `retrieve` when you need data. The examples below make live requests; the rest of the manual runs offline. A provider failure is reported as an error. Keep any saved observations outside the package and record the query, access date and provider terms.
 
-| Source tag | Selection | Returned data | Access |
-|:---|:---|:---|:---|
-| [`NASAPower`](@ref) | Latitude/longitude and inclusive `Date` bounds | Daily mean 2 m air temperature | No account/key |
-| [`KMAASOS`](@ref) | Station and inclusive calendar dates or hourly timestamps (KST) | Hourly station air temperature | API Hub key with ASOS access |
-| [`JMAPhenology`](@ref) | Station, item code, and inclusive integer years | Annual event month/day and source remarks | No account/key |
+| Source | Select by | Returns |
+|:---|:---|:---|
+| [`NASAPower`](@ref) | Location, dates | Daily mean air temperature (2 m) |
+| [`KMAASOS`](@ref) | Station, dates or hours | Hourly station temperature (KST) |
+| [`JMAPhenology`](@ref) | Station, item, years | Event month/day and remarks |
+
+Bounds are inclusive. POWER and JMA need no key; KMA needs an API Hub key with ASOS access.
 
 Choose bounds at the source's resolution: a `Date` selects the whole reporting day at POWER or KMA; only hourly KMA can narrow it to a particular hour. JMA selects *nominal years*, not occurrence dates. These are query bounds: a `date` in a weather or event table labels one row, and a season's `stop` is its terminal clock boundary. See [Tables and time](interfaces.md).
 
@@ -15,6 +17,8 @@ Choose bounds at the source's resolution: a `Date` selects the whole reporting d
 The complete example below selects five standard-species Tokyo records, fits a heat requirement on 2016–2018 and scores predictions on 2019–2020. NASA POWER provides gridded weather, not temperatures measured beside the reference tree. Run it where you have internet access; current downloads determine the output.
 
 ```julia
+using Dates, Phenology
+
 recorded = retrieve(JMAPhenology; station = 662, item = 5, start = 2016, stop = 2020)
 met = retrieve(NASAPower; latitude = 35.69, longitude = 139.75,
     start = Date(2016, 1, 1), stop = Date(2020, 5, 31), time_standard = :lst)
@@ -36,12 +40,14 @@ Markdown.parse("```julia\n" * source * "\n```")
 
 JMA's `year` is nominal: a preceding December event can be filed under the following year. The source gives `monthday` but no occurrence-year offset. Resolve winter dates independently, rather than assigning them to the nominal year. Keep unavailable records (`status = :missing`) distinct from a model failing to reach. [JMA station and item list](https://www.data.jma.go.jp/sakura/data/download_ruinenchi.html) · [file specification](https://www.data.jma.go.jp/sakura/data/ruinenchi/format_ruinenchi.pdf).
 
-| JMA remark | Meaning | Adapter treatment |
+| JMA remark | Record type | `status` |
 |:---|:---|:---|
-| 0 with value 0 | Missing, outside observation scope, or otherwise unavailable | `doy = missing`, `status = :missing`; **not** confirmed non-occurrence |
-| 3 / 4 | Records excluded from JMA statistics, on grounds / nearby | Keep numeric day, mark `:excluded` |
-| 6 / 7 | Substitute species/item, on grounds / nearby | Keep numeric day, mark `:present` |
-| 8 / 9 | Standard species/item, on grounds / nearby | Keep numeric day, mark `:present` |
+| 0 with value 0 | Unavailable | `:missing` |
+| 3 / 4 | Excluded from JMA statistics | `:excluded` |
+| 6 / 7 | Substitute species/item | `:present` |
+| 8 / 9 | Standard species/item | `:present` |
+
+For paired codes, the first means on the grounds and the second nearby. These pairs retain their numeric day. An unavailable record has `doy = missing`; it does not confirm the event failed to occur.
 
 ## Korean station weather
 

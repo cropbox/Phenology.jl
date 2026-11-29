@@ -20,14 +20,14 @@ for model in sort!(models; by = nameof)
     name = nameof(model)
     long = Cropbox.parameters(model)[name]
     short = Cropbox.parameters(model; alias = true)[name]
-    println(io, "## ", name, "\n\n| Parameter | Alias | Default |\n|:---|:---|---:|")
+    println(io, "## ", name, "\n\n| Alias | Parameter = default |\n|:---|:---|")
     rows = sort!(collect(zip(long, short)); by = row -> first(first(row)))
     for ((parameter, value), (alias, short_value)) in rows
         parameter in (:year, :season_start, :weather) && continue
         @assert isequal(value, short_value)
         symbol = alias == parameter ? "—" : string('`', alias, '`')
         default = ismissing(value) ? "depends on configuration" : string(value)
-        println(io, "| `", parameter, "` | ", symbol, " | ", default, " |")
+        println(io, "| ", symbol, " | `", parameter, "` = ", default, " |")
     end
     println(io)
 end

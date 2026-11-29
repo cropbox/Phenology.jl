@@ -2,42 +2,32 @@
 
 # Phenology.jl
 
-Predict budbreak and bloom from temperature records with 19 [Cropbox](https://github.com/cropbox/Cropbox.jl) models. Use the same calls for a calendar baseline, growing degree days, chilling–forcing models, or hourly PhenoFlex.
+[![Development documentation](https://img.shields.io/badge/docs-dev-blue.svg)](docs/src/index.md) [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/cropbox/Phenology.jl/main?urlpath=lab/tree/examples/tutorial.ipynb)
 
-Phenology.jl is licensed under the [MIT License](LICENSE).
+Predict budbreak and bloom from temperature records. Fit individual [Cropbox](https://github.com/cropbox/Cropbox.jl) models to observed dates or combine their forecasts in a multi-model ensemble.
 
-## Install and run from a checkout
+Install in Julia with `]add Phenology` after registration. For now, use [a checkout](docs/src/installation.md).
 
-From the repository root, start Julia and run:
+## When will it bloom?
 
-```julia
-using Pkg
-Pkg.activate("examples")
-Pkg.instantiate()
-```
-
-This uses the checked-out Phenology source. See the `[compat]` section of [Project.toml](Project.toml) for supported Julia and Cropbox versions. In later sessions, start `julia --project=examples`.
-
-## Predict a bloom date
+Fetch daily temperatures near Tokyo from NASA POWER and predict bloom with a growing degree-day model. The example needs internet access, but no API key.
 
 ```julia
-using Cropbox, DataFrames, Dates, Phenology
+using Dates, Phenology
 
-dates = Date(2019, 10, 1):Day(1):Date(2020, 5, 31)
-weather = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
-estimate(GD, 2020; config = (; weather, Tb = 5, Rd = 100), target = [:date, :dos, :reached])
+weather = retrieve(NASAPower; latitude = 35.69, longitude = 139.75,
+    start = Date(2019, 10, 1), stop = Date(2022, 5, 31))
+bloom = estimate(GD, 2020:2022; config = (; weather, Tb = 5, Rd = 100),
+    target = [:date, :dos, :reached])
+visualize(bloom, :year, :dos; kind = :scatterline, ylab = "Bloom day of season")
 ```
 
-The event occurs on **21 January 2020** (`dos = 113 d`, `reached = true`). Starting on 1 January, each 10 °C day adds 5 degree-days above the 5 °C base. The season clock starts earlier, on 1 October.
+Read the date as predicted bloom only when `reached` is true. These illustrative settings require 100 degree-days above 5 °C.
 
-| What would you like to do? | Start here |
-|---|---|
-| Estimate, calibrate, and validate a model | [Quick start](docs/src/quickstart.md) |
-| Choose a model or look up a parameter | [Model guide](docs/src/models.md) · [Parameter defaults](docs/src/parameters.md) |
-| Download or prepare inputs | [Data sources](docs/src/data.md) · [Table and time conventions](docs/src/interfaces.md) |
-| Combine member predictions or fit ensemble weights | [Ensemble guide](docs/src/ensembles.md) · [14-member orchard example and forecast API](docs/src/orchard.md) |
-| Compare observations and predictions | [Validation plots](docs/src/visualization.md) |
+## What changes the prediction?
 
-[Browse the manual](docs/src/index.md) or open the [quick-start notebook](examples/tutorial.ipynb). Start offline with synthetic inputs; the [download example](docs/src/data.md) requests provider data on demand. No observational datasets are distributed with the package.
+<a href="docs/src/sensitivity.md"><img src="docs/src/assets/forcing-sweep.png" alt="Predicted bloom day by base temperature and heat requirement. Higher values of either delay bloom." width="560"></a>
 
-[![Launch notebook on Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/cropbox/Phenology.jl/main?urlpath=lab/tree/examples/tutorial.ipynb) · [Run the notebook locally](docs/src/installation.md)
+In this synthetic season held at 12 °C, raising the base temperature and heat requirement moves predicted bloom from 10 January to 2 February. [Run the parameter sweep](docs/src/sensitivity.md).
+
+[Calibrate and validate](docs/src/quickstart.md) · [Multi-model orchard forecasts](docs/src/orchard.md) · [MIT license](LICENSE)

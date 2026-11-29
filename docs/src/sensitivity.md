@@ -15,12 +15,16 @@ nothing # hide
 config = @config(input, configure(GD, 2020), GD => (Ds = 0,))
 figure = visualize(GD, :Tb, :Rd, :dos; config,
     xstep = GD => :Tb => [3, 5, 7], ystep = GD => :Rd => [80, 120, 160],
+    xlim = (2, 8), ylim = (60, 180),
+    xlab = "Base temperature", ylab = "Heat requirement", zlab = "Day of season",
     stop = :stop, snap = :stop)
-Cropbox.writeimage("forcing-sweep.svg", figure) # hide
+Cropbox.writeimage("assets/forcing-sweep.png", figure; px_per_unit = 2) # hide
 nothing # hide
 ```
 
-![A three-by-three sweep shows predicted event day as both base temperature and the heat requirement vary. The color scale is day of season.](forcing-sweep.svg)
+![Season day of bloom for combinations of base temperature and heat requirement at a constant 12 °C.](assets/forcing-sweep.png)
+
+At a 3 °C base and 80 degree-days, bloom falls on 10 January (season day 102). At 7 °C and 160 degree-days, it falls on 2 February (day 125).
 
 Cropbox's `analyze` can use the same model, weather, and season. Morris
 screening runs new simulations and returns a summary table plus the raw

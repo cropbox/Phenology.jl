@@ -2,20 +2,24 @@
 
 A forcing model applies a response to temperature and accumulates it until a requirement is reached. Increasing a heat requirement and changing the response curve are different hypotheses. With a daily model, degree-days use temperature excess in kelvins multiplied by elapsed days; a normalized response instead accumulates effective development days.
 
-| Alias | Model | Equation | Start and event |
-|:---|:---|:---|:---|
-| `GD` | [`DegreeDay`](@ref) | ``g(T)=\max(T-T_b,0)`` | `January 1 + Ds`; ``\sum g\Delta t\ge R_d`` |
-| `GDD` | [`CappedDegreeDay`](@ref) | ``g(T)=\max(\min(T,T_o)-T_b,0)`` | `season_start + Ds`; ``\sum g\Delta t\ge R_g`` |
-| `SF` | [`SigmoidForcing`](@ref) | ``f(T)=\max(L(T),L(0))/\mathrm d``, ``L(T)=[1+\exp(S_t(T-T_b))]^{-1}`` | `January 1 + Ds`; ``\sum f\Delta t\ge R_d`` |
-| `UF` | [`UniForc`](@ref) | ``f(T)=[1+\exp(b(T-c))]^{-1}/\mathrm d`` | `January 1 + Ds`; ``\sum f\Delta t\ge F_r`` |
-| `BF` | [`BetaForcing`](@ref) | normalized cardinal-temperature beta response | `January 1 + Ds`; ``\sum f\Delta t\ge R_g`` |
-| `DTS` | [`StandardTemperature`](@ref) | ``f(T)=\exp[E_a(T-T_s)/(RTT_s)]/\mathrm d``, absolute temperatures | `January 1 + Ds`; ``\sum f\Delta t\ge R_d`` |
-| `TP` | [`ThermalPeriod`](@ref) | ``\sum_{j=d-D_n}^{d-1}\max(T_j-T_b,0)\Delta t`` | first complete window at or above ``R_d`` |
-| `MPTS` | [`MinimumPeriodThermalSum`](@ref) | cumulative ``\sum\max(T-T_b,0)\Delta t`` plus elapsed period | `season_start + Ds`; period ``\ge D_n`` **and** heat ``\ge R_d`` |
+| Model | Response | Target |
+|:---|:---|:---|
+| [`GD`](@ref DegreeDay) | ``\max(T-T_b,0)`` | `Rd` |
+| [`GDD`](@ref CappedDegreeDay) | ``\max(\min(T,T_o)-T_b,0)`` | `Rg` |
+| [`SF`](@ref SigmoidForcing) | Logistic with a floor at 0 °C | `Rd` |
+| [`UF`](@ref UniForc) | Logistic without a floor | `Fr` |
+| [`BF`](@ref BetaForcing) | Cardinal-temperature beta curve | `Rg` |
+| [`DTS`](@ref StandardTemperature) | Modified Arrhenius rate | `Rd` |
+| [`TP`](@ref ThermalPeriod) | Heat in the last `Dn` full days | `Rd` |
+| [`MPTS`](@ref MinimumPeriodThermalSum) | All heat since start | `Rd` and `Dn` |
+
+The start offset `Ds` is relative to 1 January except for `GDD` and `MPTS`, which count from the season start. The event occurs when accumulated forcing reaches the requirement. `TP` counts only a complete window; `MPTS` also requires a minimum elapsed time.
+
+For `SF`, the daily response is ``\max(L(T),L(0))`` with ``L(T)=[1+\exp(S_t(T-T_b))]^{-1}``. For `UF` it is ``[1+\exp(b(T-c))]^{-1}``; for `DTS` it is ``\exp[E_a(T-T_s)/(RTT_s)]``, with absolute temperatures.
 
 ## How does warming change the instantaneous response?
 
-Run six models on the same temperature ramp, −5 to 35 °C in 1 °C steps. Plot the model's own `forcing_rate`, not a second implementation of its equation. `stop = 40` keeps the whole ramp even if a model reaches its event earlier.
+Compare models on the same temperature ramp, −5 to 35 °C in 1 °C steps. Plot each model's own `forcing_rate`. `stop = 40` keeps the whole ramp even if a model reaches its event earlier.
 
 ```@example ramp
 using Cropbox, DataFrames, Dates, Phenology

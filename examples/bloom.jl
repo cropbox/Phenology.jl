@@ -55,7 +55,7 @@ comparison = innerjoin(
     select(estimated, :year, :dos => :estimated); on = :year, validate = (true, true),
 )
 figure = visualize(comparison, :year, [:observed, :estimated];
-    names = ["Observed", "Estimated"], kind = :scatterline, ylab = "Day of season")
+    kind = :scatterline, ylab = "Day of season")
 
 trajectory = simulate(
     BudbreakBloom, 2015;

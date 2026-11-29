@@ -1,12 +1,12 @@
-# OrchardBloom: fit members and weights
+# Multi-model orchard forecasts
 
-This user-defined example combines 13 daily members with hourly PhenoFlex via [`HourlyMember`](@ref). Start with the [two-member guide](ensembles.md) for the system declaration. All weather and observations here are synthetic.
+`OrchardBloom` combines daily models with hourly PhenoFlex via [`HourlyMember`](@ref). Fit the members, tune their weights, then forecast new seasons. The weather and observations here are synthetic. See the [ensemble guide](ensembles.md) for the system declaration.
 
-| Seasons | Fit | Keep fixed |
+| Seasons | Task | Reuse |
 |:---|:---|:---|
-| 2012–2015 | One parameter per member | Each member's own clock |
-| 2016–2020 | Relative weights | Member fits and one saved forecast table |
-| 2021–2023 | Nothing | Forecast with frozen parameters and weights before joining validation observations |
+| 2012–2015 | Fit each member | Native time steps |
+| 2016–2020 | Fit weights | Saved member forecasts |
+| 2021–2023 | Validate | Fixed fits and weights |
 
 ```@example orchard
 using Cropbox, DataFrames, Phenology

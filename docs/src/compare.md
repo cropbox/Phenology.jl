@@ -13,7 +13,7 @@ members = estimate((GD => (Tb = 5, Rd = 100), DTS => (Ts = 10, Ea = 0, Rd = 30))
 @assert all(m -> sort(m.year) == years, groupby(members, :model)) # hide
 ensemble = combine(groupby(members, :year), :dos => mean => :dos, :reached => all => :reached)
 figure = visualize(members, :year, :dos; group = :model, kind = :scatterline,
-    xlab = "Year", ylab = "Day of season")
+    ylab = "Day of season")
 visualize!(figure, ensemble, :year, :dos; kind = :scatterline, name = "Mean")
 Cropbox.writeimage("member-estimates.svg", figure) # hide
 nothing # hide

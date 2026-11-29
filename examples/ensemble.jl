@@ -21,7 +21,7 @@ ensemble = combine(
     :reached => all => :reached,
 )
 figure = visualize(members, :year, :dos; group = :model,
-    kind = :scatterline, names = ["GD", "DTS"], ylab = "Day of season")
+    kind = :scatterline, ylab = "Day of season")
 visualize!(figure, ensemble, :year, :dos; kind = :scatterline, name = "Mean")
 
 # Both members are GD. Tag each illustrative heat requirement alongside its parameters.

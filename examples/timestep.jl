@@ -21,5 +21,5 @@ comparison = vcat(results...)
 println(comparison)
 
 # Clock units and error units are independent; no manual hours-to-days factor.
-visualize(comparison, :step, :rmse; kind = :scatter,
-    xunit = u"hr", yunit = u"hr", xlab = "Update interval", ylab = "Event error")
+visualize(comparison, :step, :rmse; xunit = u"hr", yunit = u"hr",
+    xlab = "Update interval", ylab = "Event error")

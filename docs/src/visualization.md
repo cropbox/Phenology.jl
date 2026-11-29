@@ -50,4 +50,4 @@ nothing # hide
 
 ![Observed and predicted day of season on the same scale; above the diagonal is late.](parity.svg)
 
-Match by year rather than row order. Check unique keys and the intended cohort first; only finite pairs are visible on a parity plot. If every season is unreached, report coverage explicitly and give `xlim` and `ylim` if you want an empty panel. In a terminal, `visualize` defaults to a text plot; request `backend = :Makie` when you need a graphical file. See [Cropbox visualization](https://cropbox.github.io/Cropbox.jl/stable/reference/visualization/).
+Match by year rather than row order. Check unique keys and the intended cohort first; only finite pairs are visible on a parity plot. If every season is unreached, report coverage explicitly and give `xlim` and `ylim` if you want an empty panel. For graphical output in a terminal, see [Troubleshooting](troubleshooting.md) or the [Cropbox visualization guide](https://cropbox.github.io/Cropbox.jl/stable/reference/visualization/).

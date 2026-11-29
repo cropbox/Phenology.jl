@@ -12,9 +12,9 @@ trajectory = simulate(
     target = [:T, :forcing_rate, :forcing, :forcing_requirement, :reached],
 )
 figure = visualize(trajectory, :date, [:forcing, :forcing_requirement];
-    kind = :line, names = ["Accumulated", "Required"], xlab = "Date", ylab = "Forcing")
+    kind = :line, ylab = "Forcing")
 if last(trajectory.reached)
-    visualize!(figure, last(trajectory, 1), :date, :forcing; kind = :scatter, name = "Event")
+    visualize!(figure, last(trajectory, 1), :date, :forcing; name = "Event")
 end
 
 println(trajectory)

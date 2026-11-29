@@ -2,17 +2,19 @@
 
 Chilling can control **when** heat accumulation starts, **how much** of the current heat counts, or **how much heat** is required for an event. A different chill response curve alone does not explain the differences between sequential and parallel models.
 
-| Alias | Model | Chilling response | Forcing response | Coupling |
-|:---|:---|:---|:---|:---|
-| `CF` | [`ChillingForcing`](@ref) | signed linear | signed linear | two stages; forcing directly to target |
-| — | [`BudbreakBloom`](@ref) | signed linear | signed linear | two stages; forcing split at budbreak, final event is bloom |
-| `UC` | [`UniChill`](@ref) | Chuine three-parameter logistic | Chuine two-parameter logistic | release gates forcing |
-| `UN` | [`Unified`](@ref) | Chuine three-parameter logistic | Chuine two-parameter logistic | chilling at fixed `tc` lowers ``F^*`` |
-| `SQ` | [`TriangularSequential`](@ref) | triangular | degree-days | release gates forcing |
-| `PA` | [`TriangularParallel`](@ref) | triangular | degree-days | weight rises from ``C_i`` to 1 |
-| `SM` | [`BetaSequential`](@ref) | beta | logistic | release gates forcing |
-| `PM` | [`BetaParallel`](@ref) | beta | logistic | weight rises from ``K_m`` to 1 |
-| `AM` | [`Alternating`](@ref) | binary chill days | degree-days | chill lowers the heat requirement |
+| Model | Chill / heat response | How chill affects heat |
+|:---|:---|:---|
+| [`CF`](@ref ChillingForcing) | Signed linear / signed linear | Gates forcing to the target |
+| [`BudbreakBloom`](@ref) | Signed linear / signed linear | Gates forcing; budbreak then bloom |
+| [`UC`](@ref UniChill) | Logistic / logistic | Gates forcing |
+| [`UN`](@ref Unified) | Logistic / logistic | Chill at `tc` lowers the requirement |
+| [`SQ`](@ref TriangularSequential) | Triangular / degree-days | Gates forcing |
+| [`PA`](@ref TriangularParallel) | Triangular / degree-days | Weight rises from ``C_i`` to 1 |
+| [`SM`](@ref BetaSequential) | Beta / logistic | Gates forcing |
+| [`PM`](@ref BetaParallel) | Beta / logistic | Weight rises from ``K_m`` to 1 |
+| [`AM`](@ref Alternating) | Chill days / degree-days | Lowers the heat requirement |
+
+`CF` and `BudbreakBloom` are both two-stage models; budbreak is a threshold within the forcing stage. `UC` and `UN` use Chuine's three-parameter chill and two-parameter heat responses.
 
 ## Which models differ only in their coupling?
 
@@ -38,7 +40,7 @@ direct = simulate(CF, season; config = (; shared..., Rf = 20), target = :forcing
 split_run = simulate(BudbreakBloom, season; config = (; shared..., Rd = 10),
     target = [:quiescence, :development, :budbreak])
 fig = visualize(direct, :date, :forcing; kind = :scatterline, name = "CF: total",
-    xlim = extrema(split_run.date), xlab = "Date", ylab = "Accumulated heat")
+    xlim = extrema(split_run.date), ylab = "Accumulated heat")
 visualize!(fig, split_run, :date, [:quiescence, :development]; kind = :scatterline,
     linestyle = [:dash, :dot], names = ["To budbreak", "After budbreak"])
 budbreak = split_run.date[findfirst(split_run.budbreak)]
@@ -71,9 +73,7 @@ sq = simulate(SQ, season; config = common, target = :forcing)
 pa = simulate(PA, season; config = (; common..., Ci = 0.25), target = :forcing)
 @assert sq.date == pa.date && (sq.forcing[4], pa.forcing[4]) == (0u"K*d", 9u"K*d") # hide
 heat = DataFrame(date = sq.date, SQ = sq.forcing, PA = pa.forcing)
-fig = visualize(heat, :date, [:SQ, :PA]; kind = :scatterline,
-    linestyle = [:dash, :solid],
-    names = ["Sequential (SQ)", "Parallel (PA)"], xlab = "Date", ylab = "Accumulated heat")
+fig = visualize(heat, :date, [:SQ, :PA]; kind = :scatterline, ylab = "Accumulated heat")
 Cropbox.writeimage("sequential-parallel.svg", fig) # hide
 nothing # hide
 ```

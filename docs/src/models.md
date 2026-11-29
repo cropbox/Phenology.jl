@@ -2,15 +2,15 @@
 
 Match the event definition and the data you can supply before comparing fit. A degree-day threshold calibrated for budbreak is not automatically a full-bloom threshold.
 
-| Question | Start with | What does the comparison test? |
-|:---|:---|:---|
-| Does temperature add information beyond the seasonal calendar? | [`FixedDelay`](@ref) versus [`DegreeDay`](@ref) (`GD`) | Fixed elapsed time versus accumulated heat. Use the same season origin. |
-| Does development slow at high temperature or depend on recent warmth? | [Forcing-only models](forcing.md) | Caps, optima, sigmoid responses, standard-temperature days, moving windows and minimum durations. |
-| Must buds experience enough cold before warmth counts? | [Chilling–forcing models](chilling.md) | Release gates, concurrent forcing or a heat requirement that drops with chill. |
-| Is an intermediate budbreak date needed as well as bloom? | [`BudbreakBloom`](@ref) versus [`ChillingForcing`](@ref) (`CF`) | A separate budbreak threshold within the forcing stage versus one heat sum. Both are two-stage chilling–forcing models. |
-| Can the run supply hourly temperatures for an interacting chill and heat response? | [PhenoFlex](phenoflex.md) | Hourly precursor, stable chill and chill-weighted heat rather than a single daily chill index. |
+| Question | Start with |
+|:---|:---|
+| Does warmth beat the calendar? | [`DegreeDay`](@ref) vs. [`FixedDelay`](@ref) |
+| Does the heat response saturate or depend on recent warmth? | [Forcing-only models](forcing.md) |
+| Does winter chill change how much heat counts? | [Chilling–forcing models](chilling.md) |
+| Do you need budbreak as well as bloom? | [`BudbreakBloom`](@ref) vs. [`ChillingForcing`](@ref) |
+| Do chill and heat interact at an hourly step? | [PhenoFlex](phenoflex.md) |
 
-An [ensemble](ensembles.md) combines event dates from a chosen pool and is not counted as another individual model. The pool has **19 individual models**: one weather-free baseline, eight forcing-only models, nine chilling–forcing models and PhenoFlex. The 18 non-PF models use a daily reference step; `TP` specifically requires a one-day step. A different clock or daily mean can change both the date and the fitted parameters. None of these equations includes photoperiod, water stress or explicit dormancy induction.
+Use the same season origin when comparing the calendar baseline with temperature-driven models or [combining forecasts](ensembles.md). The default step is daily except for hourly PhenoFlex; `TP` requires a one-day step. Changing the clock or averaging the weather can change dates and fitted parameters. These models do not use photoperiod, water stress or explicit dormancy induction.
 
 A temperature assigned to an interval contributes to the state at the *next* boundary. In the following example an off-grid biological start makes that distinction visible.
 

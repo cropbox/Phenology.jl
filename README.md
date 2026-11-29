@@ -2,42 +2,43 @@
 
 # Phenology.jl
 
-Predict budbreak and bloom from temperature records with 19 [Cropbox](https://github.com/cropbox/Cropbox.jl) models. Use the same calls for a calendar baseline, growing degree days, chilling–forcing models, or hourly PhenoFlex.
+[![Development documentation](https://img.shields.io/badge/docs-dev-blue.svg)](docs/src/index.md) [![Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/cropbox/Phenology.jl/main?urlpath=lab/tree/examples/tutorial.ipynb)
 
-Phenology.jl is licensed under the [MIT License](LICENSE).
+Predict budbreak and bloom from temperature records. Fit individual [Cropbox](https://github.com/cropbox/Cropbox.jl) models to observed dates or combine their forecasts in a multi-model ensemble.
 
-## Install and run from a checkout
+Install in Julia with `]add Phenology` after registration. For now, use [a checkout](docs/src/installation.md).
 
-From the repository root, start Julia and run:
+## When will it bloom?
 
-```julia
-using Pkg
-Pkg.activate("examples")
-Pkg.instantiate()
-```
-
-This uses the checked-out Phenology source. See the `[compat]` section of [Project.toml](Project.toml) for supported Julia and Cropbox versions. In later sessions, start `julia --project=examples`.
-
-## Predict a bloom date
+Fetch daily gridded temperatures near Tokyo from [NASA POWER](docs/src/data.md#attribution-and-verification). From 1 January, the growing degree-day model counts heat above 5 °C until it reaches 100 degree-days. These thresholds are illustrative, not fitted to bloom observations.
 
 ```julia
-using Cropbox, DataFrames, Dates, Phenology
+using Dates, Phenology
 
-dates = Date(2019, 10, 1):Day(1):Date(2020, 5, 31)
-weather = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
-estimate(GD, 2020; config = (; weather, Tb = 5, Rd = 100), target = [:date, :dos, :reached])
+weather = retrieve(NASAPower; latitude = 35.69, longitude = 139.75,
+    start = Date(2012, 10, 1), stop = Date(2022, 5, 31))
+config = (; weather, Tb = 5, Rd = 100)
+bloom = estimate(GD, 2013:2022; config, target = [:date, :dos, :reached])
+visualize(bloom, :year, :dos; kind = :scatterline, ylab = "Bloom day of season")
 ```
 
-The event occurs on **21 January 2020** (`dos = 113 d`, `reached = true`). Starting on 1 January, each 10 °C day adds 5 degree-days above the 5 °C base. The season clock starts earlier, on 1 October.
+<img src="docs/src/assets/tokyo-bloom.png" alt="Predicted bloom day for ten Tokyo seasons, 2013–2022. The final three points fall on season days 141, 154, and 172." width="560">
 
-| What would you like to do? | Start here |
-|---|---|
-| Estimate, calibrate, and validate a model | [Quick start](docs/src/quickstart.md) |
-| Choose a model or look up a parameter | [Model guide](docs/src/models.md) · [Parameter defaults](docs/src/parameters.md) |
-| Download or prepare inputs | [Data sources](docs/src/data.md) · [Table and time conventions](docs/src/interfaces.md) |
-| Combine member predictions or fit ensemble weights | [Ensemble guide](docs/src/ensembles.md) · [14-member orchard example and forecast API](docs/src/orchard.md) |
-| Compare observations and predictions | [Validation plots](docs/src/visualization.md) |
+Each point is a prediction; day 1 is 1 October. The last three are **18 February 2020**, **3 March 2021**, and **21 March 2022**. For observed dates, see the [Tokyo cherry full-bloom example](docs/src/data.md#tokyo-cherry-full-bloom).
 
-[Browse the manual](docs/src/index.md) or open the [quick-start notebook](examples/tutorial.ipynb). Start offline with synthetic inputs; the [download example](docs/src/data.md) requests provider data on demand. No observational datasets are distributed with the package.
+## What if we change the base temperature?
 
-[![Launch notebook on Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/cropbox/Phenology.jl/main?urlpath=lab/tree/examples/tutorial.ipynb) · [Run the notebook locally](docs/src/installation.md)
+Take the last three seasons from above. Keep their weather and heat requirement fixed, and vary only the temperature above which the model counts heat:
+
+```julia
+settings = [GD => (; Tb) for Tb in 2:0.5:8]
+sweep = estimate(settings, last(bloom.year, 3); config, target = [:Tb, :dos])
+visualize(sweep, :Tb, :dos; group = :year, kind = :scatterline,
+    xlab = "Base temperature", ylab = "Bloom day of season")
+```
+
+<img src="docs/src/assets/tokyo-base-temperature.png" alt="Three season curves show later predicted bloom as the base temperature rises from 2 to 8 °C. At 5 °C they reproduce the first figure." width="560">
+
+At 5 °C each curve reproduces its prediction above. For 2022, raising the base from 2 to 8 °C moves bloom from **27 February to 9 April**. To vary the heat requirement as well, see the [two-parameter heatmap](docs/src/sensitivity.md).
+
+[Calibrate and validate](docs/src/quickstart.md) · [Multi-model orchard forecasts](docs/src/orchard.md) · [MIT license](LICENSE)

@@ -18,11 +18,9 @@ validation = leftjoin(members, rename(observed, :dos => :observed);
 validation.residual = validation.dos .- validation.observed
 
 coverage = combine(groupby(validation, :model), :reached => count => :reached, nrow => :requested)
-labels = ["$(r.model) ($(r.reached)/$(r.requested))" for r in eachrow(coverage)]
+labels = ["$(r.model): $(r.reached)/$(r.requested) reached" for r in eachrow(coverage)]
 figure = visualize(validation, :year, :residual; group = :model, names = labels,
-    kind = :scatterline, legend = "Model (reached/requested)", xlab = "Validation year",
-    ylab = "Predicted − observed", yunit = u"d", ylim = (-2, 2))
-visualize!(figure, 0u"d"; kind = :hline, name = "")
+    kind = :scatterline, ylab = "Predicted − observed", ylim = (-2, 2))
 
 if abspath(PROGRAM_FILE) == @__FILE__
     display(figure)

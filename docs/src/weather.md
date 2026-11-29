@@ -24,13 +24,12 @@ nothing # hide
 
 ```@example gaps
 points = DataFrame(hour = hour.(filled.time), temperature = coalesce.(filled.temperature, NaN))
-fig = visualize(points, :hour, :temperature; kind = :line, name = "",
+fig = visualize(points, :hour, :temperature; kind = :line,
     xlab = "Hour of day", ylab = "Temperature (°C)")
 observed = points[filled.resample_status .== :observed, :]
 repaired = points[filled.resample_status .== :interpolated, :]
-visualize!(fig, observed, :hour, :temperature; kind = :scatter, name = "Input")
-visualize!(fig, repaired.hour; kind = :vline, linestyle = :dot, name = "")
-visualize!(fig, repaired, :hour, :temperature; kind = :scatter, name = "Reconstructed")
+visualize!(fig, observed, :hour, :temperature; name = "Input")
+visualize!(fig, repaired, :hour, :temperature; name = "Reconstructed")
 Cropbox.writeimage("weather-gaps.svg", fig) # hide
 nothing # hide
 ```

@@ -2,7 +2,7 @@
 
 | Symptom | Check first |
 |:---|:---|
-| `temperature forcing is missing …` | Check the indicated instant, including the last simulation boundary, timestamp zone and update interval. Supply one temperature per boundary or explicitly resample. When Cropbox runs seasons in tasks, the specific message may be nested under a task error. |
+| `temperature forcing is missing …` | Check the reported time, time zone and step. Supply one temperature per boundary, including the last, or explicitly resample. For one season, `estimate` reports the error directly. For several, `configs[i]` identifies the failing season by its position in your input. |
 | Missing or duplicate requested observation years | Check one observation per season after selecting the site, cultivar, event stage and quality policy. |
 | Ambiguous event coordinate or out-of-window event | Use `normalize(table, seasons; from = :date)` for the intended coordinate; use the actual civil date for a preceding-year event. |
 | `reached = false` | Check `parameters_valid`, `start_covered`, `started` and (`UN` only) `cutoff_covered`. If these are valid, inspect the trajectory and requirement before widening the window. |

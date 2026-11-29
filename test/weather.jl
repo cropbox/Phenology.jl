@@ -391,21 +391,14 @@ end
             JSON.parse(response), Date(2020, 1, 1), Date(2020, 1, 1), 37.5, 127.0, :lst)
     end
 
-    # Retrieval preserves gaps; the existing forcing contract rejects them.
-    error = try
-        estimate(
-            GD, configure(PhenologyModel, 2020; start = (1, 1), stop = (1, 4));
-            config = (weather = table, Ds = 0, Tb = 5, Rd = 1),
-        )
-        nothing
-    catch error
-        error
-    end
-    @test !isnothing(error)
-    @test occursin(
-        "temperature forcing is missing a value at 2020-01-02",
-        sprint(showerror, error),
-    )
+    # Only the second season in this request has a gap.
+    seasons = [configure(GD, y; start = (1, 1), stop = (1, 4)) for y in (2021, 2020)]
+    gap = "temperature forcing is missing a value at 2020-01-02"
+    @test_throws ArgumentError gap estimate(GD, seasons[2]; config = (weather = table,))
+    complete = weather(Date(2021, 1, 1), Date(2021, 1, 4))
+    both = vcat(complete, select(table, :date, :temperature))
+    @test_throws ErrorException "configs[2]: ArgumentError: $gap" estimate(
+        GD, seasons; config = (weather = both,))
 
     # Invalid requests fail before any network call.
     @test_throws ArgumentError retrieve(

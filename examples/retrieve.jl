@@ -21,8 +21,10 @@ fitted = calibrate(GD, calibration_seasons, observations;
     optim = (MaxSteps = 40, TraceMode = :silent))
 estimated = estimate(GD, validation_seasons; config = (input, fixed, fitted))
 observed = normalize(observations, validation_seasons)
-rmse = evaluate(observed, estimated; index = :year, target = :dos, metric = :rmse)
+arrived = estimated[estimated.reached, :]
+rmse = isempty(arrived) ? missing : evaluate(semijoin(observed, arrived; on = :year), arrived;
+    index = :year, target = :dos, metric = :rmse)
 
 println("JMA observations: ", nrow(observations), "; calibration years: 2016–2018")
-println("validation 2019–2020: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")
+println("validation 2019–2020: reached $(nrow(arrived))/$(nrow(observed)), RMSE $rmse")
 (; recorded, observations, met, fitted, validation_observations = observed, estimated, rmse)

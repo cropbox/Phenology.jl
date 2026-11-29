@@ -12,7 +12,14 @@ Pkg.activate("examples")
 Pkg.instantiate()
 ```
 
-The first installation needs internet access. After that, `julia --project=examples` is enough. Continue with the [Quick start](quickstart.md).
+The first installation needs internet access. After that, run either example offline from the repository root:
+
+```sh
+julia --project=examples examples/estimate.jl
+julia --project=examples examples/calibrate.jl
+```
+
+The first prints predictions for two seasons; the second fits on earlier years and scores later ones. For the same workflow step by step, follow the [Quick start](quickstart.md). Only [the provider example](data.md) (`examples/retrieve.jl`) needs live data.
 
 ## Use Phenology in another project
 

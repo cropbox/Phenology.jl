@@ -231,21 +231,40 @@ include(joinpath(@__DIR__, "..", "examples", "orchard.jl"))
     @test trace.tick == [0, 24, 48, 72]
     @test trace.chilling ≈ pf.chilling[1:24:end]
     @test all(==(2u"d"), trace.gd[2:end])
-    service = Cropbox.Service(OrchardBloom; config = @config(inputs, season(OrchardBloom)), dashboard = :none)
-    request = Dict("index" => "year", "stop" => "stop", "snap" => "stop",
-        "target" => ["dos", "event_time", "n_reached", "pf.dos"],
-        "config" => Dict("OrchardBloom" => Dict(string(k) => v for (k, v) in pairs(weights))))
-    status, _, body = Cropbox.respond(service, "POST", "/api/simulate", JSON.json(request))
-    @test status == 200
-    @test only(JSON.parse(body)["rows"]) == [2020, 2.625, "2020-01-02T15:00:00+00:00", 2, 3.25]
-    median_params = merge(request["config"]["OrchardBloom"],
-        Dict("aggregation" => Dict("type" => "Symbol", "value" => "median")))
-    median_request = merge(request, Dict("config" => Dict("OrchardBloom" => median_params)))
-    status, _, body = Cropbox.respond(service, "POST", "/api/simulate", JSON.json(median_request))
-    @test status == 200 && only(JSON.parse(body)["rows"])[2] == 2.625
-    strict_request = filter(p -> first(p) != "config", request)
-    status, _, body = Cropbox.respond(service, "POST", "/api/simulate", JSON.json(strict_request))
-    @test status == 200 && only(JSON.parse(body)["rows"])[2:3] == [nothing, nothing]
+    @testset "forecast API uses the same terminal event as estimate" begin
+        fields = ["event_time", "reached", "n_reached", "n_members", "weight_coverage", "dos", "pf.dos"]
+        defaults = (index = "year", stop = "stop", snap = "stop", target = fields)
+        service = Cropbox.Service(OrchardBloom; config = (config, season(OrchardBloom)),
+            request_defaults = defaults, dashboard = :none)
+        function post(request)
+            status, _, body = Cropbox.respond(service, "POST", "/api/simulate", JSON.json(request))
+            reply = JSON.parse(body)
+            @test status == 200 && reply["status"] == "ok"
+            columns = reply["columns"]
+            labels = [c["name"] for c in columns]
+            @test labels == ["year"; fields]
+            @test only(c["unit"] for c in columns if c["name"] == "dos") == "d"
+            Dict(zip(labels, only(reply["rows"])))
+        end
+        event = post((;))
+        @test event["year"] == pair.year && event["event_time"] == string(pair.event_time)
+        @test event["reached"] === true && event["n_reached"] == event["n_members"] == 2
+        @test event["weight_coverage"] == 1
+        @test event["dos"] * u"d" == pair.dos && event["pf.dos"] * u"d" == pair.pf
+        third = (w_fd = 1,)
+        mean3 = post((config = (; OrchardBloom = third),))
+        median_params = (; third..., aggregation = (type = "Symbol", value = "median"))
+        median3 = post((config = (; OrchardBloom = median_params),))
+        @test mean3["n_reached"] == median3["n_reached"] == 3
+        @test mean3["dos"] * u"d" ≈ (strict.fd + pair.gd + pair.pf) / 3
+        @test median3["dos"] * u"d" == pair.gd && median3["dos"] != mean3["dos"]
+        all_votes = (; (Symbol(:w_, k) => 1 for k in keys(pool))...)
+        missed = post((config = (; OrchardBloom = all_votes),))
+        @test missed["reached"] === false && isnothing(missed["dos"]) && isnothing(missed["event_time"])
+        @test missed["n_reached"] == strict.n_reached && missed["n_members"] == strict.n_members
+        @test missed["weight_coverage"] ≈ strict.n_reached / strict.n_members
+        @test post((;)) == event
+    end
     huge = @config(config, OrchardBloom => (w_gd = floatmax(), w_pf = floatmax()))
     @test only(estimate(OrchardBloom, season(OrchardBloom); config = huge).dos) == pair.dos
     zero = (; (Symbol(:w_, k) => 0 for k in keys(pool))...)

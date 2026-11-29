@@ -7,8 +7,9 @@ met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
 
 config = (weather = met, Ds = 0, Tb = 5, Rd = 100)
 
-single = estimate(GD, 2020; config)
-several = estimate(GD, 2020:2021; config)
+target = [:date, :dos, :reached]
+single = estimate(GD, 2020; config, target)
+several = estimate(GD, 2020:2021; config, target)
 
 println(several)
 (; single, several)

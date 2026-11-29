@@ -48,20 +48,70 @@ DataFrame([(; rule, s.reached, s.requested,
     for (rule, s) in pairs(result.scores)])
 ```
 
-To forecast another season, replace the weather, not the fits. `result.fitted` contains the biological settings, member fits, aggregation policy and weights; no event observations are needed. For a real-time forecast, see the [distinction between the ensemble clock and issue time](ensembles.md).
+## Forecast without refitting
+
+Keep `result.fitted`: it contains the biological settings, member fits, aggregation policy and weights, not the weather or event observations. Here we save just that configuration and read it back. For a handoff, choose a persistent private path instead of the temporary example path; only load trusted Julia snapshots in the same project environment.
+
+```@example orchard
+using Serialization: serialize, deserialize
+fitfile = joinpath(mktempdir(), "orchard-fit.jls")
+serialize(fitfile, result.fitted)
+fitted = deserialize(fitfile);
+nothing # hide
+```
 
 ```@example orchard
 forecast_input = orchard_weather(2024:2025)
-forecast = estimate(OrchardBloom, 2024:2025; config = (forecast_input, result.fitted),
-    target = [:event_time, :reached, :n_reached, :n_members])
+fields = [:event_time, :reached, :n_reached, :n_members, :weight_coverage]
+forecast = estimate(OrchardBloom, 2024:2025; config = (forecast_input, fitted), target = fields)
 @assert forecast.year == [2024, 2025] && all(forecast.reached) # hide
 forecast
 ```
 
-With your own records, use `@config(TemperatureInput => (weather = daily,), PF => (weather = hourly,))` for the weather configuration.
+With your own records, replace `forecast_input` with `@config(TemperatureInput => (weather = daily,), PF => (weather = hourly,))`. A real-time forecast must use weather available on the [issue date](ensembles.md), not temperatures observed later.
+
+## Serve one forecast over HTTP
+
+Use Cropbox's existing `/api/simulate` endpoint. Configure one site and season on the server. The same `stop` and `snap` condition used by `estimate` returns a single event row instead of a daily trajectory.
+
+```@example orchard
+config = (forecast_input, fitted, configure(OrchardBloom, 2025))
+defaults = (index = "year", stop = "stop", snap = "stop", target = string.(fields))
+nothing # hide
+```
+
+```julia
+serve(OrchardBloom; config, request_defaults = defaults, dashboard = :none)
+```
+
+In a second terminal, request the configured forecast. The client need not send observations, fits or weather:
+
+```sh
+curl --fail --silent --show-error -H 'Content-Type: application/json' \
+  -d '{}' http://127.0.0.1:8000/api/simulate
+```
+
+Read row values in the order named by `columns`. For the synthetic 2025 forecast, these are the column names and the actual response row:
+
+```@example orchard
+import JSON # hide
+service = Cropbox.Service(OrchardBloom; config, request_defaults = defaults, dashboard = :none) # hide
+status, _, body = Cropbox.respond(service, "POST", "/api/simulate", "{}") # hide
+reply = JSON.parse(body) # hide
+colnames = [c["name"] for c in reply["columns"]] # hide
+row = only(reply["rows"]) # hide
+expected = only(eachrow(forecast[forecast.year .== 2025, :])) # hide
+@assert status == 200 && reply["status"] == "ok" && colnames == ["year"; string.(fields)] # hide
+@assert row == [2025, string(expected.event_time), expected.reached, expected.n_reached, expected.n_members, expected.weight_coverage] # hide
+println("columns[].name: ", JSON.json(colnames), "\nrows[0]: ", JSON.json(row)) # hide
+```
+
+If the voting rule is not satisfied, the request still succeeds: `reached` is `false` and `event_time` is `null`. Report both the member count (`n_reached` of `n_members`, excluding zero weights) and the fraction of voting weight that reached (`weight_coverage`). The precision of a weighted timestamp is not a measure of forecast accuracy.
+
+The server listens on loopback by default; stop it with Ctrl-C. Put authentication in front of it before providing external access.
 
 ```@raw html
-<details><summary>Complete runnable example</summary>
+<details><summary>Complete member and weight fitting script</summary>
 ```
 
 ```@eval

@@ -2,28 +2,29 @@
 
 using Cropbox, DataFrames, Dates, Phenology
 
-climatology(date) = 12 - 11cospi(2 * (Dates.dayofyear(date) - 15) / 365)
-dates = collect(Date(2009, 10, 1):Day(1):Date(2021, 5, 31))
-met = DataFrame(date = dates, temperature = climatology.(dates))
+temperature(d) = 12 - 11cospi(2 * (dayofyear(d) - 15) / 365) + 1.5sin(0.8 * (year(d) - 2010))
+dates = Date(2009, 10, 1):Day(1):Date(2021, 5, 31)
+weather = DataFrame(date = dates, temperature = temperature.(dates))
+base = (; weather, Tb = 5)
 
 years = 2010:2021
-input = TemperatureInput => (; weather = met)
-fixed = GD => (Ds = 0, Tb = 5)
-truth = GD => (Rd = 120,)
-recorded = estimate(GD, years; config = (input, fixed, truth))
-observations = select(recorded, :year, :dos)
+# Illustrative observation dates, specified independently of model predictions.
+observations = DataFrame(year = years,
+    date = Date.(years, 4, [8, 5, 3, 6, 9, 12, 14, 11, 7, 4, 5, 8]))
 
 calibration_years, validation_years = 2010:2016, 2017:2021
 fitted = calibrate(
     GD, calibration_years, observations;
-    config = (input, fixed),
+    config = base,
     parameters = (Rd = (60, 180),),
     optim = (MaxSteps = 100, TraceMode = :silent),
 )
-estimated = estimate(GD, validation_years; config = (input, fixed, fitted))
+estimated = estimate(GD, validation_years; config = (base, fitted))
 observed = normalize(observations, validation_years)
-rmse = evaluate(observed, estimated; index = :year, target = :dos, metric = :rmse)
+arrived = estimated[estimated.reached, :]
+rmse = isempty(arrived) ? missing : evaluate(semijoin(observed, arrived; on = :year), arrived;
+    index = :year, target = :dos, metric = :rmse)
 
 println("fitted: ", fitted[:DegreeDay])
-println("validation: reached $(count(estimated.reached))/$(nrow(estimated)), RMSE $rmse")
+println("validation: reached $(nrow(arrived))/$(nrow(observed)), RMSE $rmse")
 (; fitted, estimated, rmse)

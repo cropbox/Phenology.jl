@@ -37,7 +37,9 @@ function _ensemble_day(day, active, aggregation, require_all)
         return NaN * u"d"
     end
     aggregation == :median && return median(day(first(p)) for p in arrived)
-    _weighted_mean(day, arrived)
+    # Roundoff on the final day can otherwise put a valid event outside the season.
+    lo, hi = extrema(p -> day(first(p)), arrived)
+    clamp(_weighted_mean(day, arrived), lo, hi)
 end
 
 """

@@ -114,6 +114,9 @@ function run_orchard_example()
             optim = (MaxSteps = 32, PopulationSize = 12, TraceMode = :silent))
     end
     members = @config(fixed, fits, OrchardBloom => (require_all = false,))
+    member_events = orchard_events(member_years, (inputs, members))
+    member_coverage = DataFrame([(; member, reached = count(isfinite, member_events[!, member]),
+        requested = length(member_years)) for member in keys(ORCHARD_MEMBERS)])
 
     function with_observations(events, years)
         observed = rename(normalize(observations, years), :dos => :observed)
@@ -141,11 +144,12 @@ function run_orchard_example()
         )
         (; reached = count(reached), requested = nrow(validation), rmse)
     end
-    (; fits, weights, fitted, calibration, validation, scores)
+    (; fits, member_coverage, weights, fitted, calibration, validation, scores)
 end
 
 if abspath(PROGRAM_FILE) == @__FILE__
     result = run_orchard_example()
+    println("Member calibration (seasons):\n", result.member_coverage)
     println("Relative weights: ", result.weights)
     println(select(result.validation, :year, :observed, :equal_dos, :median_dos, :dos, :n_reached, :n_members))
     println("Validation: ", result.scores)

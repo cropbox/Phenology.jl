@@ -1,0 +1,34 @@
+name: Documentation
+
+on:
+  push:
+    branches: [main]
+    tags: ['v[0-9]+.[0-9]+.[0-9]+']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    if: >-
+      github.event_name == 'pull_request' || github.repository != 'cropbox/Phenology.jl' ||
+      (github.ref_type == 'branch' && github.ref_name != 'main')
+    concurrency:
+      group: docs-check-${{ github.ref }}
+      cancel-in-progress: true
+    uses: ./.github/workflows/manual.yml
+
+  publish:
+    if: >-
+      github.repository == 'cropbox/Phenology.jl' && github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+    permissions:
+      contents: write
+    concurrency:
+      group: docs-pages
+      queue: max
+    uses: ./.github/workflows/manual.yml
+    with:
+      publish: true

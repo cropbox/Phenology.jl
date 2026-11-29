@@ -16,7 +16,7 @@ function _season_midnight(date, first_time, last_time)
 end
 
 function _calendar_step_ms(step)
-    # Match the rational Clock; Calendar advances timestamps in whole seconds.
+    # Match the rational Clock before checking the season's whole-second grid.
     n = step isa Number ? Cropbox.deunitfy(step) : nothing
     duration = n isa AbstractFloat && isfinite(n) ? rationalize(BigInt, n) * unit(step) : step
     _milliseconds(duration, "step"; precision = Second)

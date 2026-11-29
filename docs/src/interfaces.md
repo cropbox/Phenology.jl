@@ -10,7 +10,7 @@
 
 `configure` turns the two `(month, day)` pairs into local midnights for Cropbox's `Calendar.init` and `Calendar.last`. A start on or after the stop month/day falls in the preceding year; equal pairs span one year. Each date must exist in its resolved year.
 
-Give the season step an explicit unit and a positive, whole number of seconds: `1u"d"`, `Hour(1)`, and `1000u"ms"` work; a bare `1` or `500u"ms"` does not. This is a simulation calendar limit, not a restriction on [weather resampling](weather.md). Use `configure.(Model, years; ...)` to reuse the same settings across years.
+Give the season step an explicit unit and a positive, whole number of seconds: for example, `1u"d"`, `Hour(1)`, or `Minute(20)`. This is Phenology's season-grid convention; [weather resampling](weather.md) is independent. Use `configure.(Model, years; ...)` to reuse the same settings across years.
 
 Clock boundaries need regular, aligned temperatures over the season. `date` labels a local day; use full timestamps for subdaily input. If both weather columns are supplied, their local dates must agree. [Prepare weather](weather.md) for explicit support, update and gaps.
 

@@ -2,9 +2,9 @@
     PhenoFlex
 
 Dynamic-Model chilling coupled to growing-degree-hour forcing (`PF`).
-The reference recurrence is hourly, which `configure(PF, year)` selects by
-default. An explicit `step` is a resolution experiment, not an equivalent
-integration; supplied configurations are never silently changed.
+The reference recurrence is hourly. `configure` uses that default for
+`PhenoFlex` and its subtypes. Choosing a different `step` is a resolution
+experiment, not an equivalent integration; explicit configurations are used as supplied.
 
 The update order matters:
 
@@ -138,5 +138,5 @@ end
 
 const PF = PhenoFlex
 
-configure(::Type{PhenoFlex}, year::Integer; step = 1u"hr", kwargs...) =
+configure(::Type{<:PhenoFlex}, year::Integer; step = 1u"hr", kwargs...) =
     configure(PhenologyModel, year; step, kwargs...)

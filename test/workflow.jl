@@ -197,6 +197,8 @@ end
     )
 end
 
+@system LocalPhenoFlex(PhenoFlex) <: PhenoFlex
+
 @testset "model defaults follow every workflow" begin
     daily = weather(Date(2019, 10, 1), Date(2020, 5, 31))
     hourly = hourly_weather(DateTime(2019, 10, 1), DateTime(2020, 5, 31))
@@ -211,14 +213,16 @@ end
     @test by_year == estimate(PF, original;
         config = (weather = hourly, parameters...), target = targets)
     @test only(by_year.reached)
-    trajectory = simulate(PF, 2020; config = (weather = hourly, parameters...),
-        index = :time, target = [:precursor, :chilling, :forcing, :reached])
-    @test trajectory == simulate(PF, pf; config = (weather = hourly, parameters...),
-        index = :time, target = [:precursor, :chilling, :forcing, :reached])
+    trace = (config = (weather = hourly, parameters...), index = :time,
+        target = [:precursor, :chilling, :forcing, :reached])
+    trajectory = simulate(PF, 2020; trace...)
+    @test trajectory == simulate(PF, pf; trace...)
+    @test trajectory == simulate(LocalPhenoFlex, 2020; trace...)
     @test trajectory.time[2] - trajectory.time[1] == Hour(1)
 
     # An explicit daily config is valid for PF and must never become hourly.
     shared = configure(PhenologyModel, 2020)
+    @test configure(LocalPhenoFlex, 2020; step = Day(1)) == shared
     coarse = estimate(PF, shared; config = (weather = daily, parameters...), target = targets)
     @test isequal(
         coarse,

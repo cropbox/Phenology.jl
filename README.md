@@ -6,7 +6,7 @@ Predict budbreak and bloom from temperature records with 19 [Cropbox](https://gi
 
 ## Install and run from a checkout
 
-From the repository root, start Julia 1.13 or later and run:
+From the repository root, start Julia and run:
 
 ```julia
 using Pkg
@@ -14,7 +14,7 @@ Pkg.activate("examples")
 Pkg.instantiate()
 ```
 
-This uses the checked-out Phenology source and compatible Cropbox 0.4 dependencies. In later sessions, start `julia --project=examples`.
+This uses the checked-out Phenology source. See the `[compat]` section of [Project.toml](Project.toml) for supported Julia and Cropbox versions. In later sessions, start `julia --project=examples`.
 
 ## Predict a bloom date
 

@@ -1,6 +1,6 @@
 # Installation
 
-Use Julia 1.13 or later. The example environment selects this checkout of Phenology and Cropbox 0.4.3 or a compatible later 0.4 release.
+The example environment uses this checkout of Phenology. The `[compat]` section of the package's root `Project.toml` lists the supported Julia and Cropbox versions.
 
 ## Run the examples
 

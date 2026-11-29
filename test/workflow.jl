@@ -979,6 +979,43 @@ end
     @test only(estimated.date) == only(observations.date)
 end
 
+@testset "calibration reports a missing temperature in its season" begin
+    years = 2019:2021
+    seasons = configure.(GD, years; start = (12, 30), stop = (1, 2))
+    dates = reduce(vcat, [collect(Date(y - 1, 12, 30):Day(1):Date(y, 1, 2)) for y in years])
+    met = DataFrame(date = dates, temperature = fill(10.0, length(dates)))
+    observed = DataFrame(year = years, date = Date.(years, 1, 2))
+    fit(table; kwargs...) = calibrate(GD, seasons, observed; config = (weather = table,),
+        parameters = (Rd = (1, 10),), optim = (MaxSteps = 5, TraceMode = :silent), kwargs...)
+
+    # The missing date is in 2019, but the failing (middle) season is labelled 2020.
+    gap = Date(2019, 12, 31)
+    absent = met[met.date .!= gap, :]
+    blank = allowmissing(met, :temperature)
+    blank[blank.date .== gap, :temperature] .= missing
+    for table in (absent, blank)
+        err = try
+            fit(table)
+        catch err
+            @test length(current_exceptions()) == 1
+            err
+        end
+        @test err isa ArgumentError
+        message = sprint(showerror, err)
+        @test occursin("2019-12-31", message) && occursin("season 2020", message)
+        @test !occursin('\n', message)
+    end
+    @test fit(met) isa Cropbox.Config
+    # A failure in user code keeps its original worker trace.
+    unexpected = try
+        fit(met; callback = (s, m) -> error("diagnostic callback"))
+    catch err
+        err
+    end
+    @test unexpected isa Exception && !(unexpected isa ArgumentError)
+    @test occursin("diagnostic callback", sprint(showerror, unexpected))
+end
+
 @testset "calibration seeds and validation replay" begin
     training, validation = configure.(GD, 2020:2021; start = (1, 1), stop = (1, 6))
     met = vcat(weather(Date(2020, 1, 1), Date(2020, 1, 6); temperature = 10),

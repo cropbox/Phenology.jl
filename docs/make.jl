@@ -2,7 +2,7 @@ using Documenter
 using Phenology
 
 include("checks/quickstart.jl")
-QuickstartCheck.check_notebook()
+QuickstartCheck.check_examples()
 
 # A local highlight.js bundle embeds Julia colors in standalone HTML previews.
 highlighter = get(ENV, "DOCUMENTER_HIGHLIGHTJS", nothing)

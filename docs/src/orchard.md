@@ -50,7 +50,7 @@ DataFrame([(; rule, s.reached, s.requested,
 
 ## Forecast without refitting
 
-Keep `result.fitted`: it contains the biological settings, member fits, aggregation policy and weights, not the weather or event observations. Here we save just that configuration and read it back. For a handoff, choose a persistent private path instead of the temporary example path; only load trusted Julia snapshots in the same project environment.
+Keep `result.fitted`: it contains the biological settings, member fits, aggregation policy and weights, not the weather or observations. A Julia snapshot is for trusted handoffs in the same project environment, not long-term storage.
 
 ```@example orchard
 using Serialization: serialize, deserialize

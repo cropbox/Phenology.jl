@@ -33,7 +33,7 @@ visualize(states, :date, heat; kind = :line, ylab = "Forcing")
 
 ## 3. Calibrate on the earlier years
 
-For this exercise only, generate event dates with a known temperature response and add small, fixed observation offsets. With field data, start with your own `year` and `date` columns. Fit only the heat requirement `Rd`, holding the base temperature at 5 °C rather than the generator's 4 °C. Fit a weather-free [`FixedDelay`](@ref) to the same seven years as a calendar baseline.
+For this exercise only, generate event dates with a known temperature response and add small, fixed observation offsets. With field data, start with your own `year` and `date` columns. Fit only the heat requirement `Rd`, holding the base temperature at 5 °C rather than the generator's 4 °C. Fit a weather-free `FixedDelay` to the same seven years as a calendar baseline.
 
 ```@example quickstart
 years = 2010:2021
@@ -46,23 +46,23 @@ fitted = calibrate(GD, calibration_years, observations;
     config = base, parameters = (Rd = (40, 180),), optim)
 baseline = calibrate(FixedDelay, calibration_years, observations;
     parameters = (De = (150, 220),), optim)
-(heat_requirement = fitted[:DegreeDay][:Rd], delay = baseline[:FixedDelay][:De])
+(heat_requirement_Kd = round(deunitfy(fitted[:DegreeDay][:Rd], u"K*d"); digits = 1),
+    delay = baseline[:FixedDelay][:De])
 ```
 
 ## 4. Validate on different years
 
-Freeze both fits and predict the other five years. Convert observations to the same season-day coordinate; report RMSE on reached seasons alongside coverage.
+Freeze both fits and predict the other five years. Compare them against the same observed season days. The table counts reached seasons and scores the full validation set; a missed event leaves its RMSE undefined (`NaN`).
 
 ```@example quickstart
 observed = normalize(observations, validation_years)
 function score(model, config)
     predicted = estimate(model, validation_years; config)
-    arrived = predicted[predicted.reached, :]
-    rmse = isempty(arrived) ? missing : evaluate(semijoin(observed, arrived; on = :year),
-        arrived; index = :year, target = :dos, metric = :rmse)
-    (; model = nameof(model), reached = nrow(arrived), requested = nrow(observed), rmse)
+    rmse = evaluate(observed, predicted; index = :year, target = :dos, metric = :rmse)
+    (; model = nameof(model), reached = count(predicted.reached), requested = nrow(observed),
+        rmse_days = round(deunitfy(rmse, u"d"); digits = 2))
 end
 scores = DataFrame([score(GD, (base, fitted)), score(FixedDelay, baseline)])
 ```
 
-The comparison asks whether temperature adds information beyond a fixed delay from the season start. The generator includes a temperature signal by construction; these numbers describe the exercise, not expected field accuracy.
+The generator includes a temperature signal by construction; these scores describe the exercise, not expected field accuracy. See the validation guide for scoring reached years separately while keeping the full denominator visible.

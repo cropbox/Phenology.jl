@@ -38,9 +38,11 @@ votes = estimate(TwoFits, season; config, target = [:early => "early.dos", :late
 event
 ```
 
-[![The children reach on December 31 and January 2. Their mean event date is January 1, known only on January 2.](assets/diagrams/ensemble-time.svg)](assets/diagrams/ensemble-time.svg)
+[![The children reach on December 31 and January 2. The mean event date is January 1; the ensemble records it on its January 2 clock tick.](assets/diagrams/ensemble-time.svg)](assets/diagrams/ensemble-time.svg)
 
-Read `event_time` as **the forecast date**, and `time` as **when that forecast became available**. Use `target = [:event_time, :dos, :reached]` for forecasts. `dos` stays continuous across the year boundary and retains fractional days. To normalize an output table with both clocks, choose `from = :event_time`.
+For a reached estimate, `event_time` is the **predicted event date and time**; `time` is the **simulation clock** when the ensemble's voting rule was satisfied. Use `from = :event_time` to normalize a table with both clocks. Its `dos` retains fractional days across New Year.
+
+Neither field records when an operational forecast was issued. For example, [`Unified`](@ref) uses weather through its chilling cutoff even if bloom is predicted earlier. Record issue time separately and use only observations and weather forecasts available at that time.
 
 ```@example twins
 simulate(TwoFits, season; config, target = [:early_heat => "early.forcing", :n_reached, :event_time])

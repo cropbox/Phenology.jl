@@ -15,6 +15,12 @@ result = run_orchard_example();
 nothing # hide
 ```
 
+First check how many of the four member-calibration seasons each fitted model reached. A fit can be returned even at **0/4**: parameter settings that all miss every event incur the same penalty. Keep the denominator visible before interpreting the fit or comparing weights.
+
+```@example orchard
+result.member_coverage
+```
+
 Each member starts with one vote. On the middle block, the example tries adding a vote to each member in turn and keeps an improvement in squared error, up to seven times. It calls the model only to generate the member table, not for each trial. This bounded search is an example, not a generally optimal weight fit.
 
 ```@example orchard
@@ -42,7 +48,7 @@ DataFrame([(; rule, s.reached, s.requested,
     for (rule, s) in pairs(result.scores)])
 ```
 
-To forecast another season, replace the weather, not the fits. `result.fitted` contains the biological settings, member fits, aggregation policy and weights; no observations are needed.
+To forecast another season, replace the weather, not the fits. `result.fitted` contains the biological settings, member fits, aggregation policy and weights; no event observations are needed. For a real-time forecast, see the [distinction between the ensemble clock and issue time](ensembles.md).
 
 ```@example orchard
 forecast_input = orchard_weather(2024:2025)

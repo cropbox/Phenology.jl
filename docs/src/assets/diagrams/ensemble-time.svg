@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="262.5" viewBox="0 0 480 210" role="img" aria-labelledby="title desc">
   <title id="title">One prediction, two clocks</title>
-  <desc id="desc">Early and late members arrive on 31 December and 2 January. Their equal-weight event time is 1 January. The parent clock reaches 2 January before the mean is known.</desc>
+  <desc id="desc">Early and late members arrive on 31 December and 2 January. Their equal-weight event time is 1 January. The ensemble records it on its 2 January clock tick.</desc>
   <style>
     text { font: 16px system-ui, sans-serif; fill: #20393c }
     .label { font-weight: 600 }

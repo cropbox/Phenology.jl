@@ -18,7 +18,7 @@ makedocs(
         assets = ["assets/manual.css"],
         prerender = !isnothing(highlighter), highlightjs = highlighter,
         edit_link = "main",
-        repolink = "https://github.com/tomyun/Phenology.jl",
+        repolink = "https://github.com/cropbox/Phenology.jl",
     ),
     pages = [
         "Home" => "index.md",

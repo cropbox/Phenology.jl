@@ -40,4 +40,4 @@ The event occurs on **21 January 2020** (`dos = 113 d`, `reached = true`). Start
 
 [Browse the manual](docs/src/index.md) or open the [quick-start notebook](examples/tutorial.ipynb). Start offline with synthetic inputs; the [download example](docs/src/data.md) requests provider data on demand. No observational datasets are distributed with the package.
 
-[![Launch notebook on Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/tomyun/Phenology.jl/main?urlpath=lab/tree/examples/tutorial.ipynb) · [Run the notebook locally](docs/src/installation.md)
+[![Launch notebook on Binder](https://mybinder.org/badge_logo.svg)](https://mybinder.org/v2/gh/cropbox/Phenology.jl/main?urlpath=lab/tree/examples/tutorial.ipynb) · [Run the notebook locally](docs/src/installation.md)

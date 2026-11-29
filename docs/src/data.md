@@ -74,4 +74,6 @@ POWER's `:lst` is local solar time, not a civil timezone (`:utc` is also support
 
 ## Attribution and verification
 
+The README figures use daily 2 m air temperatures from the NASA Langley Research Center POWER Project, funded by the NASA Earth Science Division (MERRA-2; POWER Daily API v2.10.5, accessed 2026-11-29). The plotted dates are model outputs, not JMA observations.
+
 Follow the [JMA terms](https://www.jma.go.jp/jma/kishou/info/coment.html), [POWER acknowledgement guidance](https://power.larc.nasa.gov/docs/referencing/) and [KMA API Hub terms](https://apihub.kma.go.kr/apiInfo.do) for your product. Identify modifications and keep provider metadata with results. Offline tests use fabricated provider replies; `test/retrieve.jl` runs opt-in live checks. An authenticated Seoul check covered 48 hourly values with no gaps; it did **not** establish a numeric missing-temperature code for this KMA route.

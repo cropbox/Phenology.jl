@@ -40,7 +40,7 @@ direct = simulate(CF, season; config = (; shared..., Rf = 20), target = :forcing
 split_run = simulate(BudbreakBloom, season; config = (; shared..., Rd = 10),
     target = [:quiescence, :development, :budbreak])
 fig = visualize(direct, :date, :forcing; kind = :scatterline, name = "CF: total",
-    xlim = extrema(split_run.date), xlab = "Date", ylab = "Accumulated heat")
+    xlim = extrema(split_run.date), ylab = "Accumulated heat")
 visualize!(fig, split_run, :date, [:quiescence, :development]; kind = :scatterline,
     linestyle = [:dash, :dot], names = ["To budbreak", "After budbreak"])
 budbreak = split_run.date[findfirst(split_run.budbreak)]
@@ -73,9 +73,7 @@ sq = simulate(SQ, season; config = common, target = :forcing)
 pa = simulate(PA, season; config = (; common..., Ci = 0.25), target = :forcing)
 @assert sq.date == pa.date && (sq.forcing[4], pa.forcing[4]) == (0u"K*d", 9u"K*d") # hide
 heat = DataFrame(date = sq.date, SQ = sq.forcing, PA = pa.forcing)
-fig = visualize(heat, :date, [:SQ, :PA]; kind = :scatterline,
-    linestyle = [:dash, :solid],
-    names = ["Sequential (SQ)", "Parallel (PA)"], xlab = "Date", ylab = "Accumulated heat")
+fig = visualize(heat, :date, [:SQ, :PA]; kind = :scatterline, ylab = "Accumulated heat")
 Cropbox.writeimage("sequential-parallel.svg", fig) # hide
 nothing # hide
 ```

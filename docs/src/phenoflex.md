@@ -37,7 +37,7 @@ hourly_trajectory = simulate(
     target = [:precursor, :chilling, :forcing_weight, :forcing, :reached],
 )
 overlap = unique(select(hourly_trajectory, :chilling, :forcing_weight))
-fig = visualize(overlap, :chilling, :forcing_weight; kind = :line, name = "",
+fig = visualize(overlap, :chilling, :forcing_weight; kind = :line,
     xlab = "Accumulated chill (portions)", ylab = "Fraction of potential forcing", ylim = (0, 1))
 visualize!(fig, 0.5; kind = :hline, linestyle = :dash, name = "Half weight")
 @assert first(overlap.forcing_weight) == 0 && last(overlap.forcing_weight) > 0.5 # hide

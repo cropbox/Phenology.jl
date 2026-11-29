@@ -71,8 +71,8 @@ Cropbox's table evaluation retains units. The errors are 15 minutes,
 Display either axis in hours using the existing visualization interface:
 
 ```@example timestep
-fig = visualize(comparison, :step, :rmse; kind = :scatter,
-    xunit = u"hr", yunit = u"hr", xlab = "Update interval", ylab = "Event error")
+fig = visualize(comparison, :step, :rmse; xunit = u"hr", yunit = u"hr",
+    xlab = "Update interval", ylab = "Event error")
 Cropbox.writeimage("clock-errors.svg", fig) # hide
 nothing # hide
 ```

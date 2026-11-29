@@ -4,6 +4,8 @@
 
 Predict budbreak and bloom from temperature records with 19 [Cropbox](https://github.com/cropbox/Cropbox.jl) models. Use the same calls for a calendar baseline, growing degree days, chilling–forcing models, or hourly PhenoFlex.
 
+Phenology.jl is licensed under the [MIT License](LICENSE).
+
 ## Install and run from a checkout
 
 From the repository root, start Julia and run:

@@ -1,6 +1,10 @@
 # Installation
 
-Once registered, install Phenology in Julia with `]add Phenology`. To use a checkout in your own project now, enter `]dev /path/to/Phenology.jl` instead. Add any other packages your script imports directly.
+In Julia, press `]` to enter package mode:
+
+```text
+pkg> add https://github.com/cropbox/Phenology.jl
+```
 
 ## Run the examples
 
@@ -32,4 +36,4 @@ using IJulia
 IJulia.installkernel("Phenology", "--project=$(abspath("examples"))"; specname = "phenology")
 ```
 
-Select **Phenology** in Jupyter. The Binder badge opens the same notebook once the repository is public.
+Select **Phenology** in Jupyter, or use the Binder badge to open the same notebook online.

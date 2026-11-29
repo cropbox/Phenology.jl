@@ -1,0 +1,12 @@
+#documenter-page :is(code, pre, kbd, samp) {
+    font-family: ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace;
+}
+
+#documenter-page details {
+    margin: 0.75rem 0 1rem;
+}
+
+#documenter-page summary {
+    cursor: pointer;
+    font-weight: 600;
+}

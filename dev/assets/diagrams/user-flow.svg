@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="322.5" viewBox="0 0 480 258" role="img" aria-labelledby="title desc">
+  <title id="title">From seasons to a validated forecast</title>
+  <desc id="desc">Calibration dates and weather give fitted parameters. Predict a new season using its weather and the fitted or known parameters. Normalize independent observations before comparing the dates.</desc>
+  <style>
+    text { font: 16px system-ui, sans-serif; fill: #20393c }
+    .label { font-weight: 600 }
+    .code { font: 17px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; fill: #075a54 }
+    .type { fill: #284d87 } .macro { fill: #773c83 } .symbol { fill: #854611 }
+    .data { fill: #fff; stroke: #a8babe } .step { fill: #edf6f3; stroke: #8bb7aa }
+    .link { fill: none; stroke: #526d71; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1 L7 4 L1 7" fill="none" stroke="#526d71" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="480" height="258" rx="16" fill="#fafcfb"/>
+  <g class="link" marker-end="url(#arrow)">
+    <path d="M111 69 V90"/><path d="M369 69 V90"/>
+    <path d="M212 132 H263"/><path d="M369 165 V185"/>
+    <path d="M212 220 H263"/>
+  </g>
+  <g>
+    <rect class="data" x="10" y="10" width="202" height="56" rx="5"/>
+    <text class="label" x="25" y="34">Calibration years</text>
+    <text x="25" y="55">Weather + event dates</text>
+    <rect class="data" x="269" y="10" width="201" height="56" rx="5"/>
+    <text class="label" x="284" y="34">Prediction years</text>
+    <text x="284" y="55">New weather</text>
+  </g>
+  <g>
+    <rect class="step" x="10" y="98" width="202" height="65" rx="12"/>
+    <text class="label" x="25" y="123">Fit if needed</text>
+    <text class="code" x="25" y="148">calibrate()</text>
+  </g>
+  <g>
+    <rect class="step" x="269" y="98" width="201" height="65" rx="12"/>
+    <text class="label" x="284" y="123">Predict an event</text>
+    <text class="code" x="284" y="148">estimate()</text>
+  </g>
+  <g>
+    <rect class="step" x="10" y="191" width="202" height="58" rx="12"/>
+    <text class="label" x="25" y="216">Validation dates</text>
+    <text class="code" x="25" y="241">normalize()</text>
+  </g>
+  <g>
+    <rect class="step" x="269" y="191" width="201" height="58" rx="12"/>
+    <text class="label" x="284" y="216">Score predictions</text>
+    <text class="code" x="284" y="241">evaluate()</text>
+  </g>
+</svg>

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="262.5" viewBox="0 0 480 210" role="img" aria-labelledby="title desc">
+  <title id="title">One prediction, two clocks</title>
+  <desc id="desc">Early and late members arrive on 31 December and 2 January. Their equal-weight event time is 1 January. The ensemble records it on its 2 January clock tick.</desc>
+  <style>
+    text { font: 16px system-ui, sans-serif; fill: #20393c }
+    .label { font-weight: 600 }
+    .code { font: 17px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; fill: #075a54 }
+    .type { fill: #284d87 } .macro { fill: #773c83 } .symbol { fill: #854611 }
+    .data { fill: #fff; stroke: #a8babe } .step { fill: #edf6f3; stroke: #8bb7aa }
+    .link { fill: none; stroke: #526d71; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  </style>
+  <rect width="480" height="210" rx="16" fill="#fafcfb"/>
+  <g text-anchor="middle" class="label">
+    <text x="214" y="27">31 Dec</text><text x="322" y="27">1 Jan</text><text x="430" y="27">2 Jan</text>
+  </g>
+  <path d="M214 39 V195 M322 39 V195 M430 39 V195" stroke="#cad8d5" stroke-dasharray="3 4"/>
+  <path d="M190 62 H450 M190 97 H450 M190 151 H450 M190 183 H450" stroke="#d7e1de"/>
+  <path d="M19 123 H460" stroke="#b9cac6"/>
+  <text class="code" x="22" y="68">early</text>
+  <text class="code" x="22" y="103">late</text>
+  <text class="code symbol" x="22" y="157">:event_time</text>
+  <text class="code symbol" x="22" y="189">:time</text>
+  <g fill="#177668"><circle cx="214" cy="62" r="7"/><circle cx="430" cy="97" r="7"/></g>
+  <path d="M322 142 l9 9 -9 9 -9 -9 Z" fill="#177668"/>
+  <circle cx="430" cy="183" r="7" fill="#fff" stroke="#526d71" stroke-width="2.4"/>
+</svg>

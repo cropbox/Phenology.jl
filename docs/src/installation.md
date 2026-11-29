@@ -19,7 +19,18 @@ julia --project=examples examples/estimate.jl
 julia --project=examples examples/calibrate.jl
 ```
 
-The first prints predictions for two seasons; the second fits on earlier years and scores later ones. For the same workflow step by step, follow the [Quick start](quickstart.md). Only [the provider example](data.md) (`examples/retrieve.jl`) needs live data.
+The first prints two seasonal predictions. The second is the runnable [Quick start](quickstart.md): it fits a degree-day model and a calendar baseline on seven years, then prints their coverage and RMSE for the next five. Its code and the notebook are generated from the same lesson.
+
+For another task, run the corresponding script in `examples/`:
+
+| Task | Scripts |
+|:---|:---|
+| Inspect states or compare daily and hourly models | `trajectory.jl`, `models.jl`, `phenoflex.jl` |
+| Change weather resolution or the simulation clock | `resample.jl`, `timestep.jl` |
+| Fit two models, combine predictions, or inspect validation errors | `bloom.jl`, `ensemble.jl`, `validation.jl` |
+| Fit and compare orchard ensembles | [`orchard.jl`](orchard.md) |
+
+Only [`retrieve.jl`](data.md) needs live data.
 
 ## Use Phenology in another project
 

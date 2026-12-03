@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="220" viewBox="0 0 480 176" role="img" aria-labelledby="title desc">
+  <title id="title">Support and update on the same clock</title>
+  <desc id="desc">Six hourly temperatures, 2, 4, 6, 8, 10 and 12 degrees Celsius, give two three-hour means, 4 and 10. Holding each mean on an hourly update grid gives 4, 4, 4, 10, 10, 10.</desc>
+  <style>
+    text { font: 16px system-ui, sans-serif; fill: #20393c }
+    .label { font-weight: 600 }
+    .code { font: 17px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; fill: #075a54 }
+    .type { fill: #284d87 } .macro { fill: #773c83 } .symbol { fill: #854611 }
+    .data { fill: #fff; stroke: #a8babe } .step { fill: #edf6f3; stroke: #8bb7aa }
+    .link { fill: none; stroke: #526d71; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  </style>
+  <rect width="480" height="176" rx="16" fill="#fafcfb"/>
+  <text class="label" x="12" y="28">Hour</text>
+  <g text-anchor="middle"><text x="163" y="28">00</text><text x="219" y="28">01</text><text x="275" y="28">02</text><text x="331" y="28">03</text><text x="387" y="28">04</text><text x="443" y="28">05</text></g>
+  <path d="M12 40 H470" stroke="#c5d2ce"/>
+  <text class="label" x="12" y="65">Hourly input</text>
+  <g text-anchor="middle"><text class="code" x="163" y="65">2</text><text class="code" x="219" y="65">4</text><text class="code" x="275" y="65">6</text><text class="code" x="331" y="65">8</text><text class="code" x="387" y="65">10</text><text class="code" x="443" y="65">12</text></g>
+  <rect class="step" x="137" y="83" width="164" height="31" rx="7"/>
+  <rect class="step" x="305" y="83" width="164" height="31" rx="7"/>
+  <text class="label" x="12" y="105">3-hour mean</text>
+  <g text-anchor="middle"><text class="code" x="219" y="105">4</text><text class="code" x="387" y="105">10</text></g>
+  <path d="M219 115 V126 M163 133 V126 H275 V133 M219 126 V133 M387 115 V126 M331 133 V126 H443 V133 M387 126 V133" class="link"/>
+  <text class="label" x="12" y="157">Hourly update</text>
+  <g text-anchor="middle"><text class="code" x="163" y="157">4</text><text class="code" x="219" y="157">4</text><text class="code" x="275" y="157">4</text><text class="code" x="331" y="157">10</text><text class="code" x="387" y="157">10</text><text class="code" x="443" y="157">10</text></g>
+</svg>

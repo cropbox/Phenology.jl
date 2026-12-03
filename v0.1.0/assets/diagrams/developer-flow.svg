@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="340" viewBox="0 0 480 272" role="img" aria-labelledby="title desc">
+  <title id="title">Add and verify a temperature-driven model</title>
+  <desc id="desc">Combine season and clock behavior with temperature input. Declare the response and reached condition in a system, then inspect its trajectory and check reached and unreached cases.</desc>
+  <style>
+    text { font: 16px system-ui, sans-serif; fill: #20393c }
+    .label { font-weight: 600 }
+    .code { font: 17px ui-monospace, "SFMono-Regular", Menlo, Consolas, monospace; fill: #075a54 }
+    .type { fill: #284d87 } .macro { fill: #773c83 } .symbol { fill: #854611 }
+    .data { fill: #fff; stroke: #a8babe } .step { fill: #edf6f3; stroke: #8bb7aa }
+    .link { fill: none; stroke: #526d71; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto">
+      <path d="M1 1 L7 4 L1 7" fill="none" stroke="#526d71" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </marker>
+  </defs>
+  <rect width="480" height="272" rx="16" fill="#fafcfb"/>
+  <path class="link" d="M120 91 V103 H360 V91"/>
+  <path class="link" d="M240 103 V121" marker-end="url(#arrow)"/>
+  <path class="link" d="M240 184 V198 M120 198 H360"/>
+  <g class="link" marker-end="url(#arrow)"><path d="M120 198 V212"/><path d="M360 198 V212"/></g>
+  <rect class="data" x="10" y="10" width="220" height="78" rx="5"/>
+  <text class="label" x="25" y="34">Event and clock</text>
+  <text class="code type" x="25" y="58">PhenologyModel</text>
+  <text class="code type" x="25" y="80">Controller</text>
+  <rect class="data" x="250" y="10" width="220" height="78" rx="5"/>
+  <text class="label" x="265" y="34">Weather input</text>
+  <text class="code type" x="265" y="65">TemperatureInput</text>
+  <rect class="step" x="104" y="128" width="272" height="54" rx="12"/>
+  <text class="code" x="240" y="150" text-anchor="middle"><tspan class="macro">@system</tspan> <tspan class="type">WarmDays</tspan></text>
+  <text x="240" y="173" text-anchor="middle">Response + event condition</text>
+  <rect class="step" x="10" y="218" width="220" height="46" rx="12"/>
+  <text class="code" x="25" y="237">simulate()</text>
+  <text x="25" y="257">Inspect states</text>
+  <rect class="step" x="250" y="218" width="220" height="46" rx="12"/>
+  <text class="code" x="265" y="237">estimate()</text>
+  <text x="265" y="257">Check event outcomes</text>
+</svg>

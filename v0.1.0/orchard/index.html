@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width, initial-scale=1.0"/><meta name="referrer" content="no-referrer"/><title>Multi-model orchard forecasts · Phenology.jl</title><meta name="title" content="Multi-model orchard forecasts · Phenology.jl"/><meta property="og:title" content="Multi-model orchard forecasts · Phenology.jl"/><meta property="twitter:title" content="Multi-model orchard forecasts · Phenology.jl"/><meta name="description" content="Documentation for Phenology.jl."/><meta property="og:description" content="Documentation for Phenology.jl."/><meta property="twitter:description" content="Documentation for Phenology.jl."/><script data-outdated-warner src="../assets/warner.js"></script><link href="https://cdnjs.cloudflare.com/ajax/libs/lato-font/3.0.0/css/lato-font.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/juliamono/0.63.2/juliamono.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/fontawesome.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/solid.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/brands.min.css" rel="stylesheet" type="text/css"/><link href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.8/katex.min.css" rel="stylesheet" type="text/css"/><script>documenterBaseURL=".."</script><script src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.6/require.min.js" data-main="../assets/documenter.js"></script><script src="../search_index.js"></script><script src="../siteinfo.js"></script><script src="../../versions.js"></script><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-mocha.css" data-theme-name="catppuccin-mocha"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-macchiato.css" data-theme-name="catppuccin-macchiato"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-frappe.css" data-theme-name="catppuccin-frappe"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/catppuccin-latte.css" data-theme-name="catppuccin-latte"/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-dark.css" data-theme-name="documenter-dark" data-theme-primary-dark/><link class="docs-theme-link" rel="stylesheet" type="text/css" href="../assets/themes/documenter-light.css" data-theme-name="documenter-light" data-theme-primary/><script src="../assets/themeswap.js"></script><link href="../assets/manual.css" rel="stylesheet" type="text/css"/></head><body><div id="documenter"><nav class="docs-sidebar"><a class="docs-logo" href="../"><img src="../assets/logo.svg" alt="Phenology.jl logo"/></a><div class="docs-package-name"><span class="docs-autofit"><a href="../">Phenology.jl</a></span></div><button class="docs-search-query input is-rounded is-small is-clickable my-2 mx-auto py-1 px-2" id="documenter-search-query">Search docs (Ctrl + /)</button><ul class="docs-menu"><li><a class="tocitem" href="../">Home</a></li><li><span class="tocitem">Getting started</span><ul><li><a class="tocitem" href="../installation/">Installation</a></li><li><a class="tocitem" href="../quickstart/">Quick start</a></li><li><a class="tocitem" href="../concepts/">Concepts</a></li></ul></li><li><span class="tocitem">Guides</span><ul><li><a class="tocitem" href="../weather/">Prepare weather</a></li><li><a class="tocitem" href="../data/">Use downloaded data</a></li><li><a class="tocitem" href="../tutorial/">Winter and subdaily events</a></li><li><a class="tocitem" href="../compare/">Compare models</a></li><li><a class="tocitem" href="../ensembles/">Forecast with an ensemble</a></li><li class="is-active"><a class="tocitem" href>Multi-model orchard forecasts</a><ul class="internal"><li><a class="tocitem" href="#Forecast-without-refitting"><span>Forecast without refitting</span></a></li><li><a class="tocitem" href="#Serve-one-forecast-over-HTTP"><span>Serve one forecast over HTTP</span></a></li></ul></li><li><a class="tocitem" href="../visualization/">Validate and plot</a></li><li><a class="tocitem" href="../sensitivity/">Parameter sensitivity</a></li><li><a class="tocitem" href="../design/">Write a model</a></li><li><a class="tocitem" href="../troubleshooting/">Troubleshooting</a></li></ul></li><li><span class="tocitem">Models</span><ul><li><a class="tocitem" href="../models/">Choose a model</a></li><li><a class="tocitem" href="../forcing/">Forcing only</a></li><li><a class="tocitem" href="../chilling/">Chilling and forcing</a></li><li><a class="tocitem" href="../phenoflex/">Hourly PhenoFlex</a></li><li><a class="tocitem" href="../parameters/">Parameter defaults</a></li><li><a class="tocitem" href="../literature/">Sources</a></li></ul></li><li><span class="tocitem">Reference</span><ul><li><a class="tocitem" href="../reference/">Public API</a></li><li><a class="tocitem" href="../interfaces/">Tables and time</a></li></ul></li><li><a class="tocitem" href="../architecture/">Design and verification</a></li></ul><div class="docs-version-selector field has-addons"><div class="control"><span class="docs-label button is-static is-size-7">Version</span></div><div class="docs-selector control is-expanded"><div class="select is-fullwidth is-size-7"><select id="documenter-version-selector"></select></div></div></div></nav><div class="docs-main"><header class="docs-navbar"><a class="docs-sidebar-button docs-navbar-link fa-solid fa-bars is-hidden-desktop" id="documenter-sidebar-button" href="#"></a><nav class="breadcrumb"><ul class="is-hidden-mobile"><li><a class="is-disabled">Guides</a></li><li class="is-active"><a href>Multi-model orchard forecasts</a></li></ul><ul class="is-hidden-tablet"><li class="is-active"><a href>Multi-model orchard forecasts</a></li></ul></nav><div class="docs-right"><a class="docs-navbar-link" href="https://github.com/cropbox/Phenology.jl" title="View the repository on GitHub"><span class="docs-icon fa-brands"></span><span class="docs-label is-hidden-touch">GitHub</span></a><a class="docs-settings-button docs-navbar-link fa-solid fa-gear" id="documenter-settings-button" href="#" title="Settings"></a><a class="docs-article-toggle-button fa-solid fa-chevron-up" id="documenter-article-toggle-button" href="javascript:;" title="Collapse all docstrings"></a></div></header><article class="content" id="documenter-page"><h1 id="Multi-model-orchard-forecasts"><a class="docs-heading-anchor" href="#Multi-model-orchard-forecasts">Multi-model orchard forecasts</a><a id="Multi-model-orchard-forecasts-1"></a><a class="docs-heading-anchor-permalink" href="#Multi-model-orchard-forecasts" title="Permalink"></a></h1><p><code>OrchardBloom</code> combines daily models with hourly PhenoFlex via <a href="../reference/#Phenology.HourlyMember"><code>HourlyMember</code></a>. Fit the members, tune their weights, then forecast new seasons. The weather and observations here are synthetic. See the <a href="../ensembles/">ensemble guide</a> for the system declaration.</p><table><tr><th style="text-align: left">Seasons</th><th style="text-align: left">Task</th><th style="text-align: left">Reuse</th></tr><tr><td style="text-align: left">2012–2015</td><td style="text-align: left">Fit each member</td><td style="text-align: left">Native time steps</td></tr><tr><td style="text-align: left">2016–2020</td><td style="text-align: left">Fit weights</td><td style="text-align: left">Saved member forecasts</td></tr><tr><td style="text-align: left">2021–2023</td><td style="text-align: left">Validate</td><td style="text-align: left">Fixed fits and weights</td></tr></table><pre><code class="language-julia hljs">using Cropbox, DataFrames, Phenology
+include(joinpath(pkgdir(Phenology), &quot;examples&quot;, &quot;orchard.jl&quot;));
+result = run_orchard_example();</code></pre><p>First check how many of the four member-calibration seasons each fitted model reached. A fit can be returned even at <strong>0/4</strong>: parameter settings that all miss every event incur the same penalty. Keep the denominator visible before interpreting the fit or comparing weights.</p><pre><code class="language-julia hljs">result.member_coverage</code></pre><div><div style = "float: left;"><span>14×3 DataFrame</span></div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;"><table class = "data-frame" style = "margin-bottom: 6px;"><thead><tr class = "columnLabelRow"><th class = "stubheadLabel" style = "font-weight: bold; text-align: right;">Row</th><th style = "text-align: left;">member</th><th style = "text-align: left;">reached</th><th style = "text-align: left;">requested</th></tr><tr class = "columnLabelRow"><th class = "stubheadLabel" style = "font-weight: bold; text-align: right;"></th><th title = "Symbol" style = "text-align: left;">Symbol</th><th title = "Int64" style = "text-align: left;">Int64</th><th title = "Int64" style = "text-align: left;">Int64</th></tr></thead><tbody><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">1</td><td style = "text-align: left;">fd</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">2</td><td style = "text-align: left;">gd</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">3</td><td style = "text-align: left;">sf</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">4</td><td style = "text-align: left;">bf</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">5</td><td style = "text-align: left;">dts</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">6</td><td style = "text-align: left;">cf</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">7</td><td style = "text-align: left;">sm</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">8</td><td style = "text-align: left;">sq</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">9</td><td style = "text-align: left;">uc</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">10</td><td style = "text-align: left;">pm</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">11</td><td style = "text-align: left;">pa</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">12</td><td style = "text-align: left;">am</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">13</td><td style = "text-align: left;">un</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">14</td><td style = "text-align: left;">pf</td><td style = "text-align: right;">4</td><td style = "text-align: right;">4</td></tr></tbody></table></div><p>Each member starts with one vote. On the middle block, the example tries adding a vote to each member in turn and keeps an improvement in squared error, up to seven times. It calls the model only to generate the member table, not for each trial. This bounded search is an example, not a generally optimal weight fit.</p><pre><code class="language-julia hljs">predict = reweight(result.calibration, keys(result.weights); require_all = false)
+DataFrame(year = result.calibration.year, equal = predict(),
+    fitted = predict(result.weights), median = predict(; aggregation = :median))</code></pre><div><div style = "float: left;"><span>5×4 DataFrame</span></div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;"><table class = "data-frame" style = "margin-bottom: 6px;"><thead><tr class = "columnLabelRow"><th class = "stubheadLabel" style = "font-weight: bold; text-align: right;">Row</th><th style = "text-align: left;">year</th><th style = "text-align: left;">equal</th><th style = "text-align: left;">fitted</th><th style = "text-align: left;">median</th></tr><tr class = "columnLabelRow"><th class = "stubheadLabel" style = "font-weight: bold; text-align: right;"></th><th title = "Int64" style = "text-align: left;">Int64</th><th title = "Unitful.Quantity{Float64, 𝐓, Unitful.FreeUnits{(d,), 𝐓, nothing}}" style = "text-align: left;">Quantity…</th><th title = "Unitful.Quantity{Float64, 𝐓, Unitful.FreeUnits{(d,), 𝐓, nothing}}" style = "text-align: left;">Quantity…</th><th title = "Unitful.Quantity{Float64, 𝐓, Unitful.FreeUnits{(d,), 𝐓, nothing}}" style = "text-align: left;">Quantity…</th></tr></thead><tbody><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">1</td><td style = "text-align: right;">2016</td><td style = "text-align: right;">168.798 d</td><td style = "text-align: right;">177.865 d</td><td style = "text-align: right;">171.0 d</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">2</td><td style = "text-align: right;">2017</td><td style = "text-align: right;">172.125 d</td><td style = "text-align: right;">180.083 d</td><td style = "text-align: right;">174.5 d</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">3</td><td style = "text-align: right;">2018</td><td style = "text-align: right;">193.905 d</td><td style = "text-align: right;">194.603 d</td><td style = "text-align: right;">194.0 d</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">4</td><td style = "text-align: right;">2019</td><td style = "text-align: right;">204.173 d</td><td style = "text-align: right;">201.448 d</td><td style = "text-align: right;">205.208 d</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">5</td><td style = "text-align: right;">2020</td><td style = "text-align: right;">196.396 d</td><td style = "text-align: right;">196.264 d</td><td style = "text-align: right;">196.771 d</td></tr></tbody></table></div><p>On validation years, compare the weighted system with two fixed baselines: the equal mean and the median.</p><pre><code class="language-julia hljs">validation = result.validation
+figure = visualize(validation, :year, [:observed, :equal_dos, :median_dos, :dos];
+    kind = :scatterline, names = [&quot;Observed&quot;, &quot;Equal mean&quot;, &quot;Median&quot;, &quot;Fitted mean&quot;],
+    xlab = &quot;Validation year&quot;, ylab = &quot;Day of season&quot;, yunit = u&quot;d&quot;)</code></pre><p><img src="../orchard-validation.svg" alt="Observed and ensemble dates on the same season-day scale for three synthetic validation years."/></p><pre><code class="language-julia hljs">DataFrame([(; rule, s.reached, s.requested,
+    rmse_days = ismissing(s.rmse) ? missing : round(deunitfy(s.rmse, u&quot;d&quot;); digits = 2))
+    for (rule, s) in pairs(result.scores)])</code></pre><div><div style = "float: left;"><span>3×4 DataFrame</span></div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;"><table class = "data-frame" style = "margin-bottom: 6px;"><thead><tr class = "columnLabelRow"><th class = "stubheadLabel" style = "font-weight: bold; text-align: right;">Row</th><th style = "text-align: left;">rule</th><th style = "text-align: left;">reached</th><th style = "text-align: left;">requested</th><th style = "text-align: left;">rmse_days</th></tr><tr class = "columnLabelRow"><th class = "stubheadLabel" style = "font-weight: bold; text-align: right;"></th><th title = "Symbol" style = "text-align: left;">Symbol</th><th title = "Int64" style = "text-align: left;">Int64</th><th title = "Int64" style = "text-align: left;">Int64</th><th title = "Float64" style = "text-align: left;">Float64</th></tr></thead><tbody><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">1</td><td style = "text-align: left;">equal</td><td style = "text-align: right;">3</td><td style = "text-align: right;">3</td><td style = "text-align: right;">4.34</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">2</td><td style = "text-align: left;">median</td><td style = "text-align: right;">3</td><td style = "text-align: right;">3</td><td style = "text-align: right;">3.48</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">3</td><td style = "text-align: left;">fitted</td><td style = "text-align: right;">3</td><td style = "text-align: right;">3</td><td style = "text-align: right;">0.8</td></tr></tbody></table></div><h2 id="Forecast-without-refitting"><a class="docs-heading-anchor" href="#Forecast-without-refitting">Forecast without refitting</a><a id="Forecast-without-refitting-1"></a><a class="docs-heading-anchor-permalink" href="#Forecast-without-refitting" title="Permalink"></a></h2><p>Keep <code>result.fitted</code>: it contains the biological settings, member fits, aggregation policy and weights, not the weather or observations. A Julia snapshot is for trusted handoffs in the same project environment, not long-term storage.</p><pre><code class="language-julia hljs">using Serialization: serialize, deserialize
+fitfile = joinpath(mktempdir(), &quot;orchard-fit.jls&quot;)
+serialize(fitfile, result.fitted)
+fitted = deserialize(fitfile);</code></pre><pre><code class="language-julia hljs">forecast_input = orchard_weather(2024:2025)
+fields = [:event_time, :reached, :n_reached, :n_members, :weight_coverage]
+forecast = estimate(OrchardBloom, 2024:2025; config = (forecast_input, fitted), target = fields)
+forecast</code></pre><div><div style = "float: left;"><span>2×6 DataFrame</span></div><div style = "clear: both;"></div></div><div class = "data-frame" style = "overflow-x: scroll;"><table class = "data-frame" style = "margin-bottom: 6px;"><thead><tr class = "columnLabelRow"><th class = "stubheadLabel" style = "font-weight: bold; text-align: right;">Row</th><th style = "text-align: left;">year</th><th style = "text-align: left;">event_time</th><th style = "text-align: left;">reached</th><th style = "text-align: left;">n_reached</th><th style = "text-align: left;">n_members</th><th style = "text-align: left;">weight_coverage</th></tr><tr class = "columnLabelRow"><th class = "stubheadLabel" style = "font-weight: bold; text-align: right;"></th><th title = "Int64" style = "text-align: left;">Int64</th><th title = "TimeZones.ZonedDateTime" style = "text-align: left;">ZonedDat…</th><th title = "Bool" style = "text-align: left;">Bool</th><th title = "Int64" style = "text-align: left;">Int64</th><th title = "Int64" style = "text-align: left;">Int64</th><th title = "Float64" style = "text-align: left;">Float64</th></tr></thead><tbody><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">1</td><td style = "text-align: right;">2024</td><td style = "text-align: left;">2024-04-13T06:17:08.571+00:00</td><td style = "text-align: right;">true</td><td style = "text-align: right;">14</td><td style = "text-align: right;">14</td><td style = "text-align: right;">1.0</td></tr><tr class = "dataRow"><td class = "rowLabel" style = "font-weight: bold; text-align: right;">2</td><td style = "text-align: right;">2025</td><td style = "text-align: left;">2025-04-06T23:11:25.714+00:00</td><td style = "text-align: right;">true</td><td style = "text-align: right;">14</td><td style = "text-align: right;">14</td><td style = "text-align: right;">1.0</td></tr></tbody></table></div><p>With your own records, replace <code>forecast_input</code> with <code>@config(TemperatureInput =&gt; (weather = daily,), PF =&gt; (weather = hourly,))</code>. A real-time forecast must use weather available on the <a href="../ensembles/">issue date</a>, not temperatures observed later.</p><h2 id="Serve-one-forecast-over-HTTP"><a class="docs-heading-anchor" href="#Serve-one-forecast-over-HTTP">Serve one forecast over HTTP</a><a id="Serve-one-forecast-over-HTTP-1"></a><a class="docs-heading-anchor-permalink" href="#Serve-one-forecast-over-HTTP" title="Permalink"></a></h2><p>Use Cropbox&#39;s existing <code>/api/simulate</code> endpoint. Configure one site and season on the server. The same <code>stop</code> and <code>snap</code> condition used by <code>estimate</code> returns a single event row instead of a daily trajectory.</p><pre><code class="language-julia hljs">config = (forecast_input, fitted, configure(OrchardBloom, 2025))
+defaults = (index = &quot;year&quot;, stop = &quot;stop&quot;, snap = &quot;stop&quot;, target = string.(fields))</code></pre><pre><code class="language-julia hljs">serve(OrchardBloom; config, request_defaults = defaults, dashboard = :none)</code></pre><p>In a second terminal, request the configured forecast. The client need not send observations, fits or weather:</p><pre><code class="language-sh hljs">curl --fail --silent --show-error -H &#39;Content-Type: application/json&#39; \
+  -d &#39;{}&#39; http://127.0.0.1:8000/api/simulate</code></pre><p>Read row values in the order named by <code>columns</code>. For the synthetic 2025 forecast, these are the column names and the actual response row:</p><pre class="documenter-example-output"><code class="nohighlight hljs ansi">columns[].name: [&quot;year&quot;,&quot;event_time&quot;,&quot;reached&quot;,&quot;n_reached&quot;,&quot;n_members&quot;,&quot;weight_coverage&quot;]
+rows[0]: [2025,&quot;2025-04-06T23:11:25.714+00:00&quot;,true,14,14,1.0]</code></pre><p>If the voting rule is not satisfied, the request still succeeds: <code>reached</code> is <code>false</code> and <code>event_time</code> is <code>null</code>. Report both the member count (<code>n_reached</code> of <code>n_members</code>, excluding zero weights) and the fraction of voting weight that reached (<code>weight_coverage</code>). The precision of a weighted timestamp is not a measure of forecast accuracy.</p><p>The server listens on loopback by default; stop it with Ctrl-C. Put authentication in front of it before providing external access.</p><details><summary>Complete member and weight fitting script</summary><pre><code class="language-julia hljs"># A user-defined orchard ensemble, not a fitted apple or grape model.
+using Cropbox, DataFrames, Dates, Phenology
+
+@system OrchardPhenoFlex(PhenoFlex, HourlyMember) &lt;: PhenologyModel
+
+@system OrchardBloom(EnsembleModel) &lt;: EnsembleModel begin
+    fd(config)                   ~ ::FixedDelay
+    gd(config)                   ~ ::DegreeDay
+    sf(config)                   ~ ::SigmoidForcing
+    bf(config)                   ~ ::BetaForcing
+    dts(config)                  ~ ::StandardTemperature
+    cf(config)                   ~ ::ChillingForcing
+    sm(config)                   ~ ::BetaSequential
+    sq(config)                   ~ ::TriangularSequential
+    uc(config)                   ~ ::UniChill
+    pm(config)                   ~ ::BetaParallel
+    pa(config)                   ~ ::TriangularParallel
+    am(config)                   ~ ::Alternating
+    un(config)                   ~ ::Unified
+    pf(parent = context, config) ~ ::OrchardPhenoFlex
+
+    w_fd  =&gt; 1 ~ preserve(parameter)
+    w_gd  =&gt; 1 ~ preserve(parameter)
+    w_sf  =&gt; 1 ~ preserve(parameter)
+    w_bf  =&gt; 1 ~ preserve(parameter)
+    w_dts =&gt; 1 ~ preserve(parameter)
+    w_cf  =&gt; 1 ~ preserve(parameter)
+    w_sm  =&gt; 1 ~ preserve(parameter)
+    w_sq  =&gt; 1 ~ preserve(parameter)
+    w_uc  =&gt; 1 ~ preserve(parameter)
+    w_pm  =&gt; 1 ~ preserve(parameter)
+    w_pa  =&gt; 1 ~ preserve(parameter)
+    w_am  =&gt; 1 ~ preserve(parameter)
+    w_un  =&gt; 1 ~ preserve(parameter)
+    w_pf  =&gt; 1 ~ preserve(parameter)
+    members(
+        fd, gd, sf, bf, dts, cf, sm, sq, uc, pm, pa, am, un, pf,
+        w_fd, w_gd, w_sf, w_bf, w_dts, w_cf, w_sm, w_sq, w_uc, w_pm, w_pa, w_am, w_un, w_pf,
+    ) =&gt; begin
+        (
+            fd =&gt; w_fd, gd =&gt; w_gd, sf =&gt; w_sf, bf =&gt; w_bf, dts =&gt; w_dts, cf =&gt; w_cf,
+            sm =&gt; w_sm, sq =&gt; w_sq, uc =&gt; w_uc, pm =&gt; w_pm, pa =&gt; w_pa, am =&gt; w_am,
+            un =&gt; w_un, pf =&gt; w_pf,
+        )
+    end ~ preserve::Tuple
+end
+
+# One fitted parameter per member keeps this synthetic demonstration small.
+const ORCHARD_MEMBERS = (
+    fd = (FixedDelay, (De = (150, 220),)), gd = (GD, (Rd = (40, 350),)),
+    sf = (SF, (Rd = (10, 75),)),          bf = (BF, (Rg = (5, 80),)),
+    dts = (DTS, (Rd = (25, 140),)),       cf = (CF, (Rf = (45, 400),)),
+    sm = (SM, (Rf = (15, 100),)),         sq = (SQ, (Fr = (50, 350),)),
+    uc = (UC, (Fr = (5, 55),)),           pm = (PM, (Rf = (20, 135),)),
+    pa = (PA, (Fr = (60, 360),)),         am = (AM, (Fb = (50, 400),)),
+    un = (UN, (w = (30, 120),)),          pf = (PF, (zc = (50, 300),)),
+)
+
+orchard_anomaly(y) = 2sinpi(2 * (y - 2010) / 5) + cospi(2 * (y - 2010) / 7)
+
+function orchard_weather(years)
+    times = DateTime(first(years) - 1, 10, 1):Hour(1):DateTime(last(years), 5, 31, 23)
+    hourly = DataFrame(time = times, temperature = [
+        10 - 9cospi((dayofyear(t) - 15) / 183) + 3sinpi((hour(t) - 8) / 12) +
+            orchard_anomaly(year(t) + (month(t) &gt;= 10)) for t in times
+    ])
+    daily = resample(hourly, Day(1); source_step = Hour(1))
+    @config(
+        TemperatureInput =&gt; (; weather = daily), PF =&gt; (weather = hourly,),
+    )
+end
+
+function orchard_events(years, config)
+    target = [:event_time, :dos, :reached, :n_reached, :n_members, :weight_coverage,
+        :at_horizon =&gt; &quot;calendar.stop&quot;,
+        [m =&gt; string(m, &quot;.dos&quot;) for m in keys(ORCHARD_MEMBERS)]...]
+    estimate(OrchardBloom, years; config, target)
+end
+
+function fit_orchard_weights(events; additions = 7)
+    all(y -&gt; y isa Integer, events.year) &amp;&amp; allunique(events.year) ||
+        throw(ArgumentError(&quot;expected one weight-calibration row per year, labeled by an integer&quot;))
+    observed = Cropbox.unitfy(events.observed, u&quot;d&quot;)
+    all(d -&gt; !ismissing(d) &amp;&amp; isfinite(d) &amp;&amp; d &gt;= 1u&quot;d&quot;, observed) ||
+        throw(ArgumentError(&quot;each weight-calibration year needs a finite observed day of season&quot;))
+    predict = reweight(events, keys(ORCHARD_MEMBERS); require_all = false)
+    votes = map(_ -&gt; 1, ORCHARD_MEMBERS)
+    reached = isfinite.(predict(votes))
+    any(reached) || throw(ArgumentError(&quot;no member reached in any weight-calibration season&quot;))
+    # All weights stay positive: unreached seasons give the same penalty for every candidate.
+    loss(w) = sum(abs2, (predict(w) .- observed)[reached])
+    for _ in 1:additions
+        candidates = [merge(votes, (; m =&gt; votes[m] + 1)) for m in keys(votes)]
+        best = argmin(loss, candidates)
+        loss(best) &lt; loss(votes) || break
+        votes = best
+    end
+    votes
+end
+
+function run_orchard_example()
+    member_years, weight_years, validation_years = 2012:2015, 2016:2020, 2021:2023
+    years = first(member_years):last(validation_years)
+    inputs = orchard_weather(years)
+    observations = DataFrame(year = years,
+        date = [Date(y, 4, 10) - Day(round(Int, 4 * orchard_anomaly(y))) for y in years])
+    fixed = @config(PF =&gt; (yc = 20,), CF =&gt; (Rc = -15,), SM =&gt; (Rc = 20,),
+        SQ =&gt; (Cr = 12,), UC =&gt; (Cr = 6,), PM =&gt; (Rc = 20,), PA =&gt; (Cr = 12,),
+        UN =&gt; (Cr = 15, tc = 130))
+
+    # 1. Fit each model separately. Integer years preserve PF&#39;s hourly clock.
+    fits = map(values(ORCHARD_MEMBERS)) do (model, bounds)
+        calibrate(model, member_years, observations; config = (inputs, fixed), parameters = bounds,
+            optim = (MaxSteps = 32, PopulationSize = 12, TraceMode = :silent))
+    end
+    members = @config(fixed, fits, OrchardBloom =&gt; (require_all = false,))
+    member_events = orchard_events(member_years, (inputs, members))
+    member_coverage = DataFrame([(; member, reached = count(isfinite, member_events[!, member]),
+        requested = length(member_years)) for member in keys(ORCHARD_MEMBERS)])
+
+    function with_observations(events, years)
+        observed = rename(normalize(observations, years), :dos =&gt; :observed)
+        leftjoin(events, observed; on = :year, validate = (true, true), order = :left)
+    end
+
+    # 2. Run the fitted members once per weight-fitting year, then tune weights on the table.
+    calibration = with_observations(orchard_events(weight_years, (inputs, members)), weight_years)
+    weights = fit_orchard_weights(calibration)
+    fitted = @config(members, OrchardBloom =&gt; (; (Symbol(:w_, m) =&gt; w for (m, w) in pairs(weights))...))
+
+    # 3. Only now forecast the validation years, using the actual ensemble system.
+    forecast = orchard_events(validation_years, (inputs, fitted))
+    validation = with_observations(forecast, validation_years)
+    predict = reweight(validation, keys(ORCHARD_MEMBERS); require_all = false)
+    validation.equal_dos = predict()
+    validation.median_dos = predict(; aggregation = :median)
+    @assert all(isapprox.(validation.dos, predict(weights); nans = true))
+    scores = map((equal = :equal_dos, median = :median_dos, fitted = :dos)) do col
+        reached = isfinite.(validation[!, col])
+        rows = validation[reached, :]
+        rmse = isempty(rows) ? missing : evaluate(
+            select(rows, :year, :observed =&gt; :dos), select(rows, :year, col =&gt; :dos);
+            index = :year, target = :dos, metric = :rmse,
+        )
+        (; reached = count(reached), requested = nrow(validation), rmse)
+    end
+    (; fits, member_coverage, weights, fitted, calibration, validation, scores)
+end
+
+if abspath(PROGRAM_FILE) == @__FILE__
+    result = run_orchard_example()
+    println(&quot;Member calibration (seasons):\n&quot;, result.member_coverage)
+    println(&quot;Relative weights: &quot;, result.weights)
+    println(select(result.validation, :year, :observed, :equal_dos, :median_dos, :dos, :n_reached, :n_members))
+    println(&quot;Validation: &quot;, result.scores)
+end
+</code></pre></details></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../ensembles/">« Forecast with an ensemble</a><a class="docs-footer-nextpage" href="../visualization/">Validate and plot »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Thursday 3 December 2026 08:42">Thursday 3 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
